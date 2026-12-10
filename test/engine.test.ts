@@ -28,8 +28,7 @@ import {
 import { findItem } from "../src/engine/gamedata.ts";
 import type { ItemData } from "../src/engine/data-types.ts";
 import { formatNumber, itemText, renderTooltip, runeText } from "../src/engine/tooltip.ts";
-import { NOT_LIVE_RUNES } from "../src/engine/runes.ts";
-import { choosePrimary, chooseSecondary, pageRunes, pickRune, pickShard, settledPage, treePicks, type RunePage } from "../src/engine/rune-page.ts";
+import { choosePrimary, chooseSecondary, onRunePage, pageRunes, pickRune, pickShard, settledPage, treePicks, type RunePage } from "../src/engine/rune-page.ts";
 import { DEMO_STATE, toScenario } from "../src/web/state.ts";
 
 const data = loadGameData();
@@ -954,7 +953,7 @@ test("rune hover text: the in-game tooltip with numbers for the attacker, else t
   assert.ok(runeText(rune(9923), darius).body.includes("gain 90% Attack Speed"));
   // Hashed values get the names the text uses: Jack of All Trades' Adaptive5 and Adaptive10.
   assert.ok(runeText(rune(8316), ahri).body.includes("Gain 8 or 20 bonus <magicDamage>Adaptive Force</magicDamage>"));
-  for (const r of data.runes.filter((r) => !NOT_LIVE_RUNES.has(r.id))) {
+  for (const r of data.runes.filter((r) => onRunePage(data, r))) {
     for (const sim of [ahri, darius]) {
       const t = runeText(r, sim);
       assert.ok(t.body && !/%i:|\{\{|@|…|^<br>|<br>$|\(\s*\)|\[|\|\|/.test(t.body), `${r.name}: ${t.body}`);

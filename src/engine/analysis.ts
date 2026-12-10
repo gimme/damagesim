@@ -6,7 +6,7 @@ import { findItem } from "./gamedata.ts";
 import { simulate, isLegendary, Sim, type Scenario, type SimResult } from "./sim.ts";
 import type { DamageInstance } from "./effects.ts";
 import { parseCombo, formatCombo, type ComboStep } from "./combo.ts";
-import { ITEM_GROUPS } from "./items.ts";
+import { itemGroups } from "./items.ts";
 import type { ItemData } from "./data-types.ts";
 
 export type Metric = "damage" | "burst" | "percentHp" | "damagePerGold" | "killTime" | "dps";
@@ -426,9 +426,8 @@ export function upgradeRoom(data: GameData, items: readonly (number | null)[], c
 export function conflicts(build: ItemData[], it: ItemData): string | null {
   if (isLegendary(it) && build.some((b) => b.id === it.id)) return "duplicate";
   if (it.tags.includes("Boots") && build.some((b) => b.tags.includes("Boots"))) return "boots";
-  for (const [group, ids] of Object.entries(ITEM_GROUPS)) {
-    if (ids.includes(it.id) && build.some((b) => ids.includes(b.id))) return group;
-  }
+  const groups = itemGroups(it);
+  if (groups.length) for (const b of build) for (const g of itemGroups(b)) if (groups.includes(g)) return g;
   return null;
 }
 

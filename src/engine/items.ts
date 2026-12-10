@@ -1413,17 +1413,47 @@ export function hasItemModel(id: number): boolean {
 
 export { STATS_ONLY_NOTE };
 
-/** Item groups: you can own only one item of each group (wiki "Item group", patch 16.20). */
-export const ITEM_GROUPS: Record<string, number[]> = {
-  Spellblade: [3057, 3078, 3100, 6662, 3508, 2510, 3877],
-  Hydra: [3077, 6698, 3074, 6631, 3748],
-  Fatality: [3035, 3071, 3036, 3033, 6694, 3302],
-  Blight: [4630, 3135, 3137, 8010, 3302],
-  Immolate: [6660, 3068, 6664],
-  Lifeline: [3003, 3040, 3155, 6673, 3156, 2525, 3053],
-  Manaflow: [3070, 3003, 3004, 2526, 3119],
-  Annul: [4632, 3102, 3814],
-  Glory: [1082, 3041],
-  Eternity: [3803, 6657],
-  Quicksilver: [3140, 3139],
+/**
+ * The game's item groups, of which a champion owns one item, by the game files' ids: the name players
+ * know a group by (wiki "Item group"), or null for one the simulator doesn't apply. Which items are in
+ * a group is the data's (ItemData.groups), so a patch's new Lifeline item is one by itself; a group
+ * the game files have and this hasn't fails scripts/check-kits.ts, to be named or set aside here.
+ */
+export const ITEM_GROUPS: Record<string, string | null> = {
+  "{57352a0f}": "Spellblade",
+  "{c6428663}": "Hydra",
+  LastWhisper: "Fatality",
+  VoidPen: "Blight",
+  ImmolateItems: "Immolate",
+  LifelineItems: "Lifeline",
+  TearItems: "Manaflow",
+  "{548f93b0}": "Annul",
+  Glory: "Glory",
+  EternityItems: "Eternity",
+  Quicksilver: "Quicksilver",
+  // Not applied. Starter, support and jungle items, and potions:
+  DoransItems: null,
+  GoldItems: null,
+  HuntersTalismanGroup: null,
+  Potion: null,
+  // An item and the one it turns into (Seeker's Armguard, Archangel's Staff, Manamune, Winter's Approach):
+  StopwatchGroup: null,
+  "{a6ceaee2}": null,
+  "{a4ceabbc}": null,
+  "3121": null,
+  // Trailblazer and Dead Man's Plate; Thornmail and Bramble Vest; Whispering Circlet and Diadem of Songs:
+  "{db01f901}": null,
+  "{d52cd27b}": null,
+  "{aa03aa1b}": null,
+  // Another mode's items, and ones no longer in the shop (with Lost Chapter):
+  GuardianItems: null,
+  MythicItems: null,
 };
+
+const groupNames = new WeakMap<ItemData, string[]>();
+/** The names of the groups an item is limited to one of (ITEM_GROUPS). */
+export function itemGroups(item: ItemData): string[] {
+  let names = groupNames.get(item);
+  if (!names) groupNames.set(item, (names = item.groups.flatMap((g) => ITEM_GROUPS[g] ?? [])));
+  return names;
+}

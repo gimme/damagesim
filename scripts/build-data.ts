@@ -688,6 +688,7 @@ function buildItems(ddItems: any, bin: any): Record<string, ItemData> {
       depth: dd.depth ?? 1,
       inStore: dd.inStore !== false && !dd.hideFromAll && !!dd.gold.purchasable,
       requiredChampion: dd.requiredChampion,
+      groups: [],
       stats,
       dataValues,
       calcs,
@@ -700,6 +701,21 @@ function buildItems(ddItems: any, bin: any): Record<string, ItemData> {
   }
   // The tier 3 boots, built from a pair, are boots too: Gunmetal Greaves lacks the tag.
   for (const it of Object.values(out)) if (!it.tags.includes("Boots") && it.from.some((c) => out[c]?.tags.includes("Boots"))) it.tags.push("Boots");
+  // Item groups: the game's limits of one item owned from a group (Spellblade, Lifeline, the starter
+  // items…). An item's own group (a legendary's one copy) and the boots' aren't kept: the engine has
+  // those rules by the item and by its Boots tag.
+  const members = new Map<string, ItemData[]>();
+  for (const it of Object.values(out)) {
+    for (const key of (bin[`Items/${it.id}`].mItemGroups ?? []) as string[]) {
+      const group = bin[key];
+      if (group?.__type !== "ItemGroup" || group.mMaxGroupOwnable !== 1) continue;
+      members.set(group.mItemGroupID, [...(members.get(group.mItemGroupID) ?? []), it]);
+    }
+  }
+  for (const [group, items] of members) {
+    if (new Set(items.map((it) => it.name)).size < 2 || items.every((it) => it.tags.includes("Boots"))) continue;
+    for (const it of items) it.groups.push(group);
+  }
   return out;
 }
 

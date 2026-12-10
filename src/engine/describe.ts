@@ -8,8 +8,9 @@ import type { Slot } from "./effects.ts";
 import type { ComponentSpec } from "./kit-types.ts";
 import { renderTooltip } from "./tooltip.ts";
 import { getKit } from "../kits/index.ts";
-import { hasItemModel, ITEM_GROUPS } from "./items.ts";
-import { NOT_LIVE_RUNES, hasRuneModel } from "./runes.ts";
+import { hasItemModel, itemGroups } from "./items.ts";
+import { hasRuneModel } from "./runes.ts";
+import { onRunePage } from "./rune-page.ts";
 import { hasteCooldown } from "./stats.ts";
 
 export interface ComponentInfo {
@@ -189,9 +190,7 @@ export function listItems(data: GameData, search?: string) {
       tier: i.depth,
       stats: statLine(i.stats),
       modeled: hasItemModel(i.id),
-      groups: Object.entries(ITEM_GROUPS)
-        .filter(([, ids]) => ids.includes(i.id))
-        .map(([g]) => g),
+      groups: itemGroups(i),
     }));
 }
 
@@ -215,9 +214,7 @@ export function describeItem(data: GameData, query: string | number) {
     from: i.from.map((id) => data.items[id]?.name ?? id),
     into: i.into.map((id) => data.items[id]?.name ?? id),
     modeled: hasItemModel(i.id),
-    groups: Object.entries(ITEM_GROUPS)
-      .filter(([, ids]) => ids.includes(i.id))
-      .map(([g]) => g),
+    groups: itemGroups(i),
   };
 }
 
@@ -230,7 +227,7 @@ const shardRows = (data: GameData, id: number) =>
 
 export function listRunes(data: GameData) {
   return data.runes
-    .filter((r) => !NOT_LIVE_RUNES.has(r.id))
+    .filter((r) => onRunePage(data, r))
     .map((r) => ({
       id: r.id,
       name: r.name,

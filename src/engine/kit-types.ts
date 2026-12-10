@@ -116,6 +116,8 @@ export interface ComponentSpec {
   /**
    * Whether all hits share the cast (count once for "N separate hits" effects like Electrocute).
    * Default: true, except multi-hit `attack: true` components, whose hits are separate attacks.
+   * On an empowered attack's hit (`empowerAttacks.components`), false makes it a cast instance of
+   * its own beside the attack's (Udyr's Wingborne Storm pulse).
    */
   sameCast?: boolean;
   /**

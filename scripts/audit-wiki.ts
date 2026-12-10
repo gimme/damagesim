@@ -54,7 +54,8 @@ const REVIEWED_TAGS: Record<string, string> = {
   "Kalista Soul-Marked": "tagged proc, but a note says it benefits from her spell effects",
   "Ornn Brittle": "Living Forge's damage (Temper), tagged proc",
   "Vex Gloom": "Doom 'n Gloom's damage, tagged proc",
-  "Udyr Wingborne Storm (attack)": "the spell damage is the pulse, a hit of its own beside the attack (the notes: a separate damage instance)",
+  "Udyr Wingborne Storm (attack)":
+    "the spell damage is the pulse, a hit and cast instance of its own beside the attack (the notes: a separate damage instance)",
 };
 
 type Category = "proc" | "spell" | "default";

@@ -33,17 +33,17 @@ const kit: ChampionKit = {
       components: [{ id: "cone", label: "Incinerate", type: "magic", amount: "calc.TotalDamage", aoe: true }],
     },
     E: {
-      notes: ["Shield on Annie or an ally; the reflect damage only happens if the enemy hits the shielded unit (E+reflect)."],
-      components: [
-        {
-          id: "reflect",
-          label: "Molten Shield (reflect)",
-          type: "magic",
-          amount: "calc.DamageReturn",
-          optional: true,
-          condition: "enemy hits the shielded ally",
-        },
+      notes: [
+        "Shield on Annie or an ally. An enemy that damages the shield takes its reflect damage, once a cast: the target does when the step says so (E:reflect).",
       ],
+      components: [],
+      variants: {
+        reflect: {
+          label: "reflects",
+          note: "The target damages the shield and takes its reflect damage.",
+          components: [{ id: "reflect", label: "Molten Shield (reflect)", type: "magic", amount: "calc.DamageReturn" }],
+        },
+      },
     },
     R: {
       notes: [

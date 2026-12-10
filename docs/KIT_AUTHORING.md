@@ -241,6 +241,11 @@ on every ability that applies it. A hit from a different cast detonates it.
 
 **Delayed detonation storing damage** (Zed R): `debuff.detonate: { components, storeFraction, storeType }`.
 
+**Damage the target sets off by acting** (it never acts by itself): a variant where it happens once
+(Annie's Molten Shield, `E:reflect`; Mel's Rebuttal, `W:retaliate`), which the Combo card offers on
+the step; an option where it's a number of times (Rammus's Defensive Ball Curl, the attacks he takes
+in it; Jax's Counter Strike, the attacks dodged). Off by default either way.
+
 **Execute / missing-health scaling**: `'calc.ExecuteThreshold'` with `execute: true` (a literal execute;
 the engine checks the target's health), or use `target.hp`, `target.missingHpPct`:
 `'calc.Base * (1 + dv.Amp * target.missingHpPct)'`.

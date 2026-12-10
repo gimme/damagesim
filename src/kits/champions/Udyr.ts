@@ -46,8 +46,10 @@ const stampedeAttacks: BuffSpec = {
   duration: "E.dv.MoveSpeedDuration",
   empowerAttacks: { count: 1, components: [], cc: [{ kind: "immobilize", duration: "E.dv.StunDuration" }] },
 };
+// The pulse is a damage instance of its own beside the attack (wiki, a bug in the game: effects that
+// count separate attacks and abilities, as Electrocute and Eclipse do, count the attack twice).
 const stormAttacks = stanceAttacks("Wingborne Storm", "R.dv.BuffDuration", [
-  { id: "pulse", label: "Wingborne Storm (pulse)", type: "magic", amount: "R.calc.PulseDamage", aoe: true },
+  { id: "pulse", label: "Wingborne Storm (pulse)", type: "magic", amount: "R.calc.PulseDamage", aoe: true, sameCast: false },
 ]);
 const monkTraining: BuffSpec = {
   id: "monkTraining",
@@ -91,6 +93,7 @@ const kit: ChampionKit = {
     "Awakened Claw: the next two attacks each call 6 lightning strikes (0.2s apart) on an isolated target.",
     "Blazing Stampede: the next attack dashes and stuns. Iron Mantle shields/heals only.",
     "Wingborne Storm ticks every 0.5s for 4s; the target is assumed to stay inside. R is a basic ability (no ultimate haste).",
+    "A Wingborne Storm attack's pulse counts as a hit of its own for what counts separate attacks and abilities (Electrocute, Eclipse): a bug in the game the wiki documents.",
   ],
   abilities: {
     Q: {

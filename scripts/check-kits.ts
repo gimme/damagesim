@@ -8,6 +8,9 @@
 // they are and at their most, an effect reads no value and no calculation its item's or rune's data
 // hasn't, and the combos run.
 //
+// Item groups: each group the data's items are limited to one of is named or set aside (ITEM_GROUPS in
+// items.ts), so a group a patch adds isn't passed over unseen.
+//
 // Usage: node scripts/check-kits.ts [Champion ...] [--all] [--verbose]
 //   (default: all curated kits, then the item and rune effects, listing what fails; --all also checks
 //   auto-generated kits; with champions named, their kits alone, each with its smoke combo's damage)
@@ -17,7 +20,7 @@ import { loadAllKits } from "../src/node/kits.ts";
 import { Sim, simulate, maxRanks, type Scenario } from "../src/engine/sim.ts";
 import { getKit, curatedChampionIds } from "../src/kits/index.ts";
 import { references } from "../src/engine/expr.ts";
-import { hasItemModel } from "../src/engine/items.ts";
+import { hasItemModel, ITEM_GROUPS } from "../src/engine/items.ts";
 import { hasRuneModel } from "../src/engine/runes.ts";
 import type { ChampionKit, CastLockout, ComponentSpec, Expr } from "../src/engine/kit-types.ts";
 import type { Slot } from "../src/engine/effects.ts";
@@ -251,6 +254,16 @@ if (!names.length) {
   }
   console.log(`${effects.length - failed}/${effects.length} item and rune effects OK`);
   failures += failed;
+
+  const groups = new Map<string, Set<string>>();
+  for (const item of Object.values(data.items)) for (const g of item.groups) groups.set(g, (groups.get(g) ?? new Set()).add(item.name));
+  const unknown = [...groups].filter(([g]) => !(g in ITEM_GROUPS));
+  for (const [g, items] of unknown) console.log(`✗ item group ${g} (${[...items].join(", ")})\n    ! neither named nor set aside in ITEM_GROUPS (items.ts)`);
+  const gone = Object.keys(ITEM_GROUPS).filter((g) => !groups.has(g));
+  for (const g of gone)
+    console.log(`✗ item group ${g}${ITEM_GROUPS[g] ? ` (${ITEM_GROUPS[g]})` : ""}\n    ! in ITEM_GROUPS (items.ts), but no two items of the data share it`);
+  console.log(`${groups.size - unknown.length}/${groups.size + gone.length} item groups OK`);
+  failures += unknown.length + gone.length;
 }
 
 process.exit(failures ? 1 : 0);

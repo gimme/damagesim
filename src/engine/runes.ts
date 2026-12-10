@@ -7,6 +7,7 @@ import type { Sim } from "./sim.ts";
 import { GAME, type StatMods } from "./stats.ts";
 import { ITEM_STAT_TYPES } from "./items.ts";
 import { findItem } from "./gamedata.ts";
+import { onRunePage } from "./rune-page.ts";
 
 type Factory = (rune: RuneData, setup: SetupCtx, sim: Sim) => Effect | null;
 
@@ -870,14 +871,11 @@ export function bonusSkillPoints(runes: RuneData[], level: number): number {
   return tonic && level >= tonic.values.ThirdElixirLevel ? 1 : 0;
 }
 
-/** Runes that exist in the data but are not live on Summoner's Rift (16.20). */
-export const NOT_LIVE_RUNES = new Set([8124, 8134, 8136, 8120, 8138, 8359, 8339, 8472, 8430, 8435, 5002, 5003, 5004, 5006, 5009, 5012]);
-
 export function createRuneEffects(runes: RuneData[], setup: SetupCtx, sim: Sim): Effect[] {
   const out: Effect[] = [];
   let shardIndex = 0;
   for (const r of runes) {
-    if (NOT_LIVE_RUNES.has(r.id)) sim.warn(`${r.name} is not available on Summoner's Rift in this patch`);
+    if (!onRunePage(sim.data, r)) sim.warn(`${r.name} is not available on Summoner's Rift in this patch`);
     const f = RUNES[r.id];
     if (!f) {
       sim.note(`${r.name}: no combat effect modeled.`);

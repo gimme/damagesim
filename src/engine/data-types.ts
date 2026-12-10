@@ -152,6 +152,10 @@ export interface ItemData {
   depth: number;
   inStore: boolean;
   requiredChampion?: string;
+  /** The groups it's limited to one item of, by the game files' ids (Items/ItemGroups/LifelineItems
+   *  is "LifelineItems", an unnamed one its hash): only groups two or more of the data's items share.
+   *  ITEM_GROUP_NAMES in items.ts has the names players know them by. */
+  groups: string[];
   /** Normalized stat keys (see ITEM_STAT_FIELDS in build-data.ts). Percentages are fractions. */
   stats: Record<string, number>;
   dataValues: Record<string, number>;

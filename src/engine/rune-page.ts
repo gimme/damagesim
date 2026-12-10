@@ -152,6 +152,10 @@ function treeProblems(runes: RuneData[], primary: string, secondary?: string): s
 }
 
 /** What keeps a list of runes (a scenario's) off any rune page, as warnings; empty if a page holds them. */
+/** Whether a rune page can hold the rune: a tree's rune, or a shard one of the page's rows offers. The
+ *  game files still have shards no row offers (Armor, Magic Resist, Attack Damage…). */
+export const onRunePage = (data: GameData, rune: RuneData) => rune.tree !== "Shards" || data.runePage.shards.some((row) => row.options.includes(rune.id));
+
 export function runePageProblems(data: GameData, runes: RuneData[]): string[] {
   const out: string[] = [];
   const treeRunes = runes.filter((r) => r.tree !== "Shards");
