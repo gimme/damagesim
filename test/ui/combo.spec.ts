@@ -706,15 +706,15 @@ test.describe(() => {
   });
 });
 
-test("optional hits: a step's menu offers them, with what they take to land", async ({ ui }) => {
+test("a hit that takes the target's doing is a variant of its step", async ({ ui }) => {
   const { step } = ui;
-  const { card, key, steps, type } = parts(ui);
+  const { card, steps, type } = parts(ui);
   const variant = card.locator(".step-variant > button");
   const menu = card.getByRole("listbox");
 
   await step("load", () => ui.open());
   await step(
-    "Orianna's E: its Ball's pass through the enemy is a choice of the step, off as it's added",
+    "Orianna's E deals nothing by itself",
     async () => {
       await pickChampion(ui, "orianna");
       await type("E");
@@ -725,47 +725,25 @@ test("optional hits: a step's menu offers them, with what they take to land", as
     },
   );
   await step(
-    "picked: the step casts it with the hit, which deals its damage",
+    "through the enemy: the Ball's damage on its way",
     async () => {
       await variant.click();
-      await expect(menu.getByRole("option")).toHaveText(["E", "E +passif the Ball passes through the enemy"]);
-      await menu.getByRole("option").nth(1).click();
+      await expect(menu.getByRole("option")).toHaveText(["E", "E: through the enemy"]);
+      await menu.getByRole("option", { name: "E: through the enemy" }).click();
     },
     async () => {
-      expect(await steps()).toEqual(["E+pass"]);
-      await expect(variant).toHaveAttribute("aria-label", "E variant: E +pass");
+      expect(await steps()).toEqual(["E:pass"]);
       expect(await ui.total()).toBeGreaterThan(0);
     },
   );
   await step(
-    "the plain E picked again: without it",
+    "Annie's E: the shield attacked",
     async () => {
-      await variant.click();
-      await menu.getByRole("option", { name: "E", exact: true }).click();
-    },
-    async () => {
-      expect(await steps()).toEqual(["E"]);
-      expect(await ui.total()).toBe(0);
-    },
-  );
-  await step(
-    "Shyvana's E has two: each, and both",
-    async () => {
-      await pickChampion(ui, "shyvana");
-      await type("E");
-      await variant.click();
-    },
-    () => expect(menu.getByRole("option")).toHaveText(["E", "E +repeat explosion", "E +trail", "E +repeat explosion +trail"]),
-  );
-  await step(
-    "Annie's E: its variant, the shield attacked",
-    async () => {
-      await ui.page.keyboard.press("Escape");
       await pickChampion(ui, "annie");
       await type("E");
       await variant.click();
     },
-    () => expect(menu.getByRole("option")).toHaveText(["E", "E: reflects"]),
+    () => expect(menu.getByRole("option")).toHaveText(["E", "E: reflect"]),
   );
 });
 

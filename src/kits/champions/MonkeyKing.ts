@@ -57,20 +57,25 @@ const kit: ChampionKit = {
       noTarget: false,
       // He can cast any ability during the dash (wiki), not attack.
       attackLockout: "castTime + castRange / missileSpeed",
-      components: [
-        {
-          id: "clone",
-          label: "Warrior Trickster (clone)",
-          type: "physical",
-          amount: "dv.CloneDamageMod * ad",
-          hits: "floor(dv.CloneDuration * as)",
-          interval: "1 / as",
-          delay: "1 / as",
-          pet: true,
-          optional: true,
-          condition: "the clone is in range and attacking the target",
+      components: [],
+      variants: {
+        clone: {
+          label: "clone attacks",
+          note: "The clone is in range and attacks the target for as long as it lasts.",
+          components: [
+            {
+              id: "clone",
+              label: "Warrior Trickster (clone)",
+              type: "physical",
+              amount: "dv.CloneDamageMod * ad",
+              hits: "floor(dv.CloneDuration * as)",
+              interval: "1 / as",
+              delay: "1 / as",
+              pet: true,
+            },
+          ],
         },
-      ],
+      },
     },
     E: {
       dash: true,

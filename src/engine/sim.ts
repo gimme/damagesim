@@ -23,7 +23,7 @@ import {
   type SetupCtx,
   type Slot,
 } from "./effects.ts";
-import { attackOptions, findVariant, hasPassiveStep, parseCombo, formatCombo, rollsCrits, type AbilityStep, type ComboStep, type CritMode } from "./combo.ts";
+import { findVariant, hasPassiveStep, parseCombo, formatCombo, rollsCrits, type AbilityStep, type ComboStep, type CritMode } from "./combo.ts";
 import { getKit } from "../kits/index.ts";
 import { createItemEffect, energize, ENERGIZED_ITEMS, groupRivals, itemGroups } from "./items.ts";
 import { bonusSkillPoints, createRuneEffects } from "./runes.ts";
@@ -241,8 +241,6 @@ export interface AttackHit {
   sourceLabel?: string;
   fromAbility?: Slot;
   onHitOnly?: boolean;
-  /** Optional components enabled for this attack (combo "AA+bounce"). */
-  enable?: string[];
   /** What the buffs add to it, decided when it was launched (default: now). */
   buffParts?: BuffPart[];
   /** When the attack was launched, if before now (its missile flew). */
@@ -1795,7 +1793,6 @@ export class Sim {
     const kitAtk = this.kit.attack;
     const pushCompsTo = (target: AttackInfo, comps: ComponentSpec[], sourceLabel: string, from: Slot = "P", empowered = false, distance?: number) => {
       for (const comp of comps) {
-        if (comp.optional && !o.enable?.includes(comp.id)) continue;
         const slot = comp.slot ?? from;
         const spell = this.spellFor(slot);
         const rank = this.abilityRank(slot);
@@ -2063,16 +2060,16 @@ export class Sim {
   }
 
   /** What a cast step can set, where the player chooses it (see CastSetting). */
-  castSetting(step: Pick<AbilityStep, "slot" | "variant" | "enable">): CastSetting | null {
+  castSetting(step: Pick<AbilityStep, "slot" | "variant">): CastSetting | null {
     const spec = this.abilitySpec(step.slot);
     const key = step.variant ?? spec.defaultVariant;
     const variant = key ? findVariant(spec, key)?.[1] : undefined;
     const ctx: CastCtx = { slot: step.slot, spell: this.spellFor(step.slot, variant ?? spec), rank: this.abilityRank(step.slot) };
     if (!spec.charge) ctx.castTime = this.castTimeOf(spec, variant, ctx);
-    return this.settingOf(spec, variant, step.enable, ctx);
+    return this.settingOf(spec, variant, ctx);
   }
 
-  private settingOf(spec: AbilitySpec, variant: VariantSpec | undefined, enable: string[] | undefined, ctx: CastCtx): CastSetting | null {
+  private settingOf(spec: AbilitySpec, variant: VariantSpec | undefined, ctx: CastCtx): CastSetting | null {
     if (spec.charge) {
       // To the hundredth: the data's seconds are floats (0.4000000059604645).
       const held = round2(this.defaultCharge(ctx.slot));
@@ -2091,11 +2088,11 @@ export class Sim {
       return { kind: "distance", value: Math.round(Math.min(value, max)), min: 0, max, unit: "u" };
     }
     if (spec.variableCount) {
-      const { times, byDefault } = this.firedTimes(comps, enable, ctx);
+      const { times, byDefault } = this.firedTimes(comps, ctx);
       return times.length ? { kind: "count", value: byDefault, min: 1, max: times.length, unit: spec.variableCount } : null;
     }
     if (!spec.variableDuration) return null;
-    const repeating = this.repeating(comps, enable, ctx);
+    const repeating = this.repeating(comps, ctx);
     const lockout = variant?.lockout ?? spec.lockout;
     // Nothing for its seconds to end: a variant without the repeating hits (Yunara's Arc of Ruin).
     if (!repeating.length && lockout === undefined) return null;
@@ -2109,8 +2106,7 @@ export class Sim {
       lastMax = Math.max(lastMax, r.first + (r.maxHits - 1) * r.interval);
     }
     for (const c of comps)
-      if (!repeating.some((r) => r.id === c.id) && !(c.optional && !enable?.includes(c.id)) && this.evalExpr(c.hits ?? 1, ctx) > 0)
-        first = Math.min(first, Math.max(0, this.firedAt(c, ctx)));
+      if (!repeating.some((r) => r.id === c.id) && this.evalExpr(c.hits ?? 1, ctx) > 0) first = Math.min(first, Math.max(0, this.firedAt(c, ctx)));
     const seconds = Math.max(last, lockout !== undefined ? this.evalExpr(lockout, ctx) - this.castTimeOf(spec, variant, ctx) : 0);
     const max = spec.maxDuration !== undefined ? this.evalExpr(spec.maxDuration, ctx) : lockout !== undefined ? seconds : lastMax;
     const min = Math.max(Number.isFinite(first) ? first : 0, spec.minDuration !== undefined ? this.evalExpr(spec.minDuration, ctx) : 0);
@@ -2121,10 +2117,10 @@ export class Sim {
 
   /** A cast's repeating hits (components with an interval): by default and at most, when the first
    *  is fired after the cast time (lands, less its travel), and how far apart. */
-  private repeating(comps: ComponentSpec[], enable: string[] | undefined, ctx: CastCtx) {
+  private repeating(comps: ComponentSpec[], ctx: CastCtx) {
     const out: { id: string; hits: number; maxHits: number; first: number; interval: number }[] = [];
     for (const c of comps) {
-      if (c.interval === undefined || (c.optional && !enable?.includes(c.id))) continue;
+      if (c.interval === undefined) continue;
       const interval = this.evalExpr(c.interval, ctx);
       const hits = Math.max(0, Math.round(this.evalExpr(c.hits ?? 1, ctx)));
       const maxHits = c.maxHits !== undefined ? Math.max(0, Math.round(this.evalExpr(c.maxHits, ctx))) : hits;
@@ -2136,12 +2132,11 @@ export class Sim {
   /** When each of a cast's hits is fired after its cast time, in that order and as many as there can
    *  be (a step's count fires the first so many: Jhin R's 4th shot after the other three); and how
    *  many there are by default. */
-  private firedTimes(comps: ComponentSpec[], enable: string[] | undefined, ctx: CastCtx) {
+  private firedTimes(comps: ComponentSpec[], ctx: CastCtx) {
     const times: number[] = [];
     let byDefault = 0;
     for (const c of comps) {
-      if (c.optional && !enable?.includes(c.id)) continue;
-      const r = this.repeating([c], enable, ctx)[0];
+      const r = this.repeating([c], ctx)[0];
       const n = r?.maxHits ?? Math.max(0, Math.round(this.evalExpr(c.hits ?? 1, ctx)));
       byDefault += r?.hits ?? n;
       for (let k = 0; k < n; k++) times.push(r ? r.first + k * r.interval : this.firedAt(c, ctx));
@@ -2288,7 +2283,7 @@ export class Sim {
     // allows: the seconds it's held to charge, or after its cast time the seconds it lasts or until
     // its last counted hit is fired (`span`): its repeating hits land within them, and its lockout
     // ends with them.
-    const setting = this.settingOf(spec, variant, step.enable, ectx);
+    const setting = this.settingOf(spec, variant, ectx);
     const asked = !setting ? undefined : setting.kind === "count" ? step.count : setting.kind === "distance" ? step.distance : step.duration;
     let set: number | undefined;
     if (setting && asked !== undefined) {
@@ -2308,15 +2303,12 @@ export class Sim {
       set === undefined || setting?.kind === "held" || setting?.kind === "distance"
         ? undefined
         : setting?.kind === "count"
-          ? this.firedTimes(comps, step.enable, ectx).times[set - 1]
+          ? this.firedTimes(comps, ectx).times[set - 1]
           : set;
-    const repeating = span !== undefined ? this.repeating(comps, step.enable, ectx) : [];
-    // Hit counts and optional hits the cast doesn't have (another champion's, a typo).
-    const ids = (optional: boolean) => comps.filter((c) => !optional || c.optional).map((c) => c.id);
-    for (const id of Object.keys(step.hits ?? {}))
-      if (!ids(false).includes(id)) this.warn(`${label} has no hit "${id}" (available: ${ids(false).join(", ") || "none"})`);
-    for (const id of step.enable ?? [])
-      if (!ids(true).includes(id)) this.warn(`${label} has no optional hit "${id}" (available: ${ids(true).join(", ") || "none"})`);
+    const repeating = span !== undefined ? this.repeating(comps, ectx) : [];
+    // Hit counts the cast doesn't have (another champion's, a typo).
+    const ids = comps.map((c) => c.id);
+    for (const id of Object.keys(step.hits ?? {})) if (!ids.includes(id)) this.warn(`${label} has no hit "${id}" (available: ${ids.join(", ") || "none"})`);
 
     const castTime = this.castTimeOf(spec, variant, ectx);
     ectx.castTime = castTime;
@@ -2417,10 +2409,9 @@ export class Sim {
     const landing = new Map<number, (() => void)[]>();
     const hitAt = this.hitsLandingTogether();
     for (const comp of comps) {
-      const enabled = step.enable?.includes(comp.id) || !comp.optional;
       // An execute's line shows whether it hits or not (Pyke's R deals its other hit instead).
-      if (comp.execute && enabled) this.noteExecuteLine(slot, label, comp.label, this.evalExpr(comp.amount, ectx));
-      let hits = step.hits?.[comp.id] ?? (enabled ? this.evalExpr(comp.hits ?? 1, ectx) : 0);
+      if (comp.execute) this.noteExecuteLine(slot, label, comp.label, this.evalExpr(comp.amount, ectx));
+      let hits = step.hits?.[comp.id] ?? this.evalExpr(comp.hits ?? 1, ectx);
       hits = Math.max(0, Math.round(hits));
       const delay = this.landsAt(comp, ectx);
       const interval = comp.interval !== undefined ? this.evalExpr(comp.interval, ectx) : 0;
@@ -2643,9 +2634,6 @@ export class Sim {
   /** Attack `count` times; as `ability`, a step that is an attack its buff empowers (AbilitySpec.attack). */
   attack(step: Extract<ComboStep, { type: "attack" }>, timeline: SimResult["timeline"], ability?: AbilityStep) {
     const count = Math.max(1, step.count ?? 1);
-    const options = attackOptions(this.kit);
-    for (const id of step.enable ?? [])
-      if (!options.has(id)) this.warn(`Attacks have no optional hit "${id}" (available: ${[...options].join(", ") || "none"})`);
     for (let i = 0; i < count; i++) {
       const attackFree = () => Math.max(this.freeAt, this.attackReadyAt, this.attackLockedUntil);
       let start = Math.max(this.time, attackFree());
@@ -2668,7 +2656,7 @@ export class Sim {
       }
       const label = ability ? formatCombo([ability]) : step.crit === true ? "AA!" : step.crit === false ? "AA?" : "AA";
       timeline.push({ step: label, start, end: start + windup });
-      this.scheduleAt(start + windup, () => this.launchAttack({ castId, enable: step.enable }));
+      this.scheduleAt(start + windup, () => this.launchAttack({ castId }));
     }
   }
 
@@ -2725,7 +2713,7 @@ export class Sim {
       this.setStepCrit(crits ? step.crit : undefined);
       switch (step.type) {
         case "ability":
-          if (this.abilitySpec(step.slot).attack) this.attack({ type: "attack", enable: step.enable, crit: step.crit }, timeline, step);
+          if (this.abilitySpec(step.slot).attack) this.attack({ type: "attack", crit: step.crit }, timeline, step);
           else this.castAbility(step, timeline);
           break;
         case "attack":

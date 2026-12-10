@@ -19,7 +19,6 @@ export interface ComponentInfo {
   type: string;
   value: number;
   hits: number;
-  optional: boolean;
   formula: string;
   flags: string[];
   condition?: string;
@@ -44,7 +43,6 @@ function componentInfo(sim: Sim, slot: Slot, c: ComponentSpec, spellName?: strin
     type: c.type,
     value,
     hits,
-    optional: !!c.optional,
     formula: String(c.amount),
     flags,
     ...(c.condition ? { condition: c.condition } : {}),

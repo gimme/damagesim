@@ -7,8 +7,9 @@
 //     that came may be a mechanic to model);
 //   * cast times, ranges and missile speeds that changed: the wiki's where it gives one, so an edit
 //     there shows here;
-//   * what the patch notes list for a champion, item or rune whose data didn't change: a mechanic or
-//     a bug fix, which the game files don't hold, or a value the build doesn't read;
+//   * what the patch notes say that the data may not hold: every line about a champion, item or rune
+//     whose data didn't change (a mechanic, a bug fix, or a value the build doesn't read), and for
+//     the others every line that isn't a number changed to a value their data has;
 //   * notes new on the wiki's ability, item and rune pages since the data was built: interactions and
 //     bugs it documents.
 //
@@ -193,14 +194,49 @@ if (existsSync(cache)) {
     Runes: [...runes.map(([, r]) => r), ...only(after.runes, before.runes), ...only(before.runes, after.runes)].map((r) => r.name),
   };
   const notes = patchNotes(pages).filter((n) => later(n.patch, before.meta.patch) && !later(n.patch, after.meta.patch));
-  const unread = notes.filter((n) => !n.names.some((name) => touched[n.kind].some((x) => norm(x) === norm(name))));
-  if (unread.length) {
-    out += `\nin the patch notes of ${[...new Set(notes.map((n) => n.patch))].join(", ")}, with nothing changed in the data:\n`;
-    for (const title of new Set(unread.map((n) => n.title)))
-      out += `  ${title}\n${unread
-        .filter((n) => n.title === title)
-        .flatMap((n) => n.lines.map((l) => `    ${n.patch}  ${l}\n`))
-        .join("")}`;
+  // A champion whose data changed may have a change beside it that the data doesn't hold, so its
+  // lines are listed too, but for those that are a number going from one value to another and are
+  // in its data now. Where nothing changed in the data, every line is: a number that changed in the
+  // notes and not in the data is one the build doesn't read.
+  const numbers = (x: unknown, into = new Set<number>()) => {
+    JSON.stringify(x, (_, v) => (typeof v === "number" ? (into.add(v), v) : v));
+    return into;
+  };
+  const dataOf = {
+    Champions: (name: string) => [...after.champions.values()].find((c) => norm(c.name) === norm(name) || norm(c.id) === norm(name)),
+    Items: (name: string) => [...after.items.values()].filter((i) => norm(i.name) === norm(name)),
+    Runes: (name: string) => [...after.runes.values()].find((r) => norm(r.name) === norm(name)),
+  };
+  const change = /\b(?:increased|reduced|decreased|lowered|raised|changed|adjusted)\b(.*?\d.*?)\bfrom\b.*\d/i;
+  /** Whether a line is a number changed to values the data has: as written, as a percentage or per 100 of a stat. */
+  const inData = (line: string, has: Set<number>) => {
+    const to = change.exec(line)?.[1].match(/\d+(?:\.\d+)?/g);
+    if (!to || /\b(?:new effect|bug ?fix|removed|no longer)\b/i.test(line)) return false;
+    const near = (n: number) => [...has].some((v) => Math.abs(v - n) <= 1e-3 * Math.max(1e-3, Math.abs(n)));
+    return to.map(Number).every((n) => near(n) || near(n / 100) || near(n / 10000));
+  };
+  const kept = (n: (typeof notes)[number]) => {
+    const read = n.names.some((name) => touched[n.kind].some((x) => norm(x) === norm(name)));
+    if (!read) return { ...n, read };
+    const has = numbers(n.names.map((name) => dataOf[n.kind](name)));
+    return { ...n, read, lines: n.lines.filter((l) => !inData(l, has)).map((l) => (change.test(l) ? `${l}  [not found in the data]` : l)) };
+  };
+  const listed = notes.map(kept).filter((n) => n.lines.length);
+  const list = (of: typeof listed) =>
+    [...new Set(of.map((n) => n.title))]
+      .map(
+        (title) =>
+          `    ${title}\n${of
+            .filter((n) => n.title === title)
+            .flatMap((n) => n.lines.map((l) => `      ${n.patch}  ${l}\n`))
+            .join("")}`,
+      )
+      .join("");
+  if (listed.length) {
+    out += `\nthe patch notes of ${[...new Set(notes.map((n) => n.patch))].join(", ")}:\n`;
+    const [unread, read] = [listed.filter((n) => !n.read), listed.filter((n) => n.read)];
+    if (unread.length) out += `  nothing changed in the data for these, so every line of theirs:\n${list(unread)}`;
+    if (read.length) out += `  the data changed for these; their lines that aren't a number changed to one the data has:\n${list(read)}`;
   } else if (later(after.meta.patch, before.meta.patch) && !notes.length)
     out += `\nno patch notes among the wiki's pages for the patches after ${before.meta.patch}\n`;
 

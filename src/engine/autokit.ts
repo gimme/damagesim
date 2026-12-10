@@ -117,6 +117,10 @@ function context(tooltip: string, index: number, length: number): string {
   return `${before.trim()} [damage] ${after.trim()}`.trim();
 }
 
+/** A tooltip's first damage is dealt; which of the others are is a guess, so they're listed with no
+ *  hits until a step counts them (Q{q2:1}). */
+const later = (out: ComponentSpec[]) => (out.length > 0 ? { hits: 0 } : {});
+
 export function autoComponents(spell: SpellData, allSpells: SpellData[], slot: string): ComponentSpec[] {
   const out: ComponentSpec[] = [];
   const tip = spell.tooltip ?? "";
@@ -133,10 +137,10 @@ export function autoComponents(spell: SpellData, allSpells: SpellData[], slot: s
       ...(perSecond ? { dot: true } : {}),
     };
     if (parsed.range) {
-      out.push({ id: `${slot.toLowerCase()}${++i}min`, label: `${slot} damage ${i} (min)`, amount: parsed.exprs[0], ...base, optional: out.length > 0 });
-      out.push({ id: `${slot.toLowerCase()}${i}max`, label: `${slot} damage ${i} (max)`, amount: parsed.exprs[1], ...base, optional: true });
+      out.push({ id: `${slot.toLowerCase()}${++i}min`, label: `${slot} damage ${i} (min)`, amount: parsed.exprs[0], ...base, ...later(out) });
+      out.push({ id: `${slot.toLowerCase()}${i}max`, label: `${slot} damage ${i} (max)`, amount: parsed.exprs[1], ...base, hits: 0 });
     } else {
-      out.push({ id: `${slot.toLowerCase()}${++i}`, label: `${slot} damage ${i}`, amount: parsed.exprs[0], ...base, optional: out.length > 0 });
+      out.push({ id: `${slot.toLowerCase()}${++i}`, label: `${slot} damage ${i}`, amount: parsed.exprs[0], ...base, ...later(out) });
     }
   }
   return out;

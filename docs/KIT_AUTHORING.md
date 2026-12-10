@@ -13,8 +13,9 @@ auto-generated one (`src/engine/autokit.ts`) that is only a rough guess.
    in the data (a tick interval, "two extra fox-fires"), and comment where they come from.
 2. **One target, a champion.** Model what happens to a single enemy champion standing in the ability.
    Ignore minion/monster damage, healing and shields on yourself.
-3. **Default = typical full cast.** Components that normally hit are on by default. Conditional extras
-   ("if the target is isolated", "sweet spot", "max charge") are `optional: true` or a `variant`.
+3. **Default = typical full cast.** Components that normally hit are on by default. A conditional extra
+   ("if the target is isolated", "sweet spot", "if the Ball passes through the enemy") is a `variant`,
+   which the Combo card offers on the step; a state the champion is in or a number of times, an option.
 4. **Write down assumptions** in `notes` (kit-level or ability-level). Users and AI agents read them.
 5. **Check your work**: `node scripts/check-kits.ts <Id> --verbose` must pass, and a simulated combo
    must match the rendered tooltip numbers (see "Workflow").
@@ -118,7 +119,6 @@ part that way when its hits are all one part of their source.
 | `hits`, `interval`, `delay` | number of hits in a default cast, seconds between hits, seconds after the cast time (a wait the wiki documents: arming, a heft, a detonation) |
 | `travel` | seconds a hit flies after it's fired: `true` to the target at its missile's speed (`reach / missileSpeed`, from the data), or an expression (`'reach / 2200'`) |
 | `maxHits` | the most hits a longer duration or a step's count fires (default `hits`) |
-| `optional: true` | off unless the combo enables it (`Q+bonus` / `enable: ['bonus']`); the Combo card offers it in the step's menu, named by its part (`Infernal Chains (pull)` is "+pull") with its `condition` beside it |
 | `aoe`, `dot`, `pet` | damage tags (affect items/runes: Deathfire Touch duration, Aery, etc.) |
 | `canCrit`, `critMultiplier` | can crit (expected-value in default mode); custom multiplier e.g. `'1 + 0.3 * (critDamage - 1)'` |
 | `attack: true` | this hit *is* a basic attack (applies on-hit, counts for PTA/Conqueror as an attack, can crit) |
@@ -242,7 +242,7 @@ on every ability that applies it. A hit from a different cast detonates it.
 **Delayed detonation storing damage** (Zed R): `debuff.detonate: { components, storeFraction, storeType }`.
 
 **Damage the target sets off by acting** (it never acts by itself): a variant where it happens once
-(Annie's Molten Shield, `E:reflect`), which the Combo card offers on the step; an option where it's a
+(Annie's Molten Shield, `E:reflect`), as any conditional extra is; an option where it's a
 number of times (Rammus's Defensive Ball Curl, the attacks he takes in it; Mel's Rebuttal, the
 projectiles it destroys; Jax's Counter Strike, the attacks dodged). Off by default either way.
 
@@ -400,7 +400,7 @@ for what it does on-hit; what kit buffs add to it (`onHit`, `empowerAttacks`) is
 
 ## Checklist before you're done
 
-- [ ] Every damaging tooltip span is represented (default, optional or variant) or explicitly noted as not modeled.
+- [ ] Every damaging tooltip span is represented (default, a variant or an option) or explicitly noted as not modeled.
 - [ ] `check-kits` passes; component values at level 11 match the rendered tooltip.
 - [ ] CC, dashes, attack resets marked.
 - [ ] Empowered attacks use `replaceBase` correctly.

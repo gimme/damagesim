@@ -315,10 +315,7 @@ async function main() {
         for (const a of d.abilities) {
           console.log(`\n[${a.slot}] ${a.name}  rank ${a.rank}/${a.maxRank}${a.cooldown ? `  cd ${a.cooldown.join("/")}` : ""}`);
           console.log(`  ${a.tooltip.replace(/\n+/g, " | ")}`);
-          for (const c of a.components)
-            console.log(
-              `  • ${c.label} [${c.type}${c.optional ? ", optional" : ""}${c.hits !== 1 ? `, ×${c.hits}` : ""}] = ${num(c.value, 1)}    ${c.formula}`,
-            );
+          for (const c of a.components) console.log(`  • ${c.label} [${c.type}${c.hits !== 1 ? `, ×${c.hits}` : ""}] = ${num(c.value, 1)}    ${c.formula}`);
           for (const v of a.variants) console.log(`  variant "${v.key}": ${v.label} — ${v.components.map((c) => `${c.label} ${num(c.value, 1)}`).join(", ")}`);
           for (const n of a.notes) console.log(`  note: ${n}`);
         }

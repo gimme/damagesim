@@ -18,8 +18,6 @@ export type ComboStep =
       count?: number;
       /** How far the target stands for the cast, in units, where what it deals goes by it (Nidalee's Javelin Toss). */
       distance?: number;
-      /** Enable optional components by id. */
-      enable?: string[];
       /** Treat this cast as missing the target (still triggers on-cast effects). */
       miss?: boolean;
       /** Crit mark ("Q!", "Q?"): see the attack step's. */
@@ -33,8 +31,6 @@ export type ComboStep =
        * for every crit the step causes, follow-up attacks included (Akshan's second shot).
        */
       crit?: boolean;
-      /** Enable optional on-hit components (e.g. "AA+bounce"). */
-      enable?: string[];
     }
   | { type: "item"; item: number | string }
   | { type: "summoner"; spell: "ignite" }
@@ -69,7 +65,6 @@ const SLOTS = new Set(["P", "Q", "W", "E", "R"]);
  *   E{0.5s}  R{3}      how long the cast lasts (a channel ended early, a toggle left on, a
  *                      charge held), or how many hits it fires (Xerath R's and Jhin R's shots)
  *   Q{1300u}           how far the target stands for the cast (Nidalee's Javelin Toss)
- *   Q+bonus            enable an optional component
  *   AA  A  AA*3  3AA   basic attacks;  AA! = forced crit,  AA? = forced non-crit
  *   Q!  Q?             a cast whose hits that can crit all crit, or none do
  *   ignite             Ignite
@@ -86,11 +81,10 @@ export function parseCombo(src: string): ComboStep[] {
   for (const raw of tokens) {
     const tok = raw.trim();
     let m: RegExpExecArray | null;
-    if ((m = /^(?:(\d+)\s*[x*]?\s*)?(AA|A)(?:\s*[x*]\s*(\d+))?([!?])?((?:\+[A-Za-z0-9_-]+)*)$/i.exec(tok))) {
+    if ((m = /^(?:(\d+)\s*[x*]?\s*)?(AA|A)(?:\s*[x*]\s*(\d+))?([!?])?$/i.exec(tok))) {
       const count = Number(m[1] ?? m[3] ?? 1);
       if (count < 1) throw new Error(`"${tok}" attacks 0 times (expected 1 or more)`);
-      const enable = m[5] ? m[5].split("+").filter(Boolean) : [];
-      steps.push({ type: "attack", count, ...(m[4] === "!" ? { crit: true } : m[4] === "?" ? { crit: false } : {}), ...(enable.length ? { enable } : {}) });
+      steps.push({ type: "attack", count, ...(m[4] === "!" ? { crit: true } : m[4] === "?" ? { crit: false } : {}) });
       continue;
     }
     if ((m = /^wait(?:\{(\d*\.?\d+)s?\})?$/i.exec(tok))) {
@@ -110,7 +104,7 @@ export function parseCombo(src: string): ComboStep[] {
       steps.push({ type: "item", item: /^\d+$/.test(v) ? Number(v) : v });
       continue;
     }
-    if ((m = /^([PQWER])(?:[:.]([A-Za-z0-9_-]+))?(\{[^}]*\})?([!?])?((?:\+[A-Za-z0-9_-]+)*)(?:\s*[x*]\s*(\d+))?$/i.exec(tok))) {
+    if ((m = /^([PQWER])(?:[:.]([A-Za-z0-9_-]+))?(\{[^}]*\})?([!?])?(?:\s*[x*]\s*(\d+))?$/i.exec(tok))) {
       const slot = m[1].toUpperCase() as Slot;
       if (!SLOTS.has(slot)) throw new Error(`bad ability "${tok}"`);
       const step: ComboStep = { type: "ability", slot };
@@ -131,8 +125,7 @@ export function parseCombo(src: string): ComboStep[] {
         }
       }
       if (m[4]) step.crit = m[4] === "!";
-      if (m[5]) step.enable = m[5].split("+").filter(Boolean);
-      const times = Number(m[6] ?? 1);
+      const times = Number(m[5] ?? 1);
       if (times < 1) throw new Error(`"${tok}" casts 0 times (expected 1 or more)`);
       for (let i = 0; i < times; i++) steps.push({ ...step });
       continue;
@@ -155,12 +148,10 @@ export function formatCombo(steps: ComboStep[]): string {
             ...Object.entries(s.hits ?? {}).map(([k, v]) => `${k}:${v}`),
           ];
           if (inner.length) t += "{" + inner.join(",") + "}";
-          t += critSuffix(s.crit);
-          if (s.enable?.length) t += s.enable.map((e) => "+" + e).join("");
-          return t;
+          return t + critSuffix(s.crit);
         }
         case "attack":
-          return (s.count && s.count > 1 ? `AA*${s.count}` : "AA") + critSuffix(s.crit) + (s.enable?.length ? s.enable.map((e) => "+" + e).join("") : "");
+          return (s.count && s.count > 1 ? `AA*${s.count}` : "AA") + critSuffix(s.crit);
         case "item":
           return `item:${String(s.item).replace(/\s+/g, "_")}`;
         case "summoner":
@@ -176,28 +167,11 @@ export function formatCombo(steps: ComboStep[]): string {
 
 const critSuffix = (crit?: boolean) => (crit === true ? "!" : crit === false ? "?" : "");
 
-/** The optional hits an attack step can enable (AA+id): among the kit's on-hits and its abilities' empowered attacks. */
-export function attackOptions(kit: ChampionKit): Set<string> {
-  const specs = Object.values(kit.abilities).flatMap((a) => [a, ...Object.values(a?.variants ?? {})]);
-  const buffs = specs.flatMap((s) => (Array.isArray(s?.buff) ? s.buff : s?.buff ? [s.buff] : []));
-  const comps = [
-    ...(kit.attack?.onHit ?? []),
-    ...(kit.attack?.everyNth?.components ?? []),
-    ...buffs.flatMap((b) => [...(b.onHit ?? []), ...(b.empowerAttacks?.components ?? [])]),
-  ];
-  return new Set(comps.filter((c) => c.optional).map((c) => c.id));
-}
-
 /**
  * The steps as `kit`'s champion takes them, for a champion switch: another champion's variants,
- * durations, counts, hit counts, optional hits and crit marks are dropped.
+ * durations, counts, hit counts and crit marks are dropped.
  */
 export function fitCombo(steps: ComboStep[], kit: ChampionKit): ComboStep[] {
-  const onAttack = attackOptions(kit);
-  const keep = <T>(xs: T[] | undefined, ok: (x: T) => boolean) => {
-    const kept = (xs ?? []).filter(ok);
-    return kept.length ? kept : undefined;
-  };
   // A crit mark stays where the step can still crit.
   const critFit = (step: MarkableStep): ComboStep => {
     if (rollsCrits(step, kit)) return step;
@@ -205,18 +179,13 @@ export function fitCombo(steps: ComboStep[], kit: ChampionKit): ComboStep[] {
     return rest;
   };
   return steps.map((step) => {
-    if (step.type === "attack") {
-      const { enable, ...rest } = step;
-      const kept = keep(enable, (id) => onAttack.has(id));
-      return critFit(kept ? { ...rest, enable: kept } : rest);
-    }
+    if (step.type === "attack") return critFit(step);
     if (step.type !== "ability") return step;
     const spec = kit.abilities[step.slot];
-    const { variant: key, duration, count, distance, hits, enable, ...rest } = step;
+    const { variant: key, duration, count, distance, hits, ...rest } = step;
     const [variant, vspec] = (key && findVariant(spec, key)) || [];
     const comps = vspec?.components ?? spec?.components ?? [];
     const keptHits = Object.entries(hits ?? {}).filter(([id]) => comps.some((c) => c.id === id));
-    const kept = keep(enable, (id) => comps.some((c) => c.id === id && c.optional));
     return critFit({
       ...rest,
       ...(variant ? { variant } : {}),
@@ -224,7 +193,6 @@ export function fitCombo(steps: ComboStep[], kit: ChampionKit): ComboStep[] {
       ...(count !== undefined && spec?.variableCount ? { count } : {}),
       ...(distance !== undefined && spec?.variableDistance ? { distance } : {}),
       ...(keptHits.length ? { hits: Object.fromEntries(keptHits) } : {}),
-      ...(kept ? { enable: kept } : {}),
     });
   });
 }

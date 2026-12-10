@@ -1,4 +1,4 @@
-import type { ChampionKit, DebuffSpec } from "../../engine/kit-types.ts";
+import type { ChampionKit, ComponentSpec, DebuffSpec } from "../../engine/kit-types.ts";
 
 // Irelia — patch 16.20.
 // Ionian Fervor: one stack per ability hit on a champion (max P.dv.MaxStacks, P.dv.BuffDuration s),
@@ -7,6 +7,8 @@ import type { ChampionKit, DebuffSpec } from "../../engine/kit-types.ts";
 const unsteady: DebuffSpec = { id: "unsteady", label: "Unsteady", duration: "dv.MarkDuration" };
 // Bladesurge dashes 100 units through the target at 1400 + her move speed (wiki; DashSpeedBonus).
 const Q_DASH = "castTime + (reach + 100) / (dv.DashSpeedBonus + ms)";
+
+const barrage: ComponentSpec = { id: "barrage", label: "Vanguard's Edge", type: "magic", amount: "calc.MissileDamage", aoe: true, travel: true };
 
 const kit: ChampionKit = {
   id: "Irelia",
@@ -77,23 +79,20 @@ const kit: ChampionKit = {
       components: [{ id: "duet", label: "Flawless Duet", type: "magic", amount: "calc.TotalDamage", aoe: true }],
     },
     R: {
-      notes: ["The cage damages and slows only an enemy that walks through the blades: R+cage."],
+      notes: ["The cage damages and slows only an enemy that walks through the blades: R:cage."],
       debuff: unsteady,
-      components: [
-        { id: "barrage", label: "Vanguard's Edge", type: "magic", amount: "calc.MissileDamage", aoe: true, travel: true },
-        // The cage forms around the champion hit; it's assumed crossed ~1s later.
-        {
-          id: "cage",
-          label: "Vanguard's Edge (cage)",
-          type: "magic",
-          amount: "calc.ZoneDamage",
-          aoe: true,
-          optional: true,
-          delay: 1,
-          travel: true,
-          condition: "target crosses the blade wall",
+      components: [barrage],
+      variants: {
+        cage: {
+          label: "crosses the blades",
+          note: "The target walks through the cage's blades.",
+          components: [
+            barrage,
+            // The cage forms around the champion hit; it's assumed crossed ~1s later.
+            { id: "cage", label: "Vanguard's Edge (cage)", type: "magic", amount: "calc.ZoneDamage", aoe: true, delay: 1, travel: true },
+          ],
         },
-      ],
+      },
     },
   },
   hooks: {

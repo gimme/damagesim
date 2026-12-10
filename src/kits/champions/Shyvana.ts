@@ -1,4 +1,4 @@
-import type { ChampionKit } from "../../engine/kit-types.ts";
+import type { ChampionKit, ComponentSpec } from "../../engine/kit-types.ts";
 import type { Sim } from "../../engine/sim.ts";
 
 // Shyvana — patch 16.20.
@@ -13,6 +13,41 @@ function reduceCooldown(sim: Sim, slot: "Q" | "W" | "E" | "R", seconds: number) 
   const left = sim.cooldownReadyAt(key) - sim.time;
   if (left > 0) sim.startCooldown(key, Math.max(0, left - seconds));
 }
+
+const fireball: ComponentSpec = {
+  id: "fireball",
+  label: "Molten Burst",
+  type: "magic",
+  amount: `${DRAGON} ? calc.Calc_Dragon_Damage + calc.Calc_Max_Health_Dragon_Damage * target.maxHp : calc.Damage + calc.Calc_Max_Health_Damage * target.maxHp`,
+  aoe: true,
+  travel: `${DRAGON} ? min(distance, 1000) / 1600 : reach / missileSpeed`,
+};
+// Dragon Form only. A second explosion on the same target, at 40% damage (unverified).
+const repeat: ComponentSpec = {
+  id: "repeat",
+  label: "Molten Burst (repeat explosion)",
+  type: "magic",
+  amount: "(calc.Calc_Dragon_Damage + calc.Calc_Max_Health_Dragon_Damage * target.maxHp) * calc.Calc_Multihit_Efficacy",
+  hits: `${DRAGON} ? 1 : 0`,
+  aoe: true,
+  delay: "dv.RepeatExplosionDelay",
+  travel: "min(distance, 1000) / 1600",
+};
+// Dragon Form only. The scorched field's ticks while the target stands in it.
+const trail: ComponentSpec = {
+  id: "trail",
+  label: "Molten Burst (trail)",
+  type: "magic",
+  // Ticks every 0.25s (wiki).
+  amount: "calc.DamagePerSecond * 0.25",
+  hits: `${DRAGON} ? dv.GroundLingerDuration / 0.25 : 0`,
+  interval: 0.25,
+  dot: true,
+  aoe: true,
+  // First tick a tick after the impact.
+  delay: 0.25,
+  travel: "min(distance, 1000) / 1600",
+};
 
 const kit: ChampionKit = {
   id: "Shyvana",
@@ -71,48 +106,22 @@ const kit: ChampionKit = {
     },
     E: {
       notes: [
-        'Dragon Form: 25% more damage. Optional "repeat" = a second explosion on the same target at 40% damage (unverified), optional "trail" = burning trail ticks (0.25s) while the target stands in it.',
+        "Dragon Form: 25% more damage. E:repeat is a second explosion on the same target at 40% damage (unverified), E:field the scorched field's ticks (0.25s) while the target stands in it, E:both the two.",
       ],
       // Wiki: Dragon Form casts in 0.3333s and its fireball's range is 1000 at 1600 speed (800 at 1500 in
       // human form).
       castTime: `${DRAGON} ? 0.3333 : castTime`,
       cc: [{ kind: "slow", duration: "dv.SlowDuration" }],
-      components: [
-        {
-          id: "fireball",
-          label: "Molten Burst",
-          type: "magic",
-          amount: `${DRAGON} ? calc.Calc_Dragon_Damage + calc.Calc_Max_Health_Dragon_Damage * target.maxHp : calc.Damage + calc.Calc_Max_Health_Damage * target.maxHp`,
-          aoe: true,
-          travel: `${DRAGON} ? min(distance, 1000) / 1600 : reach / missileSpeed`,
+      components: [fireball],
+      variants: {
+        repeat: { label: "second explosion", note: "Dragon Form: a second explosion catches the target.", components: [fireball, repeat] },
+        field: { label: "scorched field", note: "Dragon Form: the target stays in the scorched field.", components: [fireball, trail] },
+        both: {
+          label: "explosion and field",
+          note: "Dragon Form: a second explosion, and the target stays in the scorched field.",
+          components: [fireball, repeat, trail],
         },
-        {
-          id: "repeat",
-          label: "Molten Burst (repeat explosion)",
-          type: "magic",
-          amount: "(calc.Calc_Dragon_Damage + calc.Calc_Max_Health_Dragon_Damage * target.maxHp) * calc.Calc_Multihit_Efficacy",
-          hits: `${DRAGON} ? 1 : 0`,
-          optional: true,
-          aoe: true,
-          delay: "dv.RepeatExplosionDelay",
-          travel: "min(distance, 1000) / 1600",
-        },
-        {
-          id: "trail",
-          label: "Molten Burst (trail)",
-          type: "magic",
-          // Ticks every 0.25s (wiki).
-          amount: "calc.DamagePerSecond * 0.25",
-          hits: `${DRAGON} ? dv.GroundLingerDuration / 0.25 : 0`,
-          interval: 0.25,
-          optional: true,
-          dot: true,
-          aoe: true,
-          // First tick a tick after the impact.
-          delay: 0.25,
-          travel: "min(distance, 1000) / 1600",
-        },
-      ],
+      },
     },
     R: {
       dash: true,

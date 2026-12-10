@@ -52,7 +52,7 @@ const kit: ChampionKit = {
   ],
   abilities: {
     Q: {
-      notes: ["Rock: the bonus damage (Q+tremor) applies only if the target is below 50% health when the rocks explode (0.4s later)."],
+      notes: ["Rock: the bonus damage applies if the target is below dv.CritThreshold of its health when the rocks explode (dv.RockExplosionDelay later)."],
       // The enchanted Q is hurled to the target at the missile's speed (the vanilla slash isn't a missile).
       components: [
         { id: "blast", label: "Edge of Ixtal (rock)", type: "physical", amount: "calc.EnchantedDamage", aoe: true, travel: true },
@@ -62,10 +62,9 @@ const kit: ChampionKit = {
           type: "physical",
           amount: "target.hpPct < dv.CritThreshold ? calc.TremorDamage : 0",
           aoe: true,
-          optional: true,
           delay: "dv.RockExplosionDelay",
           travel: true,
-          condition: "target below 50% health (checked when the rocks explode)",
+          condition: "target below half health when the rocks explode",
         },
       ],
       variants: {

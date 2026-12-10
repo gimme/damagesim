@@ -25,21 +25,18 @@ const kit: ChampionKit = {
       components: [{ id: "pulse", label: "Command: Dissonance", type: "magic", amount: "calc.TotalDamage", aoe: true }],
     },
     E: {
-      notes: ['Shields an ally (or Orianna). Damage only if the Ball passes through the enemy on its way: optional component "pass" (E+pass).'],
+      notes: ["Shields an ally (or Orianna). Damage only if the Ball passes through the enemy on its way: E:pass."],
       // The Ball flies between the target and her (or an ally there) at the missile's speed; she can't
       // cast her other abilities while it moves (wiki).
       castLockout: { Q: "reach / missileSpeed", W: "reach / missileSpeed", R: "reach / missileSpeed" },
-      components: [
-        {
-          id: "pass",
-          label: "Command: Protect",
-          type: "magic",
-          amount: "calc.TotalDamageTooltip",
-          optional: true,
-          condition: "if the Ball passes through the enemy",
-          travel: true,
+      components: [],
+      variants: {
+        pass: {
+          label: "through the enemy",
+          note: "The Ball passes through the target on its way.",
+          components: [{ id: "pass", label: "Command: Protect", type: "magic", amount: "calc.TotalDamageTooltip", travel: true }],
         },
-      ],
+      },
     },
     R: {
       cc: [{ kind: "immobilize", duration: "dv.StunDuration" }],

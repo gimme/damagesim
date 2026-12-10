@@ -75,9 +75,7 @@ for (const ab of c.abilities) {
     console.log(`KIT components:`);
     for (const comp of spec.components) {
       const v = sim.evalExpr(comp.amount, { slot });
-      console.log(
-        `  - ${comp.id} [${comp.type}${comp.optional ? ", optional" : ""}] ${comp.label}: ${comp.amount} => ${v.toFixed(2)}${comp.note ? `   (${comp.note})` : ""}`,
-      );
+      console.log(`  - ${comp.id} [${comp.type}] ${comp.label}: ${comp.amount} => ${v.toFixed(2)}${comp.note ? `   (${comp.note})` : ""}`);
     }
   }
   console.log("");

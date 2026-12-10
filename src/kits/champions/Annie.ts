@@ -39,7 +39,7 @@ const kit: ChampionKit = {
       components: [],
       variants: {
         reflect: {
-          label: "reflects",
+          label: "reflect",
           note: "The target damages the shield and takes its reflect damage.",
           components: [{ id: "reflect", label: "Molten Shield (reflect)", type: "magic", amount: "calc.DamageReturn" }],
         },

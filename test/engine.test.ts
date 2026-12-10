@@ -153,15 +153,15 @@ test("expression language", () => {
 });
 
 test("combo shorthand round-trips", () => {
-  const steps = parseCombo("E > Q, W R:dash AA*3 AA! ignite item:Hextech_Rocketbelt wait{1.5s} wait wait{1s} Q{out:1,back:0} Q+bonus");
+  const steps = parseCombo("E > Q, W R:dash AA*3 AA! ignite item:Hextech_Rocketbelt wait{1.5s} wait wait{1s} Q{out:1,back:0}");
   assert.equal(steps.filter((s) => s.type === "attack").length, 2);
-  assert.equal(formatCombo(steps), "E Q W R:dash AA*3 AA! ignite item:Hextech_Rocketbelt wait{1.5s} wait wait{1s} Q{out:1,back:0} Q+bonus");
+  assert.equal(formatCombo(steps), "E Q W R:dash AA*3 AA! ignite item:Hextech_Rocketbelt wait{1.5s} wait wait{1s} Q{out:1,back:0}");
   assert.deepEqual(
     steps.filter((s) => s.type === "wait"),
     [{ type: "wait", seconds: 1.5 }, { type: "wait" }, { type: "wait", seconds: 1 }],
   );
   assert.throws(() => parseCombo("Q X"));
-  assert.equal(formatCombo(parseCombo("Q! E? Q:tornado{a:1}!+bonus*2 AA*3?")), "Q! E? Q:tornado{a:1}!+bonus Q:tornado{a:1}!+bonus AA*3?");
+  assert.equal(formatCombo(parseCombo("Q! E? Q:tornado{a:1}!*2 AA*3?")), "Q! E? Q:tornado{a:1}! Q:tornado{a:1}! AA*3?");
   assert.deepEqual(parseCombo("E{0.5s} R{1.5s,zone:10}"), [
     { type: "ability", slot: "E", duration: 0.5 },
     { type: "ability", slot: "R", duration: 1.5, hits: { zone: 10 } },
@@ -174,7 +174,7 @@ test("combo shorthand round-trips", () => {
 
 test("a champion switch drops the other champion's variants, durations, hit counts and crit marks", () => {
   const ahri = getKit(data.champions.Ahri);
-  assert.equal(formatCombo(fitCombo(parseCombo("Q:tap{tick:3}! E{0.5s} W+bonus AA!+bounce R:Q2{3} ignite wait"), ahri)), "Q E W AA! R ignite wait");
+  assert.equal(formatCombo(fitCombo(parseCombo("Q:tap{tick:3}! E{0.5s} W AA! R:Q2{3} ignite wait"), ahri)), "Q E W AA! R ignite wait");
   const smolder = getKit(data.champions.Smolder);
   assert.equal(formatCombo(fitCombo(parseCombo("E{0.5s} R:Center Q{burn:1}"), smolder)), "E{0.5s} R:center Q{burn:1}");
 });

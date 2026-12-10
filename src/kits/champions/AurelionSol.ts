@@ -1,8 +1,21 @@
-import type { ChampionKit } from "../../engine/kit-types.ts";
+import type { ChampionKit, ComponentSpec } from "../../engine/kit-types.ts";
 
 // Aurelion Sol — patch 16.20.
 // Stardust (passive stacks, buff {c9372c6b}) adds max-Health damage to Breath of Light bursts and
 // grows Singularity's execute threshold.
+const singularity: ComponentSpec = {
+  id: "tick",
+  label: "Singularity",
+  type: "magic",
+  amount: "calc.DamagePerSecond / 4",
+  hits: "dv.Duration * 4",
+  maxHits: 20,
+  interval: 0.25,
+  delay: "0.5 - castTime",
+  aoe: true,
+  dot: true,
+};
+
 const kit: ChampionKit = {
   id: "AurelionSol",
   status: "curated",
@@ -59,32 +72,26 @@ const kit: ChampionKit = {
       cc: [{ kind: "slow", duration: "dv.Duration" }],
       notes: [
         "Ticks every 0.25s for 5s from 0.5s after the cast starts (per-second damage / 4); E{tick:N} for less time in the hole.",
-        "E+execute: one execute check after the pull (target in the center below the Stardust-scaled threshold).",
+        "E:center: one execute check after the pull (target in the center below the Stardust-scaled threshold).",
       ],
-      components: [
-        {
-          id: "tick",
-          label: "Singularity",
-          type: "magic",
-          amount: "calc.DamagePerSecond / 4",
-          hits: "dv.Duration * 4",
-          maxHits: 20,
-          interval: 0.25,
-          delay: "0.5 - castTime",
-          aoe: true,
-          dot: true,
+      components: [singularity],
+      variants: {
+        center: {
+          label: "center",
+          note: "The target is pulled to the center, where one below the Stardust-scaled threshold is executed.",
+          components: [
+            singularity,
+            {
+              id: "execute",
+              label: "Singularity (execute)",
+              type: "true",
+              amount: "calc.CurrentExecutionThreshold / 100 * target.maxHp",
+              delay: 1.5,
+              execute: true,
+            },
+          ],
         },
-        {
-          id: "execute",
-          label: "Singularity (execute)",
-          type: "true",
-          amount: "calc.CurrentExecutionThreshold / 100 * target.maxHp",
-          delay: 1.5,
-          optional: true,
-          execute: true,
-          condition: "target in the center",
-        },
-      ],
+      },
     },
     R: {
       cc: [{ kind: "immobilize", duration: "dv.StunDuration" }],

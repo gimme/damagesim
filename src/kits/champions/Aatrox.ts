@@ -1,4 +1,4 @@
-import type { ChampionKit } from "../../engine/kit-types.ts";
+import type { ChampionKit, ComponentSpec } from "../../engine/kit-types.ts";
 import type { Sim } from "../../engine/sim.ts";
 
 // Aatrox — patch 16.20.
@@ -6,6 +6,8 @@ import type { Sim } from "../../engine/sim.ts";
 // (counter 'aatroxP.readyAt' = time the empowered attack is available again).
 const passiveReady = (sim: Sim) => sim.time >= sim.counter("aatroxP.readyAt") - 1e-9;
 const reducePassive = (sim: Sim, seconds: number) => sim.setCounter("aatroxP.readyAt", sim.counter("aatroxP.readyAt") - seconds);
+
+const chain: ComponentSpec = { id: "chain", label: "Infernal Chains", type: "physical", amount: "calc.WDamage", travel: true };
 
 const kit: ChampionKit = {
   id: "Aatrox",
@@ -47,21 +49,19 @@ const kit: ChampionKit = {
     },
     W: {
       cc: [{ kind: "slow", duration: "dv.WSlowDuration" }],
-      notes: ["The second hit (pull back after 1.5s if the target stays in the area) is optional: W+pull."],
-      components: [
-        { id: "chain", label: "Infernal Chains", type: "physical", amount: "calc.WDamage", travel: true },
-        // Pulled back WSlowDuration after the chain lands.
-        {
-          id: "pull",
-          label: "Infernal Chains (pull)",
-          type: "physical",
-          amount: "calc.WDamage",
-          delay: "dv.WSlowDuration",
-          travel: true,
-          optional: true,
-          condition: "target stays in the area",
+      notes: ["A target that stays in the area is pulled back after dv.WSlowDuration and hit again: W:pull."],
+      components: [chain],
+      variants: {
+        pull: {
+          label: "pulled back",
+          note: "The target stays in the area and is pulled back.",
+          components: [
+            chain,
+            // Pulled back WSlowDuration after the chain lands.
+            { id: "pull", label: "Infernal Chains (pull)", type: "physical", amount: "calc.WDamage", delay: "dv.WSlowDuration", travel: true },
+          ],
         },
-      ],
+      },
     },
     E: {
       dash: true,

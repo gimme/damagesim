@@ -546,16 +546,12 @@ test("A channel ended early lands the hits fired by then, not the one at its end
   assert.equal(belveth.timeline[1].start, 0.5);
 });
 
-test("A number, hit or optional hit a cast doesn't take is warned about", () => {
+test("A number or hit a cast doesn't take is warned about", () => {
   const warnings = (champion: string, combo: string) => simulate(data, { champion, level: 11, combo, target: dummy }).warnings;
   assert.deepEqual(warnings("Xerath", "R{2.5}"), ["Rite of the Arcane fires whole shots, so R{2.5} fires 3"]);
   assert.deepEqual(warnings("Xerath", "R{9}"), ["Rite of the Arcane fires 1 to 5 shots, so R{9} fires 5"]);
-  assert.deepEqual(warnings("Ahri", "Q{foo:3}+bar AA+baz"), [
-    'Orb of Deception has no hit "foo" (available: out, back)',
-    'Orb of Deception has no optional hit "bar" (available: none)',
-    'Attacks have no optional hit "baz" (available: none)',
-  ]);
-  assert.deepEqual(warnings("Swain", "R+endFlare"), []);
+  assert.deepEqual(warnings("Ahri", "Q{foo:3}"), ['Orb of Deception has no hit "foo" (available: out, back)']);
+  assert.deepEqual(warnings("Swain", "R:flare"), []);
   // A crit mark on a step that can't crit is ignored; "no crit" asks for what it gets.
   assert.deepEqual(warnings("Ahri", "Q! Q?"), ["Q! can't crit, so it runs as Q"]);
 });
@@ -1028,7 +1024,7 @@ test("An ability's passive on-hit shows under that ability: Ekko's Parallel Conv
 
 test("Qiyana: Terrashape's enchantment adds its damage once per Q or E cast, not to R", () => {
   const bonus = (enchanted: number) =>
-    simulate(data, { champion: "Qiyana", level: 11, options: { enchanted }, combo: "Q+tremor E R", target: { ...dummy, hpPercent: 40 } }).events.filter(
+    simulate(data, { champion: "Qiyana", level: 11, options: { enchanted }, combo: "Q E R", target: { ...dummy, hpPercent: 40 } }).events.filter(
       (e) => e.label === "Terrashape (enchanted)",
     );
   assert.deepEqual(

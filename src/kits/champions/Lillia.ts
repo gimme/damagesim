@@ -1,7 +1,9 @@
-import type { ChampionKit } from "../../engine/kit-types.ts";
+import type { ChampionKit, ComponentSpec } from "../../engine/kit-types.ts";
 
 // Lillia — patch 16.20.
 // Dream Dust: every ability hit applies (refreshes) a 3s burn of % max health magic damage in 6 ticks.
+const censer: ComponentSpec = { id: "censer", label: "Blooming Blows", type: "magic", amount: "calc.TotalDamage", aoe: true };
+
 const kit: ChampionKit = {
   id: "Lillia",
   status: "curated",
@@ -24,19 +26,15 @@ const kit: ChampionKit = {
   ],
   abilities: {
     Q: {
-      notes: ["Outer edge adds the same amount as true damage: Q+edge."],
-      components: [
-        { id: "censer", label: "Blooming Blows", type: "magic", amount: "calc.TotalDamage", aoe: true },
-        {
-          id: "edge",
-          label: "Blooming Blows (edge)",
-          type: "true",
-          amount: "calc.BonusTrueDamage",
-          aoe: true,
-          optional: true,
-          condition: "target at the outer edge",
+      notes: ["Outer edge adds the same amount as true damage: Q:edge."],
+      components: [censer],
+      variants: {
+        edge: {
+          label: "edge",
+          note: "The target is at the outer edge.",
+          components: [censer, { id: "edge", label: "Blooming Blows (edge)", type: "true", amount: "calc.BonusTrueDamage", aoe: true }],
         },
-      ],
+      },
     },
     W: {
       // No cast time; she dashes and the strike lands 0.767s after the cast (wiki). Lillia can't act before.

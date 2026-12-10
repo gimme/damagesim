@@ -28,7 +28,7 @@ const deathsDaughter: ComponentSpec = {
   // Wiki: lands after the first cluster of waves.
   delay: `dv.CannonDelay + ${2 * CLUSTER_GAP}`,
   aoe: true,
-  optional: true,
+  hits: "opt.deathsDaughter",
   condition: "Death's Daughter upgrade",
 };
 
@@ -38,8 +38,9 @@ const kit: ChampionKit = {
   notes: [
     "Trial by Fire: off cooldown, a basic attack burns for P.calc.TotalDamage true damage over P.dv.DoTDuration (10 ticks); Parrrley does not trigger it. Destroying a Powder Keg (Q:barrel) refreshes the cooldown.",
     'Powder Keg: E only places the keg. Detonate it next to the target with Q:barrel once it is down to 1 health (3 health, decaying 1 per P.calc.BarrelDecayTime: ~4s before level 7, 2s at 7-12, 1s from 13), e.g. "E wait{2s} Q:barrel".',
-    "Cannon Barrage: the target is assumed to stay in the zone for all waves; +deathsDaughter for the upgrade, R:fireAtWill for 18 waves.",
+    'Cannon Barrage: the target is assumed to stay in the zone for all waves; option "deathsDaughter" for that upgrade, R:fireAtWill for 18 waves.',
   ],
+  options: [{ key: "deathsDaughter", label: "Death's Daughter (Cannon Barrage upgrade)", default: 0, toggle: true }],
   abilities: {
     Q: {
       notes: ["Applies on-hit effects; crits for calc.ShotCrit."],

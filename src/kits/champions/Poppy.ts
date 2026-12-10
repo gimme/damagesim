@@ -32,17 +32,15 @@ const kit: ChampionKit = {
         { kind: "impair", duration: "dv.GroundingDuration" },
         { kind: "slow", duration: "dv.GroundingDuration" },
       ],
-      notes: ['Damage, ground and slow only hit an enemy whose dash is stopped by the field: optional component "interrupt" (W+interrupt).'],
-      components: [
-        {
-          id: "interrupt",
-          label: "Steadfast Presence",
-          type: "magic",
-          amount: "calc.InterruptDamage",
-          optional: true,
-          condition: "if the enemy dashes into the field",
+      notes: ["Damage, ground and slow only hit an enemy whose dash is stopped by the field: W:interrupt."],
+      components: [],
+      variants: {
+        interrupt: {
+          label: "stops a dash",
+          note: "The target dashes into the field.",
+          components: [{ id: "interrupt", label: "Steadfast Presence", type: "magic", amount: "calc.InterruptDamage" }],
         },
-      ],
+      },
     },
     E: {
       dash: true,

@@ -308,7 +308,6 @@ function Abilities({ sim }: { sim: Sim }) {
                     <td style={{ width: "40%" }}>
                       <span className="type-dot" style={{ background: TYPE_COLOR[c.type as DmgType] ?? "var(--axis)" }} />
                       {c.label}
-                      {c.optional ? <span className="muted"> (optional)</span> : ""}
                     </td>
                     <td className="r">
                       <strong>{fmt(c.value, 1)}</strong>

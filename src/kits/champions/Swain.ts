@@ -1,6 +1,18 @@
-import type { ChampionKit } from "../../engine/kit-types.ts";
+import type { ChampionKit, ComponentSpec } from "../../engine/kit-types.ts";
 
 // Swain — patch 16.20.
+const drain: ComponentSpec = {
+  id: "drain",
+  label: "Demonic Ascension",
+  type: "magic",
+  amount: "calc.DamageCalc * dv.TimeBetweenTicks",
+  hits: "round(opt.rDuration / dv.TimeBetweenTicks)",
+  interval: "dv.TimeBetweenTicks",
+  delay: "dv.TimeBetweenTicks",
+  dot: true,
+  aoe: true,
+};
+
 const kit: ChampionKit = {
   id: "Swain",
   status: "curated",
@@ -68,32 +80,26 @@ const kit: ChampionKit = {
       recastDelay: "dv.DemonflareCastDelay",
       notes: [
         'Drains every TimeBetweenTicks (0.5s) for option rDuration seconds. Recast "R:demonflare" (available after 2s) for Demonflare; one Demonflare per cast is modeled.',
-        "Demonflare also auto-casts when the form ends if it is off cooldown — enable with R+endFlare when it was not recast.",
+        "Demonflare also auto-casts when the form ends if it is off cooldown: R:flare when it was not recast.",
       ],
-      components: [
-        {
-          id: "drain",
-          label: "Demonic Ascension",
-          type: "magic",
-          amount: "calc.DamageCalc * dv.TimeBetweenTicks",
-          hits: "round(opt.rDuration / dv.TimeBetweenTicks)",
-          interval: "dv.TimeBetweenTicks",
-          delay: "dv.TimeBetweenTicks",
-          dot: true,
-          aoe: true,
-        },
-        {
-          id: "endFlare",
-          label: "Demonflare (end of form)",
-          type: "magic",
-          amount: "calc.DemonflareDamageTotal",
-          aoe: true,
-          optional: true,
-          delay: "opt.rDuration",
-          travel: "spell['SwainRSoulFlare'].reach / spell['SwainRSoulFlare'].missileSpeed",
-        },
-      ],
+      components: [drain],
       variants: {
+        flare: {
+          label: "ends in Demonflare",
+          note: "Not recast: the form ends in Demonflare by itself.",
+          components: [
+            drain,
+            {
+              id: "endFlare",
+              label: "Demonflare (end of form)",
+              type: "magic",
+              amount: "calc.DemonflareDamageTotal",
+              aoe: true,
+              delay: "opt.rDuration",
+              travel: "spell['SwainRSoulFlare'].reach / spell['SwainRSoulFlare'].missileSpeed",
+            },
+          ],
+        },
         demonflare: {
           label: "Demonflare",
           castTime: "spell['SwainRSoulFlare'].castTime",

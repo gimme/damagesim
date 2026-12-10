@@ -97,8 +97,6 @@ export interface ComponentSpec {
    * Blade), which is the attack's default damage unless marked.
    */
   spell?: boolean;
-  /** Excluded unless the combo step enables it. */
-  optional?: boolean;
   /** Short condition shown in the UI, e.g. "if the target is isolated". */
   condition?: string;
   note?: string;

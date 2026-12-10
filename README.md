@@ -192,7 +192,6 @@ target's items count, because the target never acts.
 | `Q{out:1,back:0}`       | Set how many times each part of the ability hits                     |
 | `E{0.5s}`               | How long a channel, toggle or charge lasts                           |
 | `R{3}`                  | How many shots an ability fires (Xerath R, Jhin R)                   |
-| `Q+bonus`               | Enable an optional part of the ability                               |
 | `ignite`                | Cast Ignite                                                          |
 | `item:rocketbelt`       | Use an item's active                                                 |
 | `energize`              | Become Energized, so the next attack fires your Energized items      |
@@ -297,9 +296,11 @@ them, and reports:
 
 - **What changed** from the data last committed: which champions, items and runes changed, which
   formula and value names came or went, and which cast times, ranges and missile speeds changed. Two
-  lists to read follow it. The first is what the patch notes say about a champion, item or rune whose
-  data didn't change: a mechanic or a bug fix, which the game files don't hold. The second is the notes
-  that are new on the wiki's ability, item and rune pages, such as an interaction or a bug it documents.
+  lists to read follow it. The first is what the patch notes say that the data may not hold: every
+  line about a champion, item or rune whose data didn't change, and for the others every line except
+  a number changed to a value that is in their data now. That leaves the mechanics and bug fixes,
+  which the game files don't hold. The second is the notes that are new on the wiki's ability, item
+  and rune pages, such as an interaction or a bug it documents.
 - **Kits, items and runes against the data.** A kit, item effect or rune effect that refers to a
   formula or value the patch renamed or removed fails here (`node scripts/check-kits.ts`).
 - **Kits, items and runes against the wiki.** Behaviour the wiki now describes differently, such as an
