@@ -892,8 +892,11 @@ test("item hover text: numbers for the attacker from the template the shop text 
   const body = (id: number, s: Sim) => itemText(data.items[id], s).body.replace(/<[^>]+>/g, "");
   assert.ok(body(6695, darius).includes("reduces Shields they gain by 50% for 3 seconds"));
   assert.ok(body(6695, caitlyn).includes("reduces Shields they gain by 35% for 3 seconds"));
-  assert.ok(body(6699, darius).includes("deals 9% target's Current Health as bonus physical damage and grants you 15 Lethality"));
-  assert.ok(body(6699, caitlyn).includes("deals 7% target's Current Health as bonus physical damage and grants you 12 Lethality"));
+  const voltaic = data.items[6699].dataValues;
+  assert.ok(voltaic.PercentCurrentHPMelee > voltaic.PercentCurrentHPRanged && voltaic.LethalityBonusModMelee > voltaic.LethalityBonusModRanged);
+  const firmament = (hp: number, lethality: number) => `deals ${hp}% target's Current Health as bonus physical damage and grants you ${lethality} Lethality`;
+  assert.ok(body(6699, darius).includes(firmament(voltaic.PercentCurrentHPMelee, voltaic.LethalityBonusModMelee)));
+  assert.ok(body(6699, caitlyn).includes(firmament(voltaic.PercentCurrentHPRanged, voltaic.LethalityBonusModRanged)));
   assert.ok(body(3071, darius).includes("grants 20 Move Speed") && body(3071, caitlyn).includes("grants 10 Move Speed"));
   assert.ok(body(3869, darius).includes("damage by 35% for") && body(3869, caitlyn).includes("damage by 25% for"));
   for (const item of Object.values(data.items).filter((i) => i.inStore && !i.requiredChampion)) {

@@ -2,7 +2,7 @@ import type { ChampionKit } from "../../engine/kit-types.ts";
 import type { Sim } from "../../engine/sim.ts";
 import { effectiveResist, resistMultiplier } from "../../engine/damage.ts";
 
-// Mel — patch 16.20.
+// Mel — patch 16.24.
 
 const OVERWHELM = "P.dv.OverwhelmDuration";
 const PROJECTILE = "Searing Brilliance (projectile)";
@@ -25,7 +25,7 @@ function checkExecute(sim: Sim) {
     label: "Overwhelm execute",
     type: "true",
     amount: stored * resistMultiplier(mr) * (1 - sim.target.damageReduction),
-    flags: { kind: "ability", slot: "P", execute: true },
+    flags: { kind: "ability", slot: "P", proc: true, execute: true },
   });
 }
 
@@ -35,7 +35,8 @@ const kit: ChampionKit = {
   notes: [
     "Overwhelm: every damage instance of Mel's attacks, passive projectiles and abilities adds a stack (5s, refreshed). When the stored damage (R.calc.PassiveFlatDamage + R.calc.PassiveStackDamage per stack, after MR) reaches the target's health, the target is executed.",
     "Each ability cast gives the next attack P.dv.PassiveBonusMissiles extra projectiles (max P.dv.MaxPassiveBonusMissiles, P.dv.BonusAttackDuration s); all are assumed to hit the target.",
-    "Rebuttal (reflect, shield) is not modeled.",
+    "Rebuttal's shield and move speed are not modeled; its bolts need the target to fire projectiles into the nova, so they are optional (see W).",
+    "Radiant Barrage hitting the target reduces its current cooldown by Q.calc.CDRefundChampHit.",
   ],
   marks: [
     {
@@ -63,6 +64,12 @@ const kit: ChampionKit = {
       // The projectiles are proc damage (no mark stacks from the engine) but still apply Overwhelm.
       if (inst.flags.proc && inst.label === PROJECTILE)
         sim.setMarkStacks("overwhelm", (sim.markStacks("overwhelm") ?? 0) + 1, sim.evalExpr(OVERWHELM, { slot: "P" }));
+      // Radiant Barrage: a champion hit takes time off its cooldown, once a cast.
+      if (inst.flags.slot === "Q" && inst.flags.kind === "ability" && !inst.fromMark && sim.counter("melQ.refunded") !== inst.castId) {
+        sim.setCounter("melQ.refunded", inst.castId);
+        const left = sim.cooldownReadyAt("ability:Q") - sim.time;
+        if (left > 0) sim.startCooldown("ability:Q", Math.max(0, left - sim.evalExpr("Q.calc.CDRefundChampHit", { slot: "Q" })));
+      }
       // Marks are updated after afterDamage hooks: check the execute once this hit's stack is in.
       if (!inst.fromMark && (inst.flags.kind === "ability" || inst.flags.kind === "attack")) sim.schedule(0, () => checkExecute(sim));
     },
@@ -81,31 +88,65 @@ const kit: ChampionKit = {
   },
   abilities: {
     Q: {
-      notes: ["All dv.ExplosionCount explosions hit a target standing at the cast location (radius 200, offsets ≤ 50)."],
+      notes: [
+        "All dv.Count bolts hit a target standing at the cast location (explosion radius dv.Radius, offsets ≤ 50): the first for calc.InitialDamage, the rest for calc.SubsequentDamage each.",
+      ],
       components: [
-        // Bolts fly to the target location at their speed, exploding as they land.
-        { id: "first", label: "Radiant Volley", type: "magic", amount: "calc.InitialExplosionDamage", travel: true, aoe: true },
+        // Bolts fly to the target location at their speed, exploding as they land: the first after the
+        // cast time, the last dv.PostCastTime later (wiki: 0.5s between the first and last explosion).
+        { id: "first", label: "Radiant Barrage", type: "magic", amount: "calc.InitialDamage", travel: true, aoe: true },
         {
-          id: "explosion",
-          label: "Radiant Volley (explosion)",
+          id: "more",
+          label: "Radiant Barrage (subsequent)",
           type: "magic",
-          amount: "calc.TotalExplosionDamage",
-          hits: "dv.ExplosionCount - 1",
-          maxHits: "dv.ExplosionCount - 1",
-          interval: "dv.ChannelDuration / dv.ExplosionCount",
-          delay: "dv.ChannelDuration / dv.ExplosionCount",
+          amount: "calc.SubsequentDamage",
+          hits: "dv.Count - 1",
+          maxHits: "dv.Count - 1",
+          interval: "dv.PostCastTime / (dv.Count - 1)",
+          delay: "dv.PostCastTime / (dv.Count - 1)",
           travel: true,
           aoe: true,
         },
       ],
     },
-    W: { noTarget: true, components: [] },
+    W: {
+      notes: [
+        "The nova turns each projectile of an enemy's it destroys into a bolt, at most dv.MaxRetaliation for one enemy, and fires them back as it ends. The target fires none by itself: W+bolt is one of its projectiles destroyed, W{more:N}+bolt+more N more as well.",
+      ],
+      components: [
+        // The bolts home to the target at their speed (wiki) once the nova ends, dv.Duration after the cast.
+        {
+          id: "bolt",
+          label: "Rebuttal",
+          type: "magic",
+          amount: "calc.InitialDamage",
+          optional: true,
+          condition: "if the nova destroys a projectile of the target's",
+          delay: "dv.Duration",
+          travel: "distance / missileSpeed",
+          aoe: true,
+        },
+        {
+          id: "more",
+          label: "Rebuttal (subsequent)",
+          type: "magic",
+          amount: "calc.SubsequentDamage",
+          optional: true,
+          condition: "for each further projectile it destroys",
+          maxHits: "dv.MaxRetaliation - 1",
+          delay: "dv.Duration",
+          travel: "distance / missileSpeed",
+          aoe: true,
+        },
+      ],
+    },
     E: {
       notes: [
         "The rooted target is assumed to take dv.DoTDuration seconds of the radiating area (dv.AreaTicksPerSecond ticks per second); raise with E{area:N}.",
+        "The root lasts dv.RootDurationMin to dv.RootDurationMax by how far the orb flew: assumed to grow evenly over its range.",
       ],
       cc: [
-        { kind: "immobilize", duration: "dv.RootDuration" },
+        { kind: "immobilize", duration: "lerp(dv.RootDurationMin, dv.RootDurationMax, reach / castRange)" },
         { kind: "slow", duration: "dv.AreaSlowDuration" },
       ],
       components: [

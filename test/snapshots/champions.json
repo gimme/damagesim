@@ -1,5 +1,5 @@
 {
- "patch": "16.20",
+ "patch": "16.24",
  "results": {
   "Aatrox": {
    "L11 no items QWER AA": 405.52,
@@ -17,9 +17,9 @@
    "L16 AD build + Conqueror": 1570.22
   },
   "Akshan": {
-   "L11 no items QWER AA": 966.02,
-   "L16 AP build + Electrocute": 2762.58,
-   "L16 AD build + Conqueror": 3080.97
+   "L11 no items QWER AA": 982.97,
+   "L16 AP build + Electrocute": 2785.71,
+   "L16 AD build + Conqueror": 3120.6
   },
   "Alistar": {
    "L11 no items QWER AA": 515.13,
@@ -42,9 +42,9 @@
    "L16 AD build + Conqueror": 1162.76
   },
   "Annie": {
-   "L11 no items QWER AA": 703.54,
-   "L16 AP build + Electrocute": 2444.61,
-   "L16 AD build + Conqueror": 1313.42
+   "L11 no items QWER AA": 725.35,
+   "L16 AP build + Electrocute": 2489.78,
+   "L16 AD build + Conqueror": 1348.42
   },
   "Aphelios": {
    "L11 no items QWER AA": 369.24,
@@ -58,8 +58,8 @@
   },
   "AurelionSol": {
    "L11 no items QWER AA": 588.91,
-   "L16 AP build + Electrocute": 2181.31,
-   "L16 AD build + Conqueror": 1153.94
+   "L16 AP build + Electrocute": 2222.35,
+   "L16 AD build + Conqueror": 1159.65
   },
   "Aurora": {
    "L11 no items QWER AA": 424.91,
@@ -72,9 +72,9 @@
    "L16 AD build + Conqueror": 1023.92
   },
   "Bard": {
-   "L11 no items QWER AA": 319.29,
-   "L16 AP build + Electrocute": 860.51,
-   "L16 AD build + Conqueror": 787.58
+   "L11 no items QWER AA": 332.19,
+   "L16 AP build + Electrocute": 942.6,
+   "L16 AD build + Conqueror": 799.01
   },
   "Belveth": {
    "L11 no items QWER AA": 583.19,
@@ -99,12 +99,12 @@
   "Briar": {
    "L11 no items QWER AA": 477.37,
    "L16 AP build + Electrocute": 1703.5,
-   "L16 AD build + Conqueror": 1610.28
+   "L16 AD build + Conqueror": 1597.47
   },
   "Caitlyn": {
-   "L11 no items QWER AA": 689.07,
-   "L16 AP build + Electrocute": 1408.09,
-   "L16 AD build + Conqueror": 2209.09
+   "L11 no items QWER AA": 694.88,
+   "L16 AP build + Electrocute": 1406.47,
+   "L16 AD build + Conqueror": 2158.23
   },
   "Camille": {
    "L11 no items QWER AA": 386.38,
@@ -122,14 +122,14 @@
    "L16 AD build + Conqueror": 2029.28
   },
   "Corki": {
-   "L11 no items QWER AA": 543.08,
-   "L16 AP build + Electrocute": 1675.69,
-   "L16 AD build + Conqueror": 1839.5
+   "L11 no items QWER AA": 554.98,
+   "L16 AP build + Electrocute": 1691.15,
+   "L16 AD build + Conqueror": 1862.14
   },
   "Darius": {
    "L11 no items QWER AA": 712.78,
    "L16 AP build + Electrocute": 1182.15,
-   "L16 AD build + Conqueror": 2753.12
+   "L16 AD build + Conqueror": 2688.78
   },
   "Diana": {
    "L11 no items QWER AA": 539.03,
@@ -162,9 +162,9 @@
    "L16 AD build + Conqueror": 1090.73
   },
   "Ezreal": {
-   "L11 no items QWER AA": 766.03,
-   "L16 AP build + Electrocute": 2442.51,
-   "L16 AD build + Conqueror": 1849.81
+   "L11 no items QWER AA": 798.29,
+   "L16 AP build + Electrocute": 2584.75,
+   "L16 AD build + Conqueror": 1929.19
   },
   "Fiddlesticks": {
    "L11 no items QWER AA": 1204.88,
@@ -197,9 +197,9 @@
    "L16 AD build + Conqueror": 3268.57
   },
   "Gnar": {
-   "L11 no items QWER AA": 682.17,
-   "L16 AP build + Electrocute": 1292.64,
-   "L16 AD build + Conqueror": 1832.61
+   "L11 no items QWER AA": 687.07,
+   "L16 AP build + Electrocute": 1297.71,
+   "L16 AD build + Conqueror": 1844.31
   },
   "Gragas": {
    "L11 no items QWER AA": 656.2,
@@ -242,9 +242,9 @@
    "L16 AD build + Conqueror": 1531.05
   },
   "Ivern": {
-   "L11 no items QWER AA": 811.69,
-   "L16 AP build + Electrocute": 2486.55,
-   "L16 AD build + Conqueror": 1453.42
+   "L11 no items QWER AA": 824.59,
+   "L16 AP build + Electrocute": 2684.26,
+   "L16 AD build + Conqueror": 1476.28
   },
   "Janna": {
    "L11 no items QWER AA": 302.81,
@@ -272,19 +272,19 @@
    "L16 AD build + Conqueror": 5460.44
   },
   "Jinx": {
-   "L11 no items QWER AA": 510.19,
-   "L16 AP build + Electrocute": 1359.78,
-   "L16 AD build + Conqueror": 1804.6
+   "L11 no items QWER AA": 505.52,
+   "L16 AP build + Electrocute": 1355.07,
+   "L16 AD build + Conqueror": 1775.15
   },
   "KSante": {
-   "L11 no items QWER AA": 505.76,
-   "L16 AP build + Electrocute": 841.92,
-   "L16 AD build + Conqueror": 1373.93
+   "L11 no items QWER AA": 516.87,
+   "L16 AP build + Electrocute": 860.97,
+   "L16 AD build + Conqueror": 1394.97
   },
   "Kaisa": {
-   "L11 no items QWER AA": 405.74,
-   "L16 AP build + Electrocute": 1254.94,
-   "L16 AD build + Conqueror": 1459.34
+   "L11 no items QWER AA": 399.49,
+   "L16 AP build + Electrocute": 1225.69,
+   "L16 AD build + Conqueror": 1448.23
   },
   "Kalista": {
    "L11 no items QWER AA": 358.36,
@@ -322,7 +322,7 @@
    "L16 AD build + Conqueror": 1614.39
   },
   "Kennen": {
-   "L11 no items QWER AA": 783.44,
+   "L11 no items QWER AA": 807.64,
    "L16 AP build + Electrocute": 2966.14,
    "L16 AD build + Conqueror": 1488.49
   },
@@ -348,13 +348,13 @@
   },
   "Leblanc": {
    "L11 no items QWER AA": 769.66,
-   "L16 AP build + Electrocute": 2892.76,
+   "L16 AP build + Electrocute": 2859.23,
    "L16 AD build + Conqueror": 1427.18
   },
   "LeeSin": {
-   "L11 no items QWER AA": 506.93,
-   "L16 AP build + Electrocute": 949.44,
-   "L16 AD build + Conqueror": 1577.83
+   "L11 no items QWER AA": 479.15,
+   "L16 AP build + Electrocute": 913.73,
+   "L16 AD build + Conqueror": 1535.45
   },
   "Leona": {
    "L11 no items QWER AA": 418.5,
@@ -372,9 +372,9 @@
    "L16 AD build + Conqueror": 1118.6
   },
   "Locke": {
-   "L11 no items QWER AA": 422.95,
-   "L16 AP build + Electrocute": 1650.64,
-   "L16 AD build + Conqueror": 1064
+   "L11 no items QWER AA": 418.33,
+   "L16 AP build + Electrocute": 1687.97,
+   "L16 AD build + Conqueror": 1065.73
   },
   "Lucian": {
    "L11 no items QWER AA": 981.24,
@@ -402,19 +402,19 @@
    "L16 AD build + Conqueror": 1903.14
   },
   "Maokai": {
-   "L11 no items QWER AA": 572.96,
-   "L16 AP build + Electrocute": 1762.6,
-   "L16 AD build + Conqueror": 1231.66
+   "L11 no items QWER AA": 580.06,
+   "L16 AP build + Electrocute": 1773.12,
+   "L16 AD build + Conqueror": 1239.66
   },
   "MasterYi": {
-   "L11 no items QWER AA": 292.99,
-   "L16 AP build + Electrocute": 366.85,
-   "L16 AD build + Conqueror": 1380.1
+   "L11 no items QWER AA": 284.53,
+   "L16 AP build + Electrocute": 358.42,
+   "L16 AD build + Conqueror": 1358.44
   },
   "Mel": {
-   "L11 no items QWER AA": 624.09,
-   "L16 AP build + Electrocute": 2222.89,
-   "L16 AD build + Conqueror": 1386.87
+   "L11 no items QWER AA": 623.27,
+   "L16 AP build + Electrocute": 2251.65,
+   "L16 AD build + Conqueror": 1385.22
   },
   "Milio": {
    "L11 no items QWER AA": 319.98,
@@ -422,9 +422,9 @@
    "L16 AD build + Conqueror": 859.11
   },
   "MissFortune": {
-   "L11 no items QWER AA": 948.94,
-   "L16 AP build + Electrocute": 2888.96,
-   "L16 AD build + Conqueror": 2811.64
+   "L11 no items QWER AA": 961.85,
+   "L16 AP build + Electrocute": 2904,
+   "L16 AD build + Conqueror": 2823.06
   },
   "Mordekaiser": {
    "L11 no items QWER AA": 572.71,
@@ -437,9 +437,9 @@
    "L16 AD build + Conqueror": 1476.8
   },
   "Naafiri": {
-   "L11 no items QWER AA": 690.35,
-   "L16 AP build + Electrocute": 1169.2,
-   "L16 AD build + Conqueror": 2389.13
+   "L11 no items QWER AA": 695.67,
+   "L16 AP build + Electrocute": 1174.35,
+   "L16 AD build + Conqueror": 2410.88
   },
   "Nami": {
    "L11 no items QWER AA": 574.1,
@@ -459,7 +459,7 @@
   "Neeko": {
    "L11 no items QWER AA": 697.06,
    "L16 AP build + Electrocute": 2323.29,
-   "L16 AD build + Conqueror": 1343.43
+   "L16 AD build + Conqueror": 1367.77
   },
   "Nidalee": {
    "L11 no items QWER AA": 246.96,
@@ -472,14 +472,14 @@
    "L16 AD build + Conqueror": 1154.23
   },
   "Nocturne": {
-   "L11 no items QWER AA": 536.94,
-   "L16 AP build + Electrocute": 1213.11,
-   "L16 AD build + Conqueror": 1411.14
+   "L11 no items QWER AA": 541.23,
+   "L16 AP build + Electrocute": 1216.42,
+   "L16 AD build + Conqueror": 1439.49
   },
   "Nunu": {
-   "L11 no items QWER AA": 1051.87,
-   "L16 AP build + Electrocute": 4033.1,
-   "L16 AD build + Conqueror": 1808.74
+   "L11 no items QWER AA": 1164.77,
+   "L16 AP build + Electrocute": 4164.68,
+   "L16 AD build + Conqueror": 1908.74
   },
   "Olaf": {
    "L11 no items QWER AA": 465.54,
@@ -488,7 +488,7 @@
   },
   "Orianna": {
    "L11 no items QWER AA": 559.46,
-   "L16 AP build + Electrocute": 1979.39,
+   "L16 AP build + Electrocute": 2012.92,
    "L16 AD build + Conqueror": 1166.13
   },
   "Ornn": {
@@ -512,9 +512,9 @@
    "L16 AD build + Conqueror": 1470.54
   },
   "Qiyana": {
-   "L11 no items QWER AA": 566.05,
-   "L16 AP build + Electrocute": 1496.79,
-   "L16 AD build + Conqueror": 1749.09
+   "L11 no items QWER AA": 560.49,
+   "L16 AP build + Electrocute": 1492.03,
+   "L16 AD build + Conqueror": 1744.33
   },
   "Quinn": {
    "L11 no items QWER AA": 325.51,
@@ -527,9 +527,9 @@
    "L16 AD build + Conqueror": 1135.08
   },
   "Rammus": {
-   "L11 no items QWER AA": 461.44,
-   "L16 AP build + Electrocute": 1432.23,
-   "L16 AD build + Conqueror": 1072.58
+   "L11 no items QWER AA": 459.37,
+   "L16 AP build + Electrocute": 1429.92,
+   "L16 AD build + Conqueror": 1065.98
   },
   "RekSai": {
    "L11 no items QWER AA": 681.65,
@@ -563,12 +563,12 @@
   },
   "Rumble": {
    "L11 no items QWER AA": 952.47,
-   "L16 AP build + Electrocute": 2916.62,
+   "L16 AP build + Electrocute": 3120.33,
    "L16 AD build + Conqueror": 1811.67
   },
   "Ryze": {
    "L11 no items QWER AA": 306.49,
-   "L16 AP build + Electrocute": 1388.01,
+   "L16 AP build + Electrocute": 1471.82,
    "L16 AD build + Conqueror": 865.95
   },
   "Samira": {
@@ -597,9 +597,9 @@
    "L16 AD build + Conqueror": 2827.31
   },
   "Shaco": {
-   "L11 no items QWER AA": 907.72,
-   "L16 AP build + Electrocute": 2801.87,
-   "L16 AD build + Conqueror": 1935.77
+   "L11 no items QWER AA": 900.13,
+   "L16 AP build + Electrocute": 2728.25,
+   "L16 AD build + Conqueror": 1934.43
   },
   "Shen": {
    "L11 no items QWER AA": 368.53,
@@ -617,9 +617,9 @@
    "L16 AD build + Conqueror": 1165.68
   },
   "Sion": {
-   "L11 no items QWER AA": 1252.34,
-   "L16 AP build + Electrocute": 2226.44,
-   "L16 AD build + Conqueror": 2703.49
+   "L11 no items QWER AA": 1314.84,
+   "L16 AP build + Electrocute": 2308.64,
+   "L16 AD build + Conqueror": 2798.58
   },
   "Sivir": {
    "L11 no items QWER AA": 268.82,
@@ -632,9 +632,9 @@
    "L16 AD build + Conqueror": 2212.01
   },
   "Smolder": {
-   "L11 no items QWER AA": 573.83,
-   "L16 AP build + Electrocute": 1365.02,
-   "L16 AD build + Conqueror": 1728.97
+   "L11 no items QWER AA": 582.17,
+   "L16 AP build + Electrocute": 1372.16,
+   "L16 AD build + Conqueror": 1737.14
   },
   "Sona": {
    "L11 no items QWER AA": 474.02,
@@ -667,9 +667,9 @@
    "L16 AD build + Conqueror": 1814.1
   },
   "Taliyah": {
-   "L11 no items QWER AA": 345.01,
-   "L16 AP build + Electrocute": 1413.88,
-   "L16 AD build + Conqueror": 900.14
+   "L11 no items QWER AA": 351.46,
+   "L16 AP build + Electrocute": 1454.92,
+   "L16 AD build + Conqueror": 905.86
   },
   "Talon": {
    "L11 no items QWER AA": 551.7,
@@ -687,9 +687,9 @@
    "L16 AD build + Conqueror": 1158.79
   },
   "Thresh": {
-   "L11 no items QWER AA": 740.49,
-   "L16 AP build + Electrocute": 2220.12,
-   "L16 AD build + Conqueror": 1526.05
+   "L11 no items QWER AA": 704.71,
+   "L16 AP build + Electrocute": 2179.32,
+   "L16 AD build + Conqueror": 1486.22
   },
   "Tristana": {
    "L11 no items QWER AA": 434.23,
@@ -727,14 +727,14 @@
    "L16 AD build + Conqueror": 2866.73
   },
   "Varus": {
-   "L11 no items QWER AA": 521.72,
-   "L16 AP build + Electrocute": 1361.78,
-   "L16 AD build + Conqueror": 1642.65
+   "L11 no items QWER AA": 550.09,
+   "L16 AP build + Electrocute": 1400.47,
+   "L16 AD build + Conqueror": 1650.22
   },
   "Vayne": {
-   "L11 no items QWER AA": 424.25,
-   "L16 AP build + Electrocute": 528.78,
-   "L16 AD build + Conqueror": 1161.08
+   "L11 no items QWER AA": 431.51,
+   "L16 AP build + Electrocute": 536.35,
+   "L16 AD build + Conqueror": 1172.27
   },
   "Veigar": {
    "L11 no items QWER AA": 704.25,
@@ -742,9 +742,9 @@
    "L16 AD build + Conqueror": 1320.76
   },
   "Velkoz": {
-   "L11 no items QWER AA": 1326.13,
-   "L16 AP build + Electrocute": 3770.4,
-   "L16 AD build + Conqueror": 2347.58
+   "L11 no items QWER AA": 1355.54,
+   "L16 AP build + Electrocute": 3883.63,
+   "L16 AD build + Conqueror": 2416.69
   },
   "Vex": {
    "L11 no items QWER AA": 531.78,
@@ -753,8 +753,8 @@
   },
   "Vi": {
    "L11 no items QWER AA": 495.54,
-   "L16 AP build + Electrocute": 976.56,
-   "L16 AD build + Conqueror": 1542.32
+   "L16 AP build + Electrocute": 981.32,
+   "L16 AD build + Conqueror": 1548.31
   },
   "Viego": {
    "L11 no items QWER AA": 638.3,
@@ -763,7 +763,7 @@
   },
   "Viktor": {
    "L11 no items QWER AA": 827.5,
-   "L16 AP build + Electrocute": 3246.62,
+   "L16 AP build + Electrocute": 3280.15,
    "L16 AD build + Conqueror": 1508.22
   },
   "Vladimir": {
@@ -787,9 +787,9 @@
    "L16 AD build + Conqueror": 1680.88
   },
   "Xayah": {
-   "L11 no items QWER AA": 463.49,
-   "L16 AP build + Electrocute": 759.12,
-   "L16 AD build + Conqueror": 1582.1
+   "L11 no items QWER AA": 457.4,
+   "L16 AP build + Electrocute": 754.81,
+   "L16 AD build + Conqueror": 1540.09
   },
   "Xerath": {
    "L11 no items QWER AA": 1232.3,
@@ -799,17 +799,17 @@
   "XinZhao": {
    "L11 no items QWER AA": 656.2,
    "L16 AP build + Electrocute": 1826.95,
-   "L16 AD build + Conqueror": 1802.94
+   "L16 AD build + Conqueror": 1814
   },
   "Yasuo": {
-   "L11 no items QWER AA": 445.11,
-   "L16 AP build + Electrocute": 1034.85,
-   "L16 AD build + Conqueror": 1283.07
+   "L11 no items QWER AA": 442.83,
+   "L16 AP build + Electrocute": 1032.56,
+   "L16 AD build + Conqueror": 1277.58
   },
   "Yone": {
-   "L11 no items QWER AA": 683.27,
-   "L16 AP build + Electrocute": 1333.27,
-   "L16 AD build + Conqueror": 1755.45
+   "L11 no items QWER AA": 681.06,
+   "L16 AP build + Electrocute": 1331.11,
+   "L16 AD build + Conqueror": 1750.15
   },
   "Yorick": {
    "L11 no items QWER AA": 1135.69,
@@ -847,9 +847,9 @@
    "L16 AD build + Conqueror": 679.91
   },
   "Ziggs": {
-   "L11 no items QWER AA": 771.34,
-   "L16 AP build + Electrocute": 2712.74,
-   "L16 AD build + Conqueror": 1560.41
+   "L11 no items QWER AA": 784.24,
+   "L16 AP build + Electrocute": 2742.82,
+   "L16 AD build + Conqueror": 1583.27
   },
   "Zilean": {
    "L11 no items QWER AA": 280.58,

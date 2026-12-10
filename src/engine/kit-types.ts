@@ -111,7 +111,7 @@ export interface ComponentSpec {
   slot?: "Q" | "W" | "E" | "R";
   /** Extra percent armor/MR penetration for this hit only (fraction), e.g. Gangplank barrels 0.4. */
   penPercent?: Expr;
-  /** For attack/onHit components: fraction of item on-hit damage applied (Azir soldiers 0.5, Akshan E 0.25). */
+  /** For attack/onHit components: fraction of item on-hit damage applied (Azir's soldiers, Akshan's E and R). */
   onHitEffectiveness?: Expr;
   /**
    * Whether all hits share the cast (count once for "N separate hits" effects like Electrocute).

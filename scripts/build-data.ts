@@ -319,17 +319,21 @@ function convSpell(path: string, obj: any): SpellData | null {
   if (!sp) return null;
   const tip = sp.mClientData?.mTooltipData;
   const keys = tip?.mLocKeys ?? {};
-  const dataValues: Record<string, number[]> = {};
+  const tooltip = resolveIncludes(str(keys.keyTooltip));
+  // A name the game files give only as its hash is the tooltip's for it (a patch's new names:
+  // Varus's @TotalDamageMin@).
+  let dataValues: Record<string, number[]> = {};
   for (const dv of sp.DataValues ?? []) if (dv.name) dataValues[dv.name] = (dv.values ?? []).map((x: number) => x ?? 0);
+  dataValues = unhashValues(dataValues, [tooltip]);
   const effects: number[][] = (sp.mEffectAmount ?? []).map((e: any) => (e?.value ?? []).map((x: number) => x ?? 0));
   const levelCount = tip?.mLists?.LevelUp?.levelCount;
-  const calcs = convCalcs(sp.mSpellCalculations);
+  const calcs = unhashValues(convCalcs(sp.mSpellCalculations), [tooltip]);
   unhashCalcs(calcs, Object.keys(dataValues));
   const spell: SpellData = {
     path,
     scriptName: obj.mScriptName ?? path.split("/").pop()!,
     name: str(keys.keyName) || obj.mScriptName || path.split("/").pop()!,
-    tooltip: resolveIncludes(str(keys.keyTooltip)),
+    tooltip,
     ...(levelCount ? { levelCount } : {}),
     dataValues,
     calcs,
@@ -408,16 +412,22 @@ function templateCall(s: string): string[] | null {
 }
 
 /** A field of a wiki ability template as one value: the first of several ({{dv|…}}), without
- *  tooltips ({{tt|900|Missile range}}) or icons ({{tip|cr|icononly = true}}). */
-function wikiField(template: string, field: string): string | undefined {
+ *  tooltips ({{tt|900|Missile range}}) or icons ({{tip|cr|icononly = true}}). Of several ranges
+ *  (`reach`), the first the wiki doesn't call a minimum: {{tt|500|Minimum target range}} is how
+ *  near Kled's Chaaaaaaaarge!!! can be cast, not how far it reaches. */
+function wikiField(template: string, field: string, reach = false): string | undefined {
   const raw = new RegExp(`^\\|\\s*${field}\\s*=(.*)$`, "m").exec(template)?.[1];
   if (raw === undefined) return undefined;
-  let v = raw
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/\{\{tip\|[^{}]*icononly[^{}]*\}\}/g, "")
-    .trim();
-  for (let call = templateCall(v); call && ["dv", "tt", "fd"].includes(call[0].trim()); call = templateCall(v))
-    v = call[1].replace(/\{\{tip\|[^{}]*icononly[^{}]*\}\}/g, "").trim();
+  const clean = (x: string) => x.replace(/\{\{tip\|[^{}]*icononly[^{}]*\}\}/g, "").trim();
+  const minimum = (x: string) => {
+    const tt = templateCall(x);
+    return tt?.[0].trim() === "tt" && /^\s*minimum\b/i.test(tt[2] ?? "") && !/\bmaximum\b/i.test(tt[2]);
+  };
+  let v = clean(raw.replace(/<!--[\s\S]*?-->/g, ""));
+  for (let call = templateCall(v); call && ["dv", "tt", "fd"].includes(call[0].trim()); call = templateCall(v)) {
+    const values = call.slice(1).map(clean);
+    v = (reach && call[0].trim() === "dv" && values.find((x) => !minimum(x))) || values[0];
+  }
   return v;
 }
 
@@ -431,8 +441,8 @@ function wikiCastTime(template: string): number | null {
 }
 
 /** A wiki field that is one number (a range, a missile speed), else null. */
-function wikiNumber(template: string, field: string): number | null {
-  const v = wikiField(template, field)?.replace(/,/g, "");
+function wikiNumber(template: string, field: string, reach = false): number | null {
+  const v = wikiField(template, field, reach)?.replace(/,/g, "");
   return v !== undefined && /^\d*\.?\d+$/.test(v) && Number(v) > 0 ? Number(v) : null;
 }
 
@@ -550,7 +560,7 @@ function buildChampion(dd: any, bin: any): ChampionData {
     if (t === undefined) continue;
     const ct = wikiCastTime(t);
     if (ct !== null) sp.castTime = ct;
-    const range = wikiNumber(t, "range") ?? wikiNumber(t, "target range");
+    const range = wikiNumber(t, "range", true) ?? wikiNumber(t, "target range", true);
     if (range !== null) sp.castRange = sp.castRange?.map(() => range) ?? [range, range, range, range, range, range];
     const speed = wikiNumber(t, "speed");
     if (speed !== null) sp.missileSpeed = speed;

@@ -13,9 +13,9 @@ It comes in two forms:
 
 Both run on the same engine.
 
-Current data: **patch 16.20**. All 173 champions have hand-written kits. Every Summoner's Rift item is
-included (85 with modeled passives or actives, the rest stats only), as are all live runes and Ignite.
-See [docs/COVERAGE.md](docs/COVERAGE.md) for details.
+All 173 champions have hand-written kits. Every Summoner's Rift item is included (85 with modeled
+passives or actives, the rest stats only), as are all live runes and Ignite. See
+[docs/COVERAGE.md](docs/COVERAGE.md) for details, and for the patch the data is from.
 
 ## Contents
 
@@ -216,8 +216,8 @@ Unmarked crits deal their expected value.
    and these appear in every result. A champion without a kit, such as one added in a later patch,
    falls back to a kit generated from its tooltips until one is written. See
    [docs/KIT_AUTHORING.md](docs/KIT_AUTHORING.md).
-4. **Mechanics.** Damage, penetration, crits, item and rune triggers and stacking follow patch 16.20,
-   checked against the League of Legends Wiki and patch notes. The research notes, with sources, are
+4. **Mechanics.** Damage, penetration, crits, item and rune triggers and stacking were checked against
+   the League of Legends Wiki and patch notes for patch 16.20. The research notes, with sources, are
    in [docs/research/](docs/research/). A few examples:
    - crits deal 200%, and the attack speed cap is 3.0;
    - lethality is flat armor penetration;

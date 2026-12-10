@@ -60,7 +60,7 @@ const kit: ChampionKit = {
           sourceLabel: "Purgatory",
           label: "Purgatory (sealed)",
           type: "true",
-          amount: sim.evalExpr("calc['{6c540a3a}'] * target.maxHp", { slot: "R" }),
+          amount: sim.evalExpr("calc.ExecuteTooltipCalc * target.maxHp", { slot: "R" }),
           flags: { kind: "ability", slot: "R", execute: true },
         });
       }

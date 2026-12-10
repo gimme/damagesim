@@ -44,6 +44,7 @@ const REVIEWED: Record<string, string> = {
   "Rylai's Crystal Scepter NO EFFECT": "slow only",
   "Serylda's Grudge NO EFFECT": "the armor penetration is an item stat; the passive only slows",
   "The Collector TYPE": "the execute is dealt as true damage for the remaining health",
+  "Shadowflame TYPE": "Cinderbloom's crit is a hit of its own, of the magic or true damage it adds to",
   "Taste of Blood NO EFFECT": "healing",
   "Glacial Augment NO EFFECT": "slow zones; no damage dealt",
   "Unsealed Spellbook NO EFFECT": "summoner spell swaps",

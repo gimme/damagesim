@@ -1,6 +1,6 @@
 import type { ChampionKit } from "../../engine/kit-types.ts";
 
-// Akshan — patch 16.20.
+// Akshan — patch 16.24.
 const kit: ChampionKit = {
   id: "Akshan",
   status: "curated",
@@ -49,7 +49,7 @@ const kit: ChampionKit = {
       castLockout: { Q: "castRange / missileSpeed + 5 * dv.AttackFrequency", W: "castRange / missileSpeed + 5 * dv.AttackFrequency" },
       notes: [
         'One "E" = hook, swing and dismount. The swing fires every 0.2s plus a dismount shot; default 6 shots on the target (E{shot:N}).',
-        "Shots can crit (+50% of bonus crit damage) and apply on-hit effects at 25% effectiveness.",
+        "Shots can crit (+50% of bonus crit damage) and apply on-hit and on-attack effects, their damage at reduced effectiveness (E.dv.OnHitRatio).",
       ],
       components: [
         {
@@ -67,7 +67,8 @@ const kit: ChampionKit = {
           canCrit: true,
           critMultiplier: "1 + dv.CritDamageMod * (critDamage - 1)",
           onHit: true,
-          onHitEffectiveness: "dv.OnHitDamageReduction",
+          onAttack: true,
+          onHitEffectiveness: "dv.OnHitRatio",
         },
       ],
     },
@@ -77,6 +78,7 @@ const kit: ChampionKit = {
       notes: [
         "Full 2.5s channel, then every stored bullet hits the target. Each bullet deals +2% per 1% missing health (up to 3×), recomputed bullet by bullet.",
         "Crit chance increases bullet damage through the game formula (no separate crit roll).",
+        "Bullets apply on-hit and on-attack effects, their damage at reduced effectiveness (R.dv.OnHitRatio).",
       ],
       components: [
         {
@@ -88,6 +90,9 @@ const kit: ChampionKit = {
           hits: "dv.NumberOfBullets",
           interval: "dv.CastTimePerBullet",
           travel: true,
+          onHit: true,
+          onAttack: true,
+          onHitEffectiveness: "dv.OnHitRatio",
         },
       ],
     },

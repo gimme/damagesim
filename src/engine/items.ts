@@ -1287,7 +1287,7 @@ const ITEMS: Record<number, Factory> = {
     }),
   2501: (item) =>
     effect(item, {
-      description: "AD equal to 2.5% bonus health; up to +12% AD based on your missing health.",
+      description: `AD equal to ${pct(dv(item, "HPToADPercentage"))}% bonus health; up to +${pct(dv(item, "MissingHealthAD"))}% AD based on your missing health.`,
       options: [SELF_HP],
       stats(ctx) {
         const missing = 1 - selfHp(ctx.opt);
@@ -1305,18 +1305,21 @@ const ITEMS: Record<number, Factory> = {
         return { hp: itemHp * dv(item, "HPAmp") };
       },
     }),
-  6697: (item) =>
-    effect(item, {
-      description: "After a takedown: +12 AD plus 3 per statue for 90s.",
+  6697: (item, _setup, sim) => {
+    // Less for a ranged champion, by the game's formulas.
+    const gain = (name: string) => sim.evalDataCalc(item.calcs, item.dataValues, name, { noStats: true });
+    return effect(item, {
+      description: `After a takedown: +${Math.round(gain("BaseADBonus"))} AD plus ${Math.round(gain("ADPerStatue"))} per statue for ${dv(item, "BuffDuration")}s.`,
       options: [
         { key: "hubris.active", label: "Hubris buff active", default: 0, min: 0, max: 1, step: 1 },
         { key: "hubris.stacks", label: "Hubris statues", default: 0, min: 0, max: 50 },
       ],
       stats(ctx) {
         if (!ctx.opt["hubris.active"]) return;
-        return { ad: dv(item, "BaseADBonus") + dv(item, "ADPerStatue") * (ctx.opt["hubris.stacks"] ?? 0) };
+        return { ad: gain("BaseADBonus") + gain("ADPerStatue") * (ctx.opt["hubris.stacks"] ?? 0) };
       },
-    }),
+    });
+  },
   3041: (item) => glory(item, 25),
   1082: (item) => glory(item, 10),
   6621: (item) =>

@@ -1,6 +1,6 @@
 import type { ChampionKit } from "../../engine/kit-types.ts";
 
-// Orianna — patch 16.20.
+// Orianna — patch 16.24.
 const kit: ChampionKit = {
   id: "Orianna",
   status: "curated",
@@ -18,7 +18,7 @@ const kit: ChampionKit = {
       // The Ball flies to the target at the missile's speed. Wiki: she can't cast Command: Protect
       // while it's in transit, and Dissonance and Shockwave wait until it arrives (she can move and attack).
       castLockout: { W: "reach / missileSpeed", E: "reach / missileSpeed", R: "reach / missileSpeed" },
-      components: [{ id: "ball", label: "Command: Attack", type: "magic", amount: "calc.TotalDamageTooltip", aoe: true, travel: true }],
+      components: [{ id: "ball", label: "Command: Attack", type: "magic", amount: "calc.TotalDamage", aoe: true, travel: true }],
     },
     W: {
       cc: [{ kind: "slow", duration: "dv.SlowAndHasteDuration" }],

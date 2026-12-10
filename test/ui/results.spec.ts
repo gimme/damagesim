@@ -64,7 +64,9 @@ test("summary and the health bar", async ({ ui }) => {
     () => expect(notes).toHaveCount(0),
   );
   await step(
-    "a kill: level 18 against half health",
+    // Well under what the combo deals: at half health it was a kill by a third of a point of health,
+    // until a patch moved the preset's health by two.
+    "a kill: level 18 against 40% health",
     async () => {
       const level = ui.card("Champion").getByRole("slider", { name: "Champion level" });
       await level.focus();
@@ -73,7 +75,7 @@ test("summary and the health bar", async ({ ui }) => {
         .card("Target")
         .getByRole("slider", { name: /^Current HP/ })
         .focus();
-      for (let i = 0; i < 50; i++) await ui.page.keyboard.press("ArrowLeft");
+      for (let i = 0; i < 60; i++) await ui.page.keyboard.press("ArrowLeft");
     },
     () => expect(result.locator(".stat-tile.end")).toContainText(/Kill at.*✓ \d+\.\d\ds/),
   );

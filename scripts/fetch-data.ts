@@ -99,7 +99,7 @@ export async function fetchData(requested?: string): Promise<string> {
   await pool(champs, 12, async (c) => {
     const alias = c.id.toLowerCase();
     await save(join(dir, "champions", `${alias}.bin.json`), `${cdBase}/game/data/characters/${alias}/${alias}.bin.json`, stale);
-    if (++done % 25 === 0) console.log(`  champions ${done}/${champs.length}`);
+    if (++done % 25 === 0 && stale) console.log(`  champions ${done}/${champs.length}`);
   });
   // Written last: a download that stopped halfway starts over.
   await writeFile(

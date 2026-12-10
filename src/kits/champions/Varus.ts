@@ -2,7 +2,7 @@ import type { ChampionKit } from "../../engine/kit-types.ts";
 import type { Sim } from "../../engine/sim.ts";
 import type { DamageInstance } from "../../engine/effects.ts";
 
-// Varus — patch 16.20.
+// Varus — patch 16.24.
 // Blight: attacks add stacks (kit mark); any ability hit (Q/E/R) detonates all stacks for % max health
 // magic damage, amplified by Piercing Arrow's charge. Detonation, the W-active bonus and R's delayed
 // stacks are done in hooks because they read/clear the mark at hit time.
@@ -64,7 +64,7 @@ const kit: ChampionKit = {
       charge: { default: CHARGED, max: "dv.MaxChannelDuration" },
       castTime: "charge",
       notes: [
-        "Default: fully charged (1.25s charge, maximum damage, +50% Blight detonation). Set the seconds held (Q{0.5s}): damage and detonation amp grow over the first 1.25s.",
+        "Default: fully charged (1.25s charge: maximum damage, and Blight detonations amplified by Q.dv.MaxChannelAmp). Set the seconds held (Q{0.5s}): damage and detonation amp grow over the first 1.25s.",
         "After W, the next Piercing Arrow adds % missing health magic damage (more the longer it was charged).",
       ],
       // Wiki: the arrow's range grows from 895 to 1595 over the first 1.5s of the charge; it pierces
@@ -74,7 +74,7 @@ const kit: ChampionKit = {
           id: "arrow",
           label: "Piercing Arrow",
           type: "physical",
-          amount: `lerp(calc.TotalDamageMinTooltip, calc.TotalDamageMax, min(1, charge / ${CHARGED}))`,
+          amount: `lerp(calc.TotalDamageMin, calc.TotalDamageMax, min(1, charge / ${CHARGED}))`,
           travel: "min(distance, 895 + 700 * min(1, charge / 1.5)) / missileSpeed",
         },
       ],
@@ -119,7 +119,7 @@ const kit: ChampionKit = {
           markSource: "varusW",
         });
       }
-      detonate(sim, inst, 1 + charge * sim.evalExpr("Q.dv.MaxChargeAmp", { slot: "Q" }));
+      detonate(sim, inst, 1 + charge * sim.evalExpr("Q.dv.MaxChannelAmp", { slot: "Q" }));
       if (slot === "R") {
         const n = sim.evalExpr("R.dv.PassiveStacksAdded", { slot: "R" });
         const every = sim.evalExpr("R.dv.TimeBetweenStackAddition", { slot: "R" });

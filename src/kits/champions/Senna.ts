@@ -34,7 +34,7 @@ const kit: ChampionKit = {
   },
   attack: {
     critMultiplier: "critDamage * P.dv.CritDamageMod",
-    onHit: [{ id: "relic", label: "Relic Cannon", type: "physical", amount: "P.calc.BonusOnHitDamage" }],
+    onHit: [{ id: "relic", label: "Relic Cannon", type: "physical", amount: "P.calc.BonusOnHitDamage", proc: true }],
   },
   marks: [
     {
@@ -47,7 +47,7 @@ const kit: ChampionKit = {
         consume: true,
         // Per-target immunity after a proc (6/5/4s by level).
         cooldown: "P.calc.DebuffDuration",
-        components: [{ id: "siphon", label: "Absolution", type: "physical", amount: "P.calc.BonusCurentHealthDamage / 100 * target.hp", noProc: true }],
+        components: [{ id: "siphon", label: "Absolution", type: "physical", amount: "P.calc.BonusCurentHealthDamage / 100 * target.hp", proc: true }],
       },
     },
   ],

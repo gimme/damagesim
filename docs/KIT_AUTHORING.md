@@ -9,8 +9,8 @@ auto-generated one (`src/engine/autokit.ts`) that is only a rough guess.
 
 1. **Numbers come from the game, never from you.** Amounts are expressions over the game's own
    formulas: `calc.TotalDamage`, `dv.BaseDamage`, `P.calc.BleedDamagePerStack`… These are the exact
-   values the client shows in tooltips for patch 16.20. Only hard-code *mechanics* that are not in the
-   data (a tick interval, "two extra fox-fires"), and comment where they come from.
+   values the client shows in tooltips for the data's patch. Only hard-code *mechanics* that are not
+   in the data (a tick interval, "two extra fox-fires"), and comment where they come from.
 2. **One target, a champion.** Model what happens to a single enemy champion standing in the ability.
    Ignore minion/monster damage, healing and shields on yourself.
 3. **Default = typical full cast.** Components that normally hit are on by default. Conditional extras
