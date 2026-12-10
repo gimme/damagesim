@@ -310,7 +310,7 @@ const iconPath = (icon: string) => icon.toLowerCase().replace(/\.dds$/, ".png");
 
 /** The spell's range per rank, as its tooltip shows it; none for global ones (25000). */
 function castRange(sp: any): number[] | undefined {
-  const r: number[] | undefined = sp.castRangeDisplayOverride ?? sp.castRange;
+  const r: number[] | undefined = sp.castRangeDisplayOverride ?? sp.castRangeValues?.values ?? sp.castRange;
   return r?.length && r.some((x) => x > 0 && x < 5000) ? r : undefined;
 }
 
@@ -338,10 +338,14 @@ function convSpell(path: string, obj: any): SpellData | null {
     dataValues,
     calcs,
     ...(effects.some((e) => e.some((x) => x !== 0)) ? { effects } : {}),
+    // The game files hold a spell's cooldown, cost and range per rank twice, and a patch may change
+    // only the newer field (Cooldown, manaValues, castRangeValues): where the two differ, in 34
+    // cooldowns and 17 costs on 16.24, the wiki has the newer one's every time (Kayle's Radiant
+    // Blast, 10 to 8 seconds since 16.22, was still 12 to 8 in cooldownTime).
     // The bin omits fields equal to their default; cooldownTime's default is 10s at every rank
     // (verified against the wiki for Morgana Q, Milio Q, Yi W, Jayce hammer W, Yunara W, Yuumi E).
-    cooldown: sp.cooldownTime ?? [10, 10, 10, 10, 10, 10, 10],
-    ...(sp.mana ? { cost: sp.mana } : {}),
+    cooldown: sp.Cooldown?.values ?? sp.cooldownTime ?? [10, 10, 10, 10, 10, 10, 10],
+    ...((sp.manaValues?.values ?? sp.mana) ? { cost: sp.manaValues?.values ?? sp.mana } : {}),
     castTime: sp.mCastTime ?? sp.spellCastTime ?? 0,
     ...(castRange(sp) ? { castRange: castRange(sp) } : {}),
     ...(sp.mChannelDuration ? { channel: sp.mChannelDuration } : {}),
