@@ -9,7 +9,10 @@
 //     e.g. "applies on-hit effects … and triggers on-attack effects";
 //   * the "Attack effects" page lists "Applying on-hit effects" and "Triggering on-attack effects".
 //
-// Usage: node scripts/audit-wiki.ts [Champion ...] [--all]     (run scripts/fetch-wiki.ts first)
+// A mismatch is fixed in the kit, or, checked by hand, listed in REVIEWED: the audit fails (exit code 1)
+// while one is neither.
+//
+// Usage: node scripts/audit-wiki.ts [Champion ...] [--all]     (the wiki's pages come with npm run data)
 //   --all     also print abilities that match
 
 import { existsSync, readFileSync } from "node:fs";
@@ -120,7 +123,7 @@ function parseTemplate(raw: string, fallbackName: string): WikiAbility | null {
 }
 
 if (!existsSync(WIKI_CACHE)) {
-  console.error("No wiki cache: run node scripts/fetch-wiki.ts first.");
+  console.error("No wiki pages: npm run data downloads them.");
   process.exit(1);
 }
 const pages: Record<string, { content: string }> = JSON.parse(readFileSync(WIKI_CACHE, "utf8")).pages;
@@ -279,3 +282,4 @@ for (const champ of champs) {
 console.log(
   `\n${champs.length} champions, ${mismatches} mismatches. Hook-driven attacks (performAttackHit in hooks) count as basic attacks; review mismatches by hand.`,
 );
+process.exit(mismatches ? 1 : 0);

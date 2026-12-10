@@ -12,19 +12,16 @@
     "damagesim": "src/cli/main.ts"
   },
   "scripts": {
-    "data:fetch": "node scripts/fetch-data.ts",
-    "data:build": "node scripts/build-data.ts",
     "data": "node scripts/update-data.ts",
     "sim": "node src/cli/main.ts",
     "predev": "node scripts/gen-kit-index.ts",
     "dev": "vite",
     "build": "node scripts/gen-kit-index.ts && vite build",
     "preview": "vite preview",
-    "test": "tsc --noEmit && node --test 'test/**/*.test.ts' && prettier --check .",
+    "test": "tsc --noEmit && node --test 'test/**/*.test.ts' && node scripts/check-kits.ts && prettier --check .",
     "fmt": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "check-kits": "node scripts/check-kits.ts",
-    "wiki": "node scripts/fetch-wiki.ts",
     "audit": "node scripts/audit-wiki.ts",
     "audit:items": "node scripts/audit-items.ts",
     "test:ui": "playwright test"

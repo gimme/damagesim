@@ -1,4 +1,4 @@
-// Shapes of the generated game data (data/generated/<patch>/…), produced by scripts/build-data.ts.
+// Shapes of the generated game data (data/generated/…), produced by scripts/build-data.ts.
 
 /** One node of a Riot "GameCalculation" formula tree (see calc.ts for semantics). */
 export type CalcPart =
@@ -209,6 +209,8 @@ export interface DataMeta {
   patch: string;
   ddragonVersion: string;
   cdragonVersion: string;
+  /** When the wiki pages the build read cast times, ranges and missile speeds from were downloaded. */
+  wikiFetchedAt: string;
   champions: number;
   items: number;
   runes: number;

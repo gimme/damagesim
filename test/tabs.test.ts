@@ -9,7 +9,7 @@ import { loadGameData } from "../src/node/load.ts";
 import { DEMO_STATE, decodePage, decodeState, encodePage, encodeState, type UIState } from "../src/web/state.ts";
 import { addTab, closeTab, moveTab, renameTab, selectTab, setOwnCombos, single, track, withBuild, type Page } from "../src/web/tabs.ts";
 
-const data = loadGameData("16.20");
+const data = loadGameData();
 
 const s: UIState = { ...DEMO_STATE, level: 16 };
 const luden: UIState["items"] = [6655, null, null, null, null, null];

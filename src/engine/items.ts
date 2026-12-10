@@ -55,6 +55,8 @@ export const ITEM_STAT_TYPES = new Set([
 ]);
 
 const dv = (item: ItemData, name: string) => item.dataValues[name] ?? 0;
+/** A value only some items' data has (the Spellblade window: Lich Bane's alone), else `fallback`. */
+const dvOr = (item: ItemData, name: string, fallback: number) => (name in item.dataValues ? item.dataValues[name] : fallback);
 const calc = (sim: Sim, item: ItemData, name: string) => sim.evalDataCalc(item.calcs, item.dataValues, name);
 const lerpLevel = (level: number, a: number, b: number) => a + ((b - a) * (level - 1)) / 17;
 
@@ -115,7 +117,7 @@ function spellblade(
     onCast(sim, cast) {
       if (cast.item || cast.noSpellblade) return; // item actives (Rocketbelt) aren't abilities
       if (sim.isReady("spellblade")) {
-        empoweredUntil = sim.time + (dv(item, "SpellBladeDuration") || 10);
+        empoweredUntil = sim.time + dvOr(item, "SpellBladeDuration", 10);
         sim.invalidateStats();
       }
     },

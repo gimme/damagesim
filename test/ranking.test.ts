@@ -8,7 +8,7 @@ import { loadAllKits } from "../src/node/kits.ts";
 import { rankItems, rankItemSets } from "../src/engine/analysis.ts";
 import { ranker, type FromWorker, type RankJob } from "../src/web/ranking-runner.ts";
 
-const data = loadGameData("16.20");
+const data = loadGameData();
 await loadAllKits();
 
 const base = { champion: "Ahri", level: 11, items: [6655, 3020], combo: "E Q W R AA R", target: { preset: "squishy" as const } };

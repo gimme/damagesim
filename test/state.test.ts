@@ -25,7 +25,7 @@ import { simulate } from "../src/engine/sim.ts";
 import { builtFrom, defaultCandidates } from "../src/engine/analysis.ts";
 import { getKit } from "../src/kits/index.ts";
 
-const data = loadGameData("16.20");
+const data = loadGameData();
 await loadAllKits();
 const roundTrip = (s: UIState) => decodeState(data, encodeState(data, s));
 /** The two codes in an address's hash: the builds' and the shared part's. */

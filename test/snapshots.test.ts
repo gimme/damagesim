@@ -9,7 +9,7 @@ import { simulate } from "../src/engine/sim.ts";
 import { SNAPSHOT_CASES } from "./snapshot-cases.ts";
 
 const snap = JSON.parse(readFileSync(new URL("./snapshots/champions.json", import.meta.url), "utf8"));
-const data = loadGameData(snap.patch);
+const data = loadGameData();
 await loadAllKits();
 
 test("champion combo snapshots (run scripts/update-snapshots.ts after intended changes)", () => {
@@ -21,5 +21,9 @@ test("champion combo snapshots (run scripts/update-snapshots.ts after intended c
       if (Math.abs(got - expected) > 0.05) diffs.push(`${id} [${name}]: ${expected} → ${got}`);
     }
   }
-  assert.deepEqual(diffs, [], `${diffs.length} snapshot changes:\n${diffs.slice(0, 40).join("\n")}`);
+  assert.deepEqual(
+    diffs,
+    [],
+    `${diffs.length} snapshot changes (recorded on patch ${snap.patch}, the data is ${data.meta.patch}):\n${diffs.slice(0, 40).join("\n")}`,
+  );
 });

@@ -205,7 +205,8 @@ Unmarked crits deal their expected value.
 1. **Game data.** `scripts/fetch-data.ts` downloads the patch's champion, item, rune and summoner
    spell files from [CommunityDragon](https://www.communitydragon.org/) and Data Dragon.
    `scripts/build-data.ts` extracts base stats, per-rank ability values, item and rune values,
-   tooltip strings and the tooltip formulas, and writes them to `data/generated/<patch>/`.
+   tooltip strings and the tooltip formulas, and writes them to `data/generated/`. Cast times, ranges
+   and missile speeds come from the League of Legends Wiki, which `scripts/fetch-wiki.ts` downloads.
 2. **Formulas.** `src/engine/calc.ts` evaluates Riot's formula trees (stat ratios, level scaling,
    breakpoints, buff counters) instead of transcribing them. Each number therefore matches the
    client's tooltip at the same rank, level and stats. `damagesim champion <name>` prints both side by
@@ -248,18 +249,22 @@ Unmarked crits deal their expected value.
 ### Tests
 
 ```bash
-npm test                           # typecheck, engine tests and a formatting check
+npm test                           # typecheck, engine tests, kit check and a formatting check
 npx playwright install chromium    # once per machine, for the UI tests
 npm run test:ui                    # the web UI's tests in headless Chromium
 npm run fmt                        # format the code with Prettier
 ```
 
 `npm test` covers the core math, item and rune trigger rules, a snapshot of standard combos for every
-champion, and a golden test that pins every result of a fixed set of scenarios exactly. After a change
-that is meant to move the numbers, record them again:
+champion, and a golden test that pins every result of a fixed set of scenarios exactly. It also runs
+`scripts/check-kits.ts`, which fails when a kit, item effect or rune effect refers to a formula or
+value the data doesn't have. The tests run on the data in `data/generated/`, the same data the CLI
+and the web UI use.
+
+After a change that is meant to move the numbers, record them again:
 
 ```bash
-node scripts/update-snapshots.ts   # test/snapshots/champions.json
+node scripts/update-snapshots.ts   # test/snapshots/champions.json; lists what it changes, largest first
 node scripts/update-golden.ts      # test/snapshots/golden.json (--dump <dir> writes each result to diff)
 ```
 
@@ -273,25 +278,46 @@ and deploys the build to GitHub Pages.
 
 | Command                                     | Description                                              |
 | ------------------------------------------- | -------------------------------------------------------- |
-| `node scripts/check-kits.ts [Champion...]`  | Check that every kit's formulas resolve at several levels |
+| `node scripts/check-kits.ts [Champion...]`  | Check that kits, item effects and rune effects find their formulas and values in the data |
 | `node scripts/inspect-champion.ts <Champion>` | Print a champion's data, tooltips and formulas for kit writing |
 | `node scripts/gen-coverage.ts`              | Regenerate `docs/COVERAGE.md`                            |
 | `node scripts/bench.ts`                     | Time the simulator, item ranking and item search         |
 | `node scripts/ui-bench.ts`                  | Time the web UI's state changes in a production build    |
-| `npm run wiki`                              | Download or refresh the wiki pages used by the audits    |
+| `npm run audit`, `npm run audit:items`      | Compare the kits, and the item and rune effects, with the wiki |
+| `node scripts/data-diff.ts`                 | List what the data in `data/generated/` changes from the last commit |
 
 ## Updating to a new patch
 
 ```bash
-npm run data -- 16.21            # fetch and build data/generated/16.21 and make it current
-node scripts/check-kits.ts       # kits still resolve their formulas?
-npm run wiki && npm run audit    # kits still match the wiki?
-npm run audit:items              # items and runes still match the wiki?
-npm test
+npm run data               # the latest live patch (npm run data -- 16.21 for a given one)
 ```
 
-Numbers update automatically from the new game files. Kits need edits only when a champion's
-mechanics or formula names change, and `check-kits` reports any references that went missing.
+`npm run data` downloads the patch's game files and the wiki's pages, rebuilds `data/generated/` from
+them, and reports:
+
+- **What changed** from the data last committed: which champions, items and runes changed, which
+  formula and value names came or went, and which cast times, ranges and missile speeds changed.
+- **Kits, items and runes against the data.** A kit, item effect or rune effect that refers to a
+  formula or value the patch renamed or removed fails here (`node scripts/check-kits.ts`).
+- **Kits, items and runes against the wiki.** Behaviour the wiki now describes differently, such as an
+  ability that started applying on-hit effects, is listed here (`npm run audit`,
+  `npm run audit:items`).
+
+Numbers update automatically from the new game files, so the work left is what the checks list. Fix
+the kit or effect, or add a wiki finding you've checked by hand to the audit's `REVIEWED` list. The
+command exits with an error until every check passes, and you can run it again at any point.
+
+Then record the numbers the patch moved, and run the tests:
+
+```bash
+node scripts/update-snapshots.ts   # read its list: a large change should be one the patch made
+node scripts/update-golden.ts
+npm test
+npm run test:ui
+```
+
+The download cache in `data/raw/`, which includes the wiki's pages, isn't committed. The wiki describes
+the live patch, so the wiki audits are only meaningful when updating to it.
 
 ## Project structure
 
@@ -301,7 +327,7 @@ src/kits/         champion kits
 src/cli/          command-line interface
 src/web/          web UI (React, Vite)
 scripts/          data pipeline, kit checks, wiki audits, benchmarks
-data/generated/   processed game data per patch (data/raw/ is the download cache, not committed)
+data/generated/   processed game data of the current patch (data/raw/ is the download cache, not committed)
 test/             engine, snapshot and golden tests; test/ui/ holds the Playwright UI tests
 docs/             coverage, kit authoring guide and mechanics research
 ```

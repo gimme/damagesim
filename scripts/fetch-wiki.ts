@@ -6,7 +6,7 @@
 //   runes           Template:Rune data <Rune>            each rune's data and description
 //   items           Module:ItemData/data                 every item's stats and effects (the per-item
 //                                                        subpages stopped being updated in 2025)
-//   item articles   <Item> (for items in data/generated) notes on interactions (on-hit, abilities…)
+//   item articles   <Item> (for the patch's items)       notes on interactions (on-hit, abilities…)
 //   rune articles   <Rune>                               notes on interactions
 //   champion stats  Module:ChampionData/data             base stats of every champion
 //   mechanics       Attack effects                       which abilities apply on-hit / on-attack
@@ -14,11 +14,14 @@
 // A run lists every page with its latest revision id (up to 500 per request) and fetches content
 // for new or changed pages only (50 per request): a full download is ~80 requests, a refresh ~15.
 //
-// Usage: node scripts/fetch-wiki.ts [--full]     (--full ignores the cache)
+// The items and runes whose articles it wants are the patch's, by Data Dragon's lists as
+// scripts/fetch-data.ts downloaded them: the data is built after this, with the abilities' pages.
+//
+// Usage: node scripts/fetch-wiki.ts [patch] [--full]     (default: the newest patch downloaded; --full ignores the cache)
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadGameData } from "../src/node/load.ts";
+import { newestRaw } from "./fetch-data.ts";
 
 const API = "https://wiki.leagueoflegends.com/en-us/api.php";
 // The wiki's bot protection challenges browser-like user agents from non-browser clients; the
@@ -85,10 +88,9 @@ async function fetchContent(titles: string[]): Promise<Map<string, { revid: numb
   return out;
 }
 
-async function main() {
-  const full = process.argv.includes("--full");
+export async function fetchWiki(patch: string, full = false) {
   const cache: Cache = !full && existsSync(WIKI_CACHE) ? JSON.parse(readFileSync(WIKI_CACHE, "utf8")) : { fetchedAt: "", pages: {} };
-  const data = loadGameData();
+  const raw = (f: string) => JSON.parse(readFileSync(join(DIR, "..", patch, f), "utf8"));
 
   // Listing (titles + revision ids), group by group.
   const groups: [string, Map<string, number>][] = [];
@@ -97,11 +99,14 @@ async function main() {
   groups.push(["abilities", new Map([...abilities].filter(([t]) => t.includes("/") && !/\/[QWERI]$/.test(t)))]);
   groups.push(["runes", await listPrefix(10, "Rune_data_")]);
   groups.push(["items", await listTitles(["Module:ItemData/data"])]);
-  // Article titles from our data; names with markup (Arena items) aren't titles, and stat shards
-  // (ids 5000-5999) only redirect to generic stat pages.
-  const itemNames = [...new Set(Object.values(data.items).map((i) => i.name))].filter((n) => !/[<>]/.test(n));
+  // Article titles: Summoner's Rift's items, as the build keeps them. Names with markup (Arena items)
+  // aren't titles. Data Dragon's runes are without the stat shards, which only redirect to generic
+  // stat pages.
+  const items = Object.entries(raw("dd_item.json").data as Record<string, any>).filter(([id, i]) => Number(id) < 100000 && i.maps?.["11"]);
+  const itemNames = [...new Set(items.map(([, i]) => i.name as string))].filter((n) => !/[<>]/.test(n));
   groups.push(["item articles", await listTitles(itemNames)]);
-  groups.push(["rune articles", await listTitles([...new Set(data.runes.filter((r) => r.id < 5000 || r.id >= 6000).map((r) => r.name))])]);
+  const runeNames = (raw("dd_runes.json") as any[]).flatMap((tree) => tree.slots.flatMap((slot: any) => slot.runes.map((r: any) => r.name as string)));
+  groups.push(["rune articles", await listTitles([...new Set(runeNames)])]);
   groups.push(["champion stats", await listTitles(["Module:ChampionData/data"])]);
   groups.push(["mechanics", await listTitles(["Attack effects"])]);
 
@@ -130,4 +135,8 @@ async function main() {
   if (missingItems.length) console.log(`no wiki article for ${missingItems.length} item names (e.g. ${missingItems.slice(0, 5).join(", ")})`);
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) {
+  const patch = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? (await newestRaw());
+  if (!patch) throw new Error("no game data downloaded; run npm run data");
+  await fetchWiki(patch, process.argv.includes("--full"));
+}

@@ -11,7 +11,7 @@ import { formatCombo, parseCombo } from "../src/engine/combo.ts";
 import { rankItems } from "../src/engine/analysis.ts";
 import { getKit, curatedChampionIds } from "../src/kits/index.ts";
 
-const data = loadGameData("16.20");
+const data = loadGameData();
 await loadAllKits();
 const dummy = { maxHp: 5000, armor: 0, mr: 0 };
 const bySource = (r: ReturnType<typeof simulate>, src: string) => r.events.filter((e) => e.source === src);

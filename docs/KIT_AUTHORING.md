@@ -311,7 +311,8 @@ page lists which abilities apply on-hit effects and which also trigger on-attack
 reduced effectiveness where it applies); each ability's wiki data says the same ("applies on-hit
 effects … and triggers on-attack effects"). Flag both: `onHit: true` alone means Spellblade and
 other on-hit effects apply, but Guinsoo's and Lethal Tempo don't stack.
-`npm run wiki && npm run audit` compares every kit with the wiki's ability descriptions.
+`npm run audit` compares every kit with the wiki's ability descriptions (its pages are downloaded by
+`npm run data`).
 
 **Pets**: `pet: true` components with `hits`/`interval` for the typical uptime in a trade; document it.
 

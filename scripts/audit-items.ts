@@ -13,18 +13,22 @@
 // copy of the item, or no rune): the damage instances it deals, the hits it amplifies, and changes to
 // total damage, combo duration and stats. Each sim hit is matched to the wiki effect of the same name.
 //
-// Usage: node scripts/audit-items.ts [Name ...] [--items | --runes] [--all]
+// A finding is fixed in items.ts or runes.ts, or, checked by hand, listed in REVIEWED: the audit fails
+// (exit code 1) while one is neither.
+//
+// Usage: node scripts/audit-items.ts [Name ...] [--items | --runes] [--all]     (the wiki's pages come with npm run data)
 //   --all     also print entries without findings
 
 import { existsSync, readFileSync } from "node:fs";
 import { loadGameData } from "../src/node/load.ts";
 import { loadAllKits } from "../src/node/kits.ts";
 import { listItems, listRunes } from "../src/engine/describe.ts";
-import { Sim, simulate, type Scenario, type SimResult, type TargetSpec } from "../src/engine/sim.ts";
+import { Sim, simulate, type Scenario, type SimResult } from "../src/engine/sim.ts";
 import type { DamageInstance, Effect } from "../src/engine/effects.ts";
 import type { ItemData } from "../src/engine/data-types.ts";
 
 import { WIKI_CACHE } from "./fetch-wiki.ts";
+import { PROBES, RUNE_PROBE_ITEMS, type Probe } from "./probes.ts";
 
 const args = process.argv.slice(2);
 const showAll = args.includes("--all");
@@ -145,7 +149,7 @@ function noteCategories(notes: string): Set<string> {
 }
 
 if (!existsSync(WIKI_CACHE)) {
-  console.error("No wiki cache: run node scripts/fetch-wiki.ts first.");
+  console.error("No wiki pages: npm run data downloads them.");
   process.exit(1);
 }
 const pages: Record<string, { content: string }> = JSON.parse(readFileSync(WIKI_CACHE, "utf8")).pages;
@@ -257,28 +261,6 @@ function wikiRune(name: string): WikiEntry | null {
 const data = loadGameData();
 await loadAllKits();
 
-interface Probe {
-  key: string;
-  champion: string;
-  combo: string;
-  target: TargetSpec;
-  options?: Record<string, number>;
-}
-const tank: TargetSpec = { preset: "tank" };
-const PROBES: Probe[] = [
-  { key: "melee-aa", champion: "Garen", combo: "AA*8", target: tank },
-  { key: "ranged-aa", champion: "Jinx", combo: "AA*8", target: tank },
-  { key: "abilities", champion: "Ahri", combo: "E Q W R wait{2s} R", target: tank },
-  { key: "mixed-melee", champion: "Jax", combo: "Q AA W AA E AA R AA AA AA", target: tank },
-  { key: "mixed-ranged", champion: "Ezreal", combo: "Q AA W AA E AA R AA Q AA", target: tank },
-  { key: "sustained", champion: "Jax", combo: "AA*3 wait{3s} Q AA W AA E AA AA AA", target: tank },
-  // Recasts wait for cooldowns (haste, cooldown refunds).
-  { key: "cooldowns", champion: "Ezreal", combo: "Q AA Q AA Q AA Q", target: tank },
-  // Below-half-health target (Dark Harvest, Coup de Grace, Shadowflame…) and attacker (Last Stand).
-  { key: "low-hp", champion: "Ahri", combo: "E Q W R AA AA", target: { preset: "squishy", hpPercent: 45 }, options: { "self.hpPercent": 30 } },
-  { key: "execute", champion: "Garen", combo: "AA*12", target: { preset: "squishy", hpPercent: 20 } },
-];
-
 interface Obs {
   probe: string;
   /** Damage instances the item/rune dealt. */
@@ -360,9 +342,6 @@ function itemObs(item: ItemData, effect: Effect | undefined, options: Record<str
   }
   return obs;
 }
-
-/** Items for the rune probes (Jack of All Trades counts their stat types). */
-const RUNE_PROBE_ITEMS = ["Sorcerer's Shoes", "Kindlegem"];
 
 function runeObs(id: number, name: string, options: Record<string, number>): Obs[] {
   return observe(`rune:${id}`, name, (p, withEffect) =>
@@ -588,3 +567,4 @@ if (only !== "items") {
 if (noWiki.length) console.log(`\nNo wiki data for: ${noWiki.join(", ")}`);
 console.log(`\n${entries} items and runes, ${findings} findings${reviewedCount ? `, ${reviewedCount} reviewed` : ""}.`);
 console.log(`Probes (level 18): ${PROBES.map((p) => `${p.key} = ${p.champion} ${p.combo}`).join("; ")}.`);
+process.exit(findings ? 1 : 0);

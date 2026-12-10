@@ -4,18 +4,15 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { GameData } from "../engine/gamedata.ts";
 
-const ROOT = new URL("../..", import.meta.url).pathname;
+const DIR = new URL("../../data/generated", import.meta.url).pathname;
 
 let cached: GameData | null = null;
 
-export function loadGameData(patch?: string): GameData {
-  if (cached && (!patch || cached.meta.patch === patch)) return cached;
-  const gen = join(ROOT, "data/generated");
-  const p = patch ?? JSON.parse(readFileSync(join(gen, "current.json"), "utf8")).patch;
-  const dir = join(gen, p);
-  const read = (f: string) => JSON.parse(readFileSync(join(dir, f), "utf8"));
+export function loadGameData(): GameData {
+  if (cached) return cached;
+  const read = (f: string) => JSON.parse(readFileSync(join(DIR, f), "utf8"));
   const champions: GameData["champions"] = {};
-  for (const f of readdirSync(join(dir, "champions"))) {
+  for (const f of readdirSync(join(DIR, "champions"))) {
     const c = read(join("champions", f));
     champions[c.id] = c;
   }

@@ -1,17 +1,23 @@
-// Turns the raw game files from scripts/fetch-data.ts into the compact JSON the engine loads.
+// Turns the raw game files from scripts/fetch-data.ts into the compact JSON the engine loads: the one
+// patch data/generated holds, replaced as a whole.
 //
-//   data/generated/<patch>/meta.json
-//   data/generated/<patch>/champions.json        (index: id, name, icon, roles…)
-//   data/generated/<patch>/champions/<id>.json   (stats + every ability's values, formulas and tooltip)
-//   data/generated/<patch>/items.json
-//   data/generated/<patch>/runes.json
-//   data/generated/<patch>/rune-page.json      (rune trees and stat shard rows)
+//   data/generated/meta.json
+//   data/generated/champions.json        (index: id, name, icon, roles…)
+//   data/generated/champions/<id>.json   (stats + every ability's values, formulas and tooltip)
+//   data/generated/items.json
+//   data/generated/runes.json
+//   data/generated/rune-page.json        (rune trees and stat shard rows)
+//   data/generated/summoners.json
 //
-// Usage: node scripts/build-data.ts [patch]   (default: newest folder in data/raw)
+// Cast times, ranges and missile speeds are the wiki's (scripts/fetch-wiki.ts), so its pages are
+// downloaded before this: npm run data runs the steps in order.
+//
+// Usage: node scripts/build-data.ts [patch]   (default: the newest patch downloaded)
 
-import { readFile, writeFile, mkdir, readdir, rm, rename } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rm, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
+import { newestRaw } from "./fetch-data.ts";
 import type {
   CalcNode,
   CalcPart,
@@ -769,18 +775,11 @@ function buildRunePage(ddRunes: any, bin: any): RunePageData {
 
 // ---------------------------------------------------------------------------
 
-async function main() {
+export async function buildData(patch: string) {
   const rawRoot = join(ROOT, "data/raw");
-  const patch =
-    process.argv[2] ??
-    (await readdir(rawRoot))
-      .filter((d) => /^\d+\.\d+$/.test(d))
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-      .pop();
-  if (!patch) throw new Error("no raw data; run npm run data:fetch first");
   const raw = join(rawRoot, patch);
   // Build into a temporary folder and swap it in at the end, so readers never see a half-written patch.
-  const finalDir = join(ROOT, "data/generated", patch);
+  const finalDir = join(ROOT, "data/generated");
   const outDir = `${finalDir}.tmp`;
   await rm(outDir, { recursive: true, force: true });
   await mkdir(join(outDir, "champions"), { recursive: true });
@@ -789,9 +788,11 @@ async function main() {
   const meta = await readJson(join(raw, "meta.json"));
   const ddChamps = await readJson(join(raw, "dd_champion.json"));
 
+  // Without the wiki's pages most kits' missiles have no speed.
   const wikiCache = join(rawRoot, "wiki", "pages.json");
-  if (existsSync(wikiCache)) loadWikiAbilities((await readJson(wikiCache)).pages);
-  else console.warn(`no wiki cache (${wikiCache}): cast times come from the game files; run scripts/fetch-wiki.ts`);
+  if (!existsSync(wikiCache)) throw new Error(`no wiki pages (${wikiCache}): npm run data downloads them before building`);
+  const wiki = await readJson(wikiCache);
+  loadWikiAbilities(wiki.pages);
 
   const index: ChampionIndexEntry[] = [];
   for (const dd of Object.values(ddChamps.data) as any[]) {
@@ -835,20 +836,20 @@ async function main() {
 
   await writeFile(
     join(outDir, "meta.json"),
-    JSON.stringify({ ...meta, builtAt: new Date().toISOString(), champions: index.length, items: Object.keys(items).length, runes: runes.length }, null, 2),
+    JSON.stringify({ ...meta, wikiFetchedAt: wiki.fetchedAt, champions: index.length, items: Object.keys(items).length, runes: runes.length }, null, 2),
   );
   await rm(`${finalDir}.old`, { recursive: true, force: true });
   await rename(finalDir, `${finalDir}.old`).catch(() => {});
   await rename(outDir, finalDir);
   await rm(`${finalDir}.old`, { recursive: true, force: true });
-  await writeFile(join(ROOT, "data/generated/current.json"), JSON.stringify({ patch }, null, 2));
 
   console.log(`patch ${patch}: ${index.length} champions, ${Object.keys(items).length} items, ${runes.length} runes -> ${finalDir}`);
   if (unknownParts.size) console.warn("unknown calculation part types:", Object.fromEntries(unknownParts));
   console.log(`hashed names resolved: ${resolvedHashes}, unresolved: ${unresolvedHashes}`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (import.meta.main) {
+  const patch = process.argv[2] ?? (await newestRaw());
+  if (!patch) throw new Error("no game data downloaded; run npm run data");
+  await buildData(patch);
+}

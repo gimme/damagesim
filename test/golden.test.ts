@@ -10,12 +10,16 @@ import { loadAllKits } from "../src/node/kits.ts";
 import { goldenHashes } from "./golden.ts";
 
 const golden = JSON.parse(readFileSync(new URL("./snapshots/golden.json", import.meta.url), "utf8"));
-const data = loadGameData(golden.patch);
+const data = loadGameData();
 await loadAllKits();
 
 test("golden results (run scripts/update-golden.ts after intended changes; its --dump shows what changed)", () => {
   const got = goldenHashes(data);
   const keys = [...new Set([...Object.keys(golden.cases), ...Object.keys(got)])];
   const diffs = keys.filter((k) => golden.cases[k] !== got[k]);
-  assert.deepEqual(diffs, [], `${diffs.length} of ${keys.length} cases changed:\n${diffs.slice(0, 40).join("\n")}`);
+  assert.deepEqual(
+    diffs,
+    [],
+    `${diffs.length} of ${keys.length} cases changed (recorded on patch ${golden.patch}, the data is ${data.meta.patch}):\n${diffs.slice(0, 40).join("\n")}`,
+  );
 });

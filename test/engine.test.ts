@@ -1,4 +1,6 @@
-// Core engine tests. Expected values are derived by hand from the 16.20 game data / wiki formulas.
+// Core engine tests. Expected values are derived by hand from the game data / wiki formulas (first for
+// 16.20). The tests run on the current patch's data: a patch that changes a number here means working
+// its expected value out again.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -30,7 +32,7 @@ import { NOT_LIVE_RUNES } from "../src/engine/runes.ts";
 import { choosePrimary, chooseSecondary, pageRunes, pickRune, pickShard, settledPage, treePicks, type RunePage } from "../src/engine/rune-page.ts";
 import { DEMO_STATE, toScenario } from "../src/web/state.ts";
 
-const data = loadGameData("16.20");
+const data = loadGameData();
 await loadAllKits();
 const near = (a: number, b: number, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `expected ${b}, got ${a}`);
 const dummy = { maxHp: 2000, armor: 0, mr: 0 };

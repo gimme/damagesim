@@ -1,21 +1,52 @@
-// Validate champion kits: every expression compiles and evaluates to a finite, non-negative number
-// at several levels; referenced game formulas exist; a smoke combo runs without warnings.
+// Validate the behaviour written by hand against the patch's data: what a patch renamed or removed
+// fails here, not as a number that quietly became 0.
+//
+// Champion kits: every expression compiles and evaluates to a finite, non-negative number at several
+// levels; referenced game formulas exist; a smoke combo runs without warnings.
+//
+// Item and rune effects (items.ts, runes.ts): through the audit's probe combos, with its options as
+// they are and at their most, an effect reads no value and no calculation its item's or rune's data
+// hasn't, and the combos run.
 //
 // Usage: node scripts/check-kits.ts [Champion ...] [--all] [--verbose]
-//   (default: all curated kits; --all also checks auto-generated kits)
+//   (default: all curated kits, then the item and rune effects, listing what fails; --all also checks
+//   auto-generated kits; with champions named, their kits alone, each with its smoke combo's damage)
 
 import { loadGameData } from "../src/node/load.ts";
 import { loadAllKits } from "../src/node/kits.ts";
-import { Sim, simulate, maxRanks } from "../src/engine/sim.ts";
+import { Sim, simulate, maxRanks, type Scenario } from "../src/engine/sim.ts";
 import { getKit, curatedChampionIds } from "../src/kits/index.ts";
 import { references } from "../src/engine/expr.ts";
+import { hasItemModel } from "../src/engine/items.ts";
+import { hasRuneModel } from "../src/engine/runes.ts";
 import type { ChampionKit, CastLockout, ComponentSpec, Expr } from "../src/engine/kit-types.ts";
 import type { Slot } from "../src/engine/effects.ts";
+import { PROBES, RUNE_PROBE_ITEMS, type Probe } from "./probes.ts";
 
 const args = process.argv.slice(2);
 const verbose = args.includes("--verbose");
 const data = loadGameData();
 await loadAllKits();
+
+/** The values read that an item's or rune's data hasn't, by "item:<id>" or "rune:<id>". items.ts and
+ *  runes.ts take such a value for 0, so the read itself is what's caught: where an object hasn't a
+ *  property, its prototype is asked. */
+const absent = new Map<string, Set<string>>();
+function watch(values: object, owner: string) {
+  const seen = new Set<string>();
+  absent.set(owner, seen);
+  Object.setPrototypeOf(
+    values,
+    new Proxy(Object.prototype, {
+      get(proto, key, self) {
+        if (typeof key === "string" && !(key in proto)) seen.add(key);
+        return Reflect.get(proto, key, self);
+      },
+    }),
+  );
+}
+for (const item of Object.values(data.items)) watch(item.dataValues, `item:${item.id}`);
+for (const rune of data.runes) watch(rune.values, `rune:${rune.id}`);
 
 const names = args.filter((a) => !a.startsWith("--"));
 const ids = names.length
@@ -161,10 +192,65 @@ for (const id of ids) {
 
   const uniq = [...new Set(problems)];
   if (uniq.length) failures++;
-  console.log(`${uniq.length ? "✗" : "✓"} ${id} (${kit.status})  smoke combo L18 vs 3000/100/80: ${r.totalDamage.toFixed(0)} dmg`);
+  if (uniq.length || names.length || verbose)
+    console.log(`${uniq.length ? "✗" : "✓"} ${id} (${kit.status})  smoke combo L18 vs 3000/100/80: ${r.totalDamage.toFixed(0)} dmg`);
   for (const p of uniq.slice(0, 20)) console.log(`    ! ${p}`);
   if (verbose) console.log(table.join("\n"));
 }
 
-console.log(`\n${ids.length - failures}/${ids.length} kits OK`);
+console.log(`${ids.length - failures}/${ids.length} kits OK`);
+
+// ---------------------------------------------------------------- item and rune effects
+
+/** What an effect doesn't find in the data, over the probes: its options as they are, then each at its most. */
+function effectProblems(owner: string, scenario: (p: Probe) => Scenario): string[] {
+  const problems: string[] = [];
+  const own = new Sim(data, { ...scenario(PROBES[0]), combo: [] }).effects.filter((e) => e.source !== "kit");
+  const most = Object.fromEntries(own.flatMap((e) => e.options ?? []).map((o) => [o.key, o.max ?? Math.max(1, o.default)]));
+  const active = own.find((e) => e.id === owner && e.active);
+  for (const p of PROBES) {
+    for (const options of [{}, most]) {
+      const sc = scenario(p);
+      for (const combo of active && p === PROBES[0] ? [sc.combo, `${owner} AA AA Q`] : [sc.combo]) {
+        try {
+          const r = simulate(data, { ...sc, combo, options: { ...p.options, ...options } });
+          for (const w of r.warnings) if (w.startsWith("missing ")) problems.push(w);
+        } catch (err) {
+          problems.push(`${p.key}: ${(err as Error).message}`);
+        }
+      }
+    }
+  }
+  for (const name of absent.get(owner) ?? []) problems.push(`missing data value ${name}`);
+  return [...new Set(problems)];
+}
+
+if (!names.length) {
+  const effects: [name: string, owner: string, scenario: (p: Probe) => Scenario][] = [
+    ...Object.values(data.items)
+      .filter((i) => hasItemModel(i.id))
+      .map((i): (typeof effects)[number] => [
+        i.name,
+        `item:${i.id}`,
+        (p) => ({ champion: p.champion, level: 18, items: [i.id], combo: p.combo, target: p.target }),
+      ]),
+    ...data.runes
+      .filter((r) => hasRuneModel(r.id))
+      .map((r): (typeof effects)[number] => [
+        r.name,
+        `rune:${r.id}`,
+        (p) => ({ champion: p.champion, level: 18, items: RUNE_PROBE_ITEMS, runes: [r.id], combo: p.combo, target: p.target }),
+      ]),
+  ];
+  let failed = 0;
+  for (const [name, owner, scenario] of effects) {
+    const problems = effectProblems(owner, scenario);
+    if (problems.length) failed++;
+    if (problems.length || verbose) console.log(`${problems.length ? "✗" : "✓"} ${name} (${owner})`);
+    for (const p of problems) console.log(`    ! ${p}`);
+  }
+  console.log(`${effects.length - failed}/${effects.length} item and rune effects OK`);
+  failures += failed;
+}
+
 process.exit(failures ? 1 : 0);
