@@ -35,8 +35,19 @@ const kit: ChampionKit = {
   notes: [
     "Overwhelm: every damage instance of Mel's attacks, passive projectiles and abilities adds a stack (5s, refreshed). When the stored damage (R.calc.PassiveFlatDamage + R.calc.PassiveStackDamage per stack, after MR) reaches the target's health, the target is executed.",
     "Each ability cast gives the next attack P.dv.PassiveBonusMissiles extra projectiles (max P.dv.MaxPassiveBonusMissiles, P.dv.BonusAttackDuration s); all are assumed to hit the target.",
-    "Rebuttal's shield and move speed are not modeled; its bolts need the target to fire projectiles into the nova, which is a variant (see W).",
+    "Rebuttal's shield and move speed are not modeled. Its bolts need the target to fire projectiles into the nova: it fires none by itself, so how many is an option.",
     "Radiant Barrage hitting the target reduces its current cooldown by Q.calc.CDRefundChampHit.",
+  ],
+  options: [
+    {
+      key: "rebuttal",
+      label: "Projectiles destroyed by Rebuttal",
+      default: 0,
+      min: 0,
+      max: 7,
+      description:
+        "The target's projectiles (attacks and abilities) each Rebuttal destroys: it fires a bolt back for each, at most dv.MaxRetaliation at one enemy.",
+    },
   ],
   marks: [
     {
@@ -111,31 +122,31 @@ const kit: ChampionKit = {
     },
     W: {
       notes: [
-        "The nova turns each projectile of an enemy's it destroys into a bolt, at most dv.MaxRetaliation for one enemy, and fires them back as it ends. The target fires none by itself: it does when the step says so (W:retaliate is one projectile destroyed, W:retaliate{more:N} N more as well).",
+        "The nova turns each projectile of an enemy's it destroys into a bolt and fires them back as it ends: the first for calc.InitialDamage, the rest for calc.SubsequentDamage each. Option \"rebuttal\": how many of the target's it destroys.",
       ],
-      components: [],
-      variants: {
-        retaliate: {
-          label: "retaliates",
-          note: "The nova destroys a projectile of the target's and fires a bolt back as it ends.",
-          components: [
-            // The bolts home to the target at their speed (wiki) once the nova ends, dv.Duration after the cast.
-            { id: "bolt", label: "Rebuttal", type: "magic", amount: "calc.InitialDamage", delay: "dv.Duration", travel: "distance / missileSpeed", aoe: true },
-            {
-              id: "more",
-              label: "Rebuttal (subsequent)",
-              type: "magic",
-              amount: "calc.SubsequentDamage",
-              hits: 0,
-              maxHits: "dv.MaxRetaliation - 1",
-              condition: "for each further projectile it destroys",
-              delay: "dv.Duration",
-              travel: "distance / missileSpeed",
-              aoe: true,
-            },
-          ],
+      // The bolts home to the target at their speed (wiki) once the nova ends, dv.Duration after the cast.
+      components: [
+        {
+          id: "bolt",
+          label: "Rebuttal",
+          type: "magic",
+          amount: "calc.InitialDamage",
+          hits: "min(1, opt.rebuttal)",
+          delay: "dv.Duration",
+          travel: "distance / missileSpeed",
+          aoe: true,
         },
-      },
+        {
+          id: "more",
+          label: "Rebuttal (subsequent)",
+          type: "magic",
+          amount: "calc.SubsequentDamage",
+          hits: "min(opt.rebuttal, dv.MaxRetaliation) - 1",
+          delay: "dv.Duration",
+          travel: "distance / missileSpeed",
+          aoe: true,
+        },
+      ],
     },
     E: {
       notes: [

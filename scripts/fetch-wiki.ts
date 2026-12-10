@@ -10,6 +10,7 @@
 //   rune articles   <Rune>                               notes on interactions
 //   champion stats  Module:ChampionData/data             base stats of every champion
 //   mechanics       Attack effects                       which abilities apply on-hit / on-attack
+//   patch notes     V26.24 and the seven before it       what each patch changed, for scripts/data-diff.ts
 //
 // A run lists every page with its latest revision id (up to 500 per request) and fetches content
 // for new or changed pages only (50 per request): a full download is ~80 requests, a refresh ~15.
@@ -22,6 +23,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newestRaw } from "./fetch-data.ts";
+import { patchPage } from "./wiki-notes.ts";
 
 const API = "https://wiki.leagueoflegends.com/en-us/api.php";
 // The wiki's bot protection challenges browser-like user agents from non-browser clients; the
@@ -109,6 +111,10 @@ export async function fetchWiki(patch: string, full = false) {
   groups.push(["rune articles", await listTitles([...new Set(runeNames)])]);
   groups.push(["champion stats", await listTitles(["Module:ChampionData/data"])]);
   groups.push(["mechanics", await listTitles(["Attack effects"])]);
+  // The patch's notes and those of the patches before it: an update may skip a few.
+  const [major, minor] = patch.split(".").map(Number);
+  const patches = Array.from({ length: 8 }, (_, k) => minor - k).filter((m) => m >= 1);
+  groups.push(["patch notes", await listTitles(patches.flatMap((m) => patchPage(`${major}.${m}`)))]);
 
   const wanted = new Map<string, { group: string; revid: number }>();
   for (const [group, pages] of groups) for (const [title, revid] of pages) if (!wanted.has(title)) wanted.set(title, { group, revid });

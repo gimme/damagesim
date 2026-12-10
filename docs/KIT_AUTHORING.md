@@ -118,7 +118,7 @@ part that way when its hits are all one part of their source.
 | `hits`, `interval`, `delay` | number of hits in a default cast, seconds between hits, seconds after the cast time (a wait the wiki documents: arming, a heft, a detonation) |
 | `travel` | seconds a hit flies after it's fired: `true` to the target at its missile's speed (`reach / missileSpeed`, from the data), or an expression (`'reach / 2200'`) |
 | `maxHits` | the most hits a longer duration or a step's count fires (default `hits`) |
-| `optional: true` | off unless the combo enables it (`Q+bonus` / `enable: ['bonus']`) |
+| `optional: true` | off unless the combo enables it (`Q+bonus` / `enable: ['bonus']`); the Combo card offers it in the step's menu, named by its part (`Infernal Chains (pull)` is "+pull") with its `condition` beside it |
 | `aoe`, `dot`, `pet` | damage tags (affect items/runes: Deathfire Touch duration, Aery, etc.) |
 | `canCrit`, `critMultiplier` | can crit (expected-value in default mode); custom multiplier e.g. `'1 + 0.3 * (critDamage - 1)'` |
 | `attack: true` | this hit *is* a basic attack (applies on-hit, counts for PTA/Conqueror as an attack, can crit) |
@@ -242,9 +242,9 @@ on every ability that applies it. A hit from a different cast detonates it.
 **Delayed detonation storing damage** (Zed R): `debuff.detonate: { components, storeFraction, storeType }`.
 
 **Damage the target sets off by acting** (it never acts by itself): a variant where it happens once
-(Annie's Molten Shield, `E:reflect`; Mel's Rebuttal, `W:retaliate`), which the Combo card offers on
-the step; an option where it's a number of times (Rammus's Defensive Ball Curl, the attacks he takes
-in it; Jax's Counter Strike, the attacks dodged). Off by default either way.
+(Annie's Molten Shield, `E:reflect`), which the Combo card offers on the step; an option where it's a
+number of times (Rammus's Defensive Ball Curl, the attacks he takes in it; Mel's Rebuttal, the
+projectiles it destroys; Jax's Counter Strike, the attacks dodged). Off by default either way.
 
 **Execute / missing-health scaling**: `'calc.ExecuteThreshold'` with `execute: true` (a literal execute;
 the engine checks the target's health), or use `target.hp`, `target.missingHpPct`:

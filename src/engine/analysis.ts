@@ -6,7 +6,7 @@ import { findItem } from "./gamedata.ts";
 import { simulate, isLegendary, Sim, type Scenario, type SimResult } from "./sim.ts";
 import type { DamageInstance } from "./effects.ts";
 import { parseCombo, formatCombo, type ComboStep } from "./combo.ts";
-import { itemGroups } from "./items.ts";
+import { groupRivals, itemGroups } from "./items.ts";
 import type { ItemData } from "./data-types.ts";
 
 export type Metric = "damage" | "burst" | "percentHp" | "damagePerGold" | "killTime" | "dps";
@@ -422,12 +422,14 @@ export function upgradeRoom(data: GameData, items: readonly (number | null)[], c
 }
 
 /** Item-group conflicts (only one Spellblade, Hydra, Fatality, Blight… item; one pair of boots), and a
- *  legendary's second copy; a component's copies stack (two Long Swords), its unique passive once. */
+ *  legendary's second copy; a component's copies stack (two Long Swords), its unique passive once.
+ *  An item bought in place of what it's built from doesn't conflict with it: the callers take those
+ *  out of the build first (Thornmail from a Bramble Vest, Trinity Force from a Sheen). */
 export function conflicts(build: ItemData[], it: ItemData): string | null {
   if (isLegendary(it) && build.some((b) => b.id === it.id)) return "duplicate";
   if (it.tags.includes("Boots") && build.some((b) => b.tags.includes("Boots"))) return "boots";
   const groups = itemGroups(it);
-  if (groups.length) for (const b of build) for (const g of itemGroups(b)) if (groups.includes(g)) return g;
+  if (groups.length) for (const b of build) if (groupRivals(b, it)) for (const g of itemGroups(b)) if (groups.includes(g)) return g;
   return null;
 }
 

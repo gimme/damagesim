@@ -22,6 +22,7 @@ import { findItem } from "../../engine/gamedata.ts";
 import { ENERGIZED_ITEMS } from "../../engine/items.ts";
 import { getKit } from "../../kits/index.ts";
 import type { Slot } from "../../engine/effects.ts";
+import type { ComponentSpec } from "../../engine/kit-types.ts";
 
 /** Moves step `from` to index `to` of the steps that remain without it. */
 const moveStep = <T,>(steps: T[], from: number, to: number) => {
@@ -116,7 +117,8 @@ function CastSettingField({ step, setting, onChange }: { step: AbilityStep; sett
 
 /**
  * A step's variant: the one it casts, tinted and with a chevron, opening the ability's variants to
- * pick from. A press on it that moves drags its step instead, as anywhere on the step.
+ * pick from, each also with the optional hits it has (their condition beside them). A press on it
+ * that moves drags its step instead, as anywhere on the step.
  */
 function VariantMenu({
   label,
@@ -126,7 +128,7 @@ function VariantMenu({
 }: {
   label: string;
   value: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; hint?: string }[];
   onPick: (v: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -214,6 +216,7 @@ function VariantMenu({
               onClick={() => done(o.value)}
             >
               {o.label}
+              {o.hint && <span className="step-variant-hint">{o.hint}</span>}
             </div>
           ))}
         </div>
@@ -296,6 +299,40 @@ export function ComboBuilder({
   // A step's label in its chip, without the number its field shows.
   const chipLabel = (st: ComboStep) =>
     st.type === "ability" ? label({ ...st, duration: undefined, count: undefined, distance: undefined }) : st.type === "wait" ? "wait" : label(st);
+  // What an ability's step can cast: the ability, the variants the player picks (not those cast by
+  // themselves in a state: Yunara's W and E in Transcendent State), and each with the optional hits
+  // it has, named by their part (Infernal Chains (pull) is "+pull"), with what they take to land.
+  const castValue = (variant?: string, enable?: string[]) => [variant ?? "", ...[...(enable ?? [])].sort()].join("+");
+  const castChoices = (st: AbilityStep) => {
+    const spec = kit.abilities[st.slot];
+    const plain = chipLabel({ ...st, variant: undefined, enable: undefined });
+    const part = (c: ComponentSpec) => /\(([^()]+)\)$/.exec(c.label)?.[1] ?? (c.label !== spellName(st.slot) ? c.label : c.id);
+    const forms: [key: string, label: string, components: ComponentSpec[]][] = [
+      ["", plain, spec?.components ?? []],
+      ...Object.entries(spec?.variants ?? {})
+        .filter(([, v]) => v.when === undefined)
+        .map(([k, v]): [string, string, ComponentSpec[]] => [k, `${plain}: ${v.label}`, v.components]),
+    ];
+    return forms.flatMap(([key, label, components]) => {
+      const optional = components.filter((c) => c.optional);
+      // Every choice of them: none, each, and those together.
+      const sets = optional.reduce<ComponentSpec[][]>((all, c) => [...all, ...all.map((s) => [...s, c])], [[]]);
+      return sets.map((on) => ({
+        value: castValue(
+          key,
+          on.map((c) => c.id),
+        ),
+        label: label + on.map((c) => ` +${part(c)}`).join(""),
+        hint:
+          on
+            .map((c) => c.condition)
+            .filter(Boolean)
+            .join("; ") || undefined,
+        variant: key || undefined,
+        enable: on.map((c) => c.id),
+      }));
+    });
+  };
   // A step's icon, as its damage shows it in the results; none for a wait or an item not found.
   const icon = (source: string, name: string, size: "xs" | "sm", castPath?: string) => (
     <Icon src={sourceMark(source, name, state.champion, castPath).icon} label={name} size={size} />
@@ -438,8 +475,7 @@ export function ComboBuilder({
           aria-label="Combo sequence"
         >
           {shown.map((st, i) => {
-            // Not those cast by themselves in a state (Yunara's W and E in Transcendent State).
-            const variants = st.type === "ability" ? Object.entries(kit.abilities[st.slot]?.variants ?? {}).filter(([, v]) => v.when === undefined) : [];
+            const casts = st.type === "ability" ? castChoices(st) : [];
             const cast = asCast(st, i);
             const setting = cast.type === "ability" ? sim?.castSetting(cast) : null;
             const replace = (next: ComboStep) => commit(steps.map((x, j) => (j === i ? next : x)));
@@ -463,15 +499,15 @@ export function ComboBuilder({
                 })}
               >
                 {stepIcon(st, i)}
-                {variants.length > 0 && st.type === "ability" ? (
+                {casts.length > 1 && st.type === "ability" ? (
                   <VariantMenu
                     label={`${st.slot} variant`}
-                    value={st.variant ?? ""}
-                    options={[
-                      { value: "", label: chipLabel({ ...st, variant: undefined }) },
-                      ...variants.map(([k, v]) => ({ value: k, label: `${chipLabel({ ...st, variant: undefined })}: ${v.label}` })),
-                    ]}
-                    onPick={(v) => replace(follow({ ...st, variant: v || undefined }))}
+                    value={castValue(st.variant, st.enable)}
+                    options={casts}
+                    onPick={(v) => {
+                      const cast = casts.find((c) => c.value === v)!;
+                      replace(follow({ ...st, variant: cast.variant, enable: cast.enable.length ? cast.enable : undefined }));
+                    }}
                   />
                 ) : (
                   <span

@@ -706,6 +706,69 @@ test.describe(() => {
   });
 });
 
+test("optional hits: a step's menu offers them, with what they take to land", async ({ ui }) => {
+  const { step } = ui;
+  const { card, key, steps, type } = parts(ui);
+  const variant = card.locator(".step-variant > button");
+  const menu = card.getByRole("listbox");
+
+  await step("load", () => ui.open());
+  await step(
+    "Orianna's E: its Ball's pass through the enemy is a choice of the step, off as it's added",
+    async () => {
+      await pickChampion(ui, "orianna");
+      await type("E");
+    },
+    async () => {
+      await expect(variant).toHaveAttribute("aria-label", "E variant: E");
+      expect(await ui.total()).toBe(0);
+    },
+  );
+  await step(
+    "picked: the step casts it with the hit, which deals its damage",
+    async () => {
+      await variant.click();
+      await expect(menu.getByRole("option")).toHaveText(["E", "E +passif the Ball passes through the enemy"]);
+      await menu.getByRole("option").nth(1).click();
+    },
+    async () => {
+      expect(await steps()).toEqual(["E+pass"]);
+      await expect(variant).toHaveAttribute("aria-label", "E variant: E +pass");
+      expect(await ui.total()).toBeGreaterThan(0);
+    },
+  );
+  await step(
+    "the plain E picked again: without it",
+    async () => {
+      await variant.click();
+      await menu.getByRole("option", { name: "E", exact: true }).click();
+    },
+    async () => {
+      expect(await steps()).toEqual(["E"]);
+      expect(await ui.total()).toBe(0);
+    },
+  );
+  await step(
+    "Shyvana's E has two: each, and both",
+    async () => {
+      await pickChampion(ui, "shyvana");
+      await type("E");
+      await variant.click();
+    },
+    () => expect(menu.getByRole("option")).toHaveText(["E", "E +repeat explosion", "E +trail", "E +repeat explosion +trail"]),
+  );
+  await step(
+    "Annie's E: its variant, the shield attacked",
+    async () => {
+      await ui.page.keyboard.press("Escape");
+      await pickChampion(ui, "annie");
+      await type("E");
+      await variant.click();
+    },
+    () => expect(menu.getByRole("option")).toHaveText(["E", "E: reflects"]),
+  );
+});
+
 test("forms: keys and steps as cast, unchanged while dragged", async ({ ui }) => {
   const { step } = ui;
   const { chips, key, steps } = parts(ui);

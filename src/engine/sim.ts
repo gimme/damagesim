@@ -25,7 +25,7 @@ import {
 } from "./effects.ts";
 import { attackOptions, findVariant, hasPassiveStep, parseCombo, formatCombo, rollsCrits, type AbilityStep, type ComboStep, type CritMode } from "./combo.ts";
 import { getKit } from "../kits/index.ts";
-import { createItemEffect, energize, ENERGIZED_ITEMS, itemGroups } from "./items.ts";
+import { createItemEffect, energize, ENERGIZED_ITEMS, groupRivals, itemGroups } from "./items.ts";
 import { bonusSkillPoints, createRuneEffects } from "./runes.ts";
 import { runePageProblems } from "./rune-page.ts";
 import { createSummonerEffect } from "./summoners.ts";
@@ -388,7 +388,8 @@ export class Sim {
       this.warn(`${this.items.length} items: a champion can hold 6, and a pair of boots in the bot lane quest's slot`);
     for (const group of new Set(this.items.flatMap(itemGroups))) {
       const owned = this.items.filter((i) => itemGroups(i).includes(group));
-      if (owned.length > 1) this.warn(`only one ${group} item can be owned (${owned.map((i) => i.name).join(", ")}); the game won't allow this build`);
+      if (owned.some((i) => groupRivals(i, owned[0]) && i !== owned[0]))
+        this.warn(`only one ${group} item can be owned (${owned.map((i) => i.name).join(", ")}); the game won't allow this build`);
     }
     if (boots > 1) this.warn("more than one pair of boots");
     const legendaryCount = this.items.filter((i) => isLegendary(i)).length;

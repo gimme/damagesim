@@ -29,6 +29,7 @@ import type { ItemData } from "../src/engine/data-types.ts";
 
 import { WIKI_CACHE } from "./fetch-wiki.ts";
 import { PROBES, RUNE_PROBE_ITEMS, type Probe } from "./probes.ts";
+import { plain } from "./wiki-notes.ts";
 
 const args = process.argv.slice(2);
 const showAll = args.includes("--all");
@@ -57,36 +58,6 @@ const REVIEWED: Record<string, string> = {
 };
 
 // ---------------------------------------------------------------- wiki text
-
-/** Expand wiki templates and links to their visible text. */
-function plain(s: string): string {
-  let prev = "";
-  while (prev !== s) {
-    prev = s;
-    s = s.replace(/\{\{([^{}|]+)((?:\|[^{}]*)?)\}\}/g, (_, name: string, rest: string) => {
-      const params = rest
-        .split("|")
-        .slice(1)
-        .filter((p) => !/^\s*[a-z_0-9]+\s*=/i.test(p));
-      const n = name.trim().toLowerCase();
-      if (!params.length) return n === "sbc" ? "" : name;
-      // {{tip|keyword|display}}: the display text is last.
-      if (/^(tip|sti|stil|tips)$/.test(n)) return params[params.length - 1];
-      // {{ft|short text|long text}} sits between words without spaces.
-      if (n === "ft") return ` ${params[0]} `;
-      // {{rd|melee|ranged}}
-      if (n === "rd") return params.length > 1 ? `${params[0]} (ranged ${params[1]})` : params[0];
-      // {{as|text|physical damage}}: the second parameter is the stat the text is colored as.
-      if (n === "as" && params[1] && /\b(physical|magic|true) damage\b/.test(params[1]) && !params[0].includes(params[1])) return `${params[0]} (${params[1]})`;
-      return params[0];
-    });
-  }
-  return s
-    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
-    .replace(/'''|''/g, "")
-    .replace(/<br\s*\/?>|<\/?li>|<\/?ul>/gi, " ")
-    .replace(/<[^>]+>/g, "");
-}
 
 type DamageType = "physical" | "magic" | "true";
 

@@ -6,7 +6,13 @@
 //     items.ts and runes.ts refer to by name (one in use that went fails scripts/check-kits.ts; one
 //     that came may be a mechanic to model);
 //   * cast times, ranges and missile speeds that changed: the wiki's where it gives one, so an edit
-//     there shows here.
+//     there shows here;
+//   * what the patch notes list for a champion, item or rune whose data didn't change: a mechanic or
+//     a bug fix, which the game files don't hold, or a value the build doesn't read;
+//   * notes new on the wiki's ability, item and rune pages since the data was built: interactions and
+//     bugs it documents.
+//
+// The last two are to read, with the patch and the wiki's pages (scripts/fetch-wiki.ts) at hand.
 //
 // Usage: node scripts/data-diff.ts [commit]     (default: HEAD)
 
@@ -15,6 +21,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ChampionData, DataMeta, ItemData, RuneData, SpellData } from "../src/engine/data-types.ts";
+import { noteHash, patchNotes, wikiNotes } from "./wiki-notes.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const GENERATED = "data/generated";
@@ -24,6 +31,8 @@ interface Data {
   champions: Map<string, ChampionData>;
   items: Map<string, ItemData>;
   runes: Map<string, RuneData>;
+  /** The hashes of the wiki's notes it was built beside, by page; none in data from before they were kept. */
+  notes?: Record<string, string[]>;
 }
 
 function load(dir: string): Data {
@@ -34,6 +43,7 @@ function load(dir: string): Data {
     champions: new Map(champions.map((c) => [c.id, c])),
     items: new Map(Object.entries(read("items.json") as Record<string, ItemData>)),
     runes: new Map((read("runes.json") as RuneData[]).map((r) => [String(r.id), r])),
+    ...(existsSync(join(dir, "wiki-notes.json")) ? { notes: read("wiki-notes.json") } : {}),
   };
 }
 
@@ -166,4 +176,42 @@ for (const [a, b] of runes) {
 
 if (renamed) out += `\nnames that came (+) or went (−):\n${renamed}`;
 if (timing) out += `\ncast times, ranges and missile speeds:\n${timing}`;
+
+// What the wiki has that the game files haven't, from the pages as downloaded.
+const cache = join(ROOT, "data/raw/wiki/pages.json");
+if (existsSync(cache)) {
+  const pages = JSON.parse(readFileSync(cache, "utf8")).pages;
+  const later = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }) > 0;
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+  // Whatever changed, came or went: the update read something for it.
+  const touched = {
+    Champions: [...changed.map(([, c]) => c), ...only(after.champions, before.champions), ...only(before.champions, after.champions)].flatMap((c) => [
+      c.name,
+      c.id,
+    ]),
+    Items: [...items.map(([, i]) => i), ...only(after.items, before.items), ...only(before.items, after.items)].map((i) => i.name),
+    Runes: [...runes.map(([, r]) => r), ...only(after.runes, before.runes), ...only(before.runes, after.runes)].map((r) => r.name),
+  };
+  const notes = patchNotes(pages).filter((n) => later(n.patch, before.meta.patch) && !later(n.patch, after.meta.patch));
+  const unread = notes.filter((n) => !n.names.some((name) => touched[n.kind].some((x) => norm(x) === norm(name))));
+  if (unread.length) {
+    out += `\nin the patch notes of ${[...new Set(notes.map((n) => n.patch))].join(", ")}, with nothing changed in the data:\n`;
+    for (const title of new Set(unread.map((n) => n.title)))
+      out += `  ${title}\n${unread
+        .filter((n) => n.title === title)
+        .flatMap((n) => n.lines.map((l) => `    ${n.patch}  ${l}\n`))
+        .join("")}`;
+  } else if (later(after.meta.patch, before.meta.patch) && !notes.length)
+    out += `\nno patch notes among the wiki's pages for the patches after ${before.meta.patch}\n`;
+
+  if (before.notes) {
+    let fresh = "";
+    for (const [name, lines] of wikiNotes(pages)) {
+      const known = new Set(before.notes[name]);
+      const added = lines.filter((l) => !known.has(noteHash(l)));
+      if (added.length) fresh += `  ${name}${before.notes[name] ? "" : " (a new page)"}\n${added.map((l) => `    + ${l}\n`).join("")}`;
+    }
+    if (fresh) out += `\nnew in the wiki's notes:\n${fresh}`;
+  } else out += `\nthe data of ${ref} was built before the wiki's notes were kept: new ones are listed from the next update on\n`;
+}
 process.stdout.write(out);

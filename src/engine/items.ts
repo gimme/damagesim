@@ -1414,12 +1414,12 @@ export function hasItemModel(id: number): boolean {
 export { STATS_ONLY_NOTE };
 
 /**
- * The game's item groups, of which a champion owns one item, by the game files' ids: the name players
- * know a group by (wiki "Item group"), or null for one the simulator doesn't apply. Which items are in
- * a group is the data's (ItemData.groups), so a patch's new Lifeline item is one by itself; a group
- * the game files have and this hasn't fails scripts/check-kits.ts, to be named or set aside here.
+ * The game's item groups, of which a champion owns one item, by the game files' ids: the name each is
+ * known by (wiki "Item group"; for one the wiki hasn't, what its items share). Which items are in a
+ * group is the data's (ItemData.groups), so a patch's new Lifeline item is one by itself; a group the
+ * game files have and this hasn't fails scripts/check-kits.ts until it's named here.
  */
-export const ITEM_GROUPS: Record<string, string | null> = {
+export const ITEM_GROUPS: Record<string, string> = {
   "{57352a0f}": "Spellblade",
   "{c6428663}": "Hydra",
   LastWhisper: "Fatality",
@@ -1431,29 +1431,32 @@ export const ITEM_GROUPS: Record<string, string | null> = {
   Glory: "Glory",
   EternityItems: "Eternity",
   Quicksilver: "Quicksilver",
-  // Not applied. Starter, support and jungle items, and potions:
-  DoransItems: null,
-  GoldItems: null,
-  HuntersTalismanGroup: null,
-  Potion: null,
-  // An item and the one it turns into (Seeker's Armguard, Archangel's Staff, Manamune, Winter's Approach):
-  StopwatchGroup: null,
-  "{a6ceaee2}": null,
-  "{a4ceabbc}": null,
-  "3121": null,
-  // Trailblazer and Dead Man's Plate; Thornmail and Bramble Vest; Whispering Circlet and Diadem of Songs:
-  "{db01f901}": null,
-  "{d52cd27b}": null,
-  "{aa03aa1b}": null,
-  // Another mode's items, and ones no longer in the shop (with Lost Chapter):
-  GuardianItems: null,
-  MythicItems: null,
+  StopwatchGroup: "Stasis",
+  "{db01f901}": "Momentum",
+  Potion: "Potion",
+  GuardianItems: "Guardian",
+  // The starter items (Doran's, the support's, the jungle pets), and the last two among themselves.
+  DoransItems: "Starter",
+  GoldItems: "Gold Income",
+  HuntersTalismanGroup: "Jungle",
+  // Thornmail and Bramble Vest, by their passive.
+  "{d52cd27b}": "Thorns",
+  // An item and the one it turns into, by the item.
+  "{a6ceaee2}": "Archangel's Staff",
+  "{a4ceabbc}": "Manamune",
+  "3121": "Winter's Approach",
+  "{aa03aa1b}": "Whispering Circlet",
+  // Lost Chapter, with items no longer in the shop.
+  MythicItems: "Mythic",
 };
 
 const groupNames = new WeakMap<ItemData, string[]>();
 /** The names of the groups an item is limited to one of (ITEM_GROUPS). */
 export function itemGroups(item: ItemData): string[] {
   let names = groupNames.get(item);
-  if (!names) groupNames.set(item, (names = item.groups.flatMap((g) => ITEM_GROUPS[g] ?? [])));
+  if (!names) groupNames.set(item, (names = item.groups.map((g) => ITEM_GROUPS[g] ?? g)));
   return names;
 }
+
+/** Whether two items take one of a group's places each: not copies of a consumable, which stack (Health Potions). */
+export const groupRivals = (a: ItemData, b: ItemData) => a.id !== b.id || !a.tags.includes("Consumable");

@@ -284,7 +284,7 @@ and deploys the build to GitHub Pages.
 | `node scripts/bench.ts`                     | Time the simulator, item ranking and item search         |
 | `node scripts/ui-bench.ts`                  | Time the web UI's state changes in a production build    |
 | `npm run audit`, `npm run audit:items`      | Compare the kits, and the item and rune effects, with the wiki |
-| `node scripts/data-diff.ts`                 | List what the data in `data/generated/` changes from the last commit |
+| `node scripts/data-diff.ts [commit]`        | List what the data in `data/generated/` changes from the last commit, with the patch notes and wiki notes to read |
 
 ## Updating to a new patch
 
@@ -296,7 +296,10 @@ npm run data               # the latest live patch (npm run data -- 16.21 for a 
 them, and reports:
 
 - **What changed** from the data last committed: which champions, items and runes changed, which
-  formula and value names came or went, and which cast times, ranges and missile speeds changed.
+  formula and value names came or went, and which cast times, ranges and missile speeds changed. Two
+  lists to read follow it. The first is what the patch notes say about a champion, item or rune whose
+  data didn't change: a mechanic or a bug fix, which the game files don't hold. The second is the notes
+  that are new on the wiki's ability, item and rune pages, such as an interaction or a bug it documents.
 - **Kits, items and runes against the data.** A kit, item effect or rune effect that refers to a
   formula or value the patch renamed or removed fails here (`node scripts/check-kits.ts`).
 - **Kits, items and runes against the wiki.** Behaviour the wiki now describes differently, such as an
