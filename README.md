@@ -284,7 +284,8 @@ and deploys the build to GitHub Pages.
 | `node scripts/ui-bench.ts`                  | Time the web UI's state changes in a production build    |
 | `npm run audit`, `npm run audit:items`      | Compare the kits, and the item and rune effects, with the wiki |
 | `npm run audit:numbers`                     | Check that the numbers written by hand in kits and descriptions are still in the data or on the wiki |
-| `node scripts/data-diff.ts [commit]`        | List what the data in `data/generated/` changes from the last commit, with the patch notes and wiki notes to read |
+| `node scripts/data-diff.ts [commit]`        | List what the data in `data/generated/` changes from the last commit, with the lists to go through by hand |
+| `node scripts/wiki-page.ts <page>`          | Print a downloaded wiki page: `"Azir/Arise!"`, an item or rune, or a patch (`16.24`) |
 
 ## Updating to a new patch
 
@@ -309,25 +310,51 @@ them, and reports:
   ability that started applying on-hit effects, is listed here (`npm run audit`,
   `npm run audit:items`).
 - **Numbers written by hand.** A kit writes some numbers out: in its notes, and for timings and
-  shares the game files don't have, which come from the wiki. Each should still be among the champion's data or on its
-  wiki pages; one that isn't has gone stale or is the kit's own (`npm run audit:numbers`). The audit
-  also lists the written numbers that went from one of their wiki pages since the last update.
+  shares the game files don't have, which come from the wiki. Each should still be among the
+  champion's data or on its wiki pages; one that isn't has gone stale or is the kit's own
+  (`npm run audit:numbers`). The audit also lists the written numbers that one of their wiki pages
+  has fewer of than at the last update.
 
-Numbers update automatically from the new game files, so the work left is what the checks list. Fix
-the kit or effect, or add a wiki finding you've checked by hand to the audit's `REVIEWED` list. The
-command exits with an error until every check passes, and you can run it again at any point.
+Numbers update automatically from the new game files. Two kinds of work are left, and the run ends by
+naming both:
 
-Then record the numbers the patch moved, and run the tests:
+- **What a failed check lists.** Fix the kit or effect, or add a wiki finding you've checked by hand
+  to the audit's `REVIEWED` list, with what you found. The command exits with an error until every
+  check passes.
+- **The lists to go through by hand**, which no check covers: the changed values the kits don't read,
+  the patch notes, the wiki's new notes, and the written numbers a wiki page has fewer of. Settle
+  every line: the kit reads the value by name and follows, the kit needs a change, or the simulator
+  doesn't model it. `node scripts/wiki-page.ts "Azir/Arise!"` prints the wiki page a line is about,
+  and `node scripts/inspect-champion.ts Azir` the champion's data and formulas.
+
+Three rules hold for both:
+
+- Numbers come from the game data. A kit that writes a number the data has should read it by name
+  instead.
+- The wiki can be behind a new patch. When it disagrees with data just downloaded, don't change a
+  kit to match it: run the update again when the wiki has caught up. The run says so when the wiki
+  has no notes for the patch yet.
+- `REVIEWED` holds findings that were checked and are right as they are, each with its reason. It
+  isn't a way to make a check pass.
+
+You can run the command again at any point. With `--offline` it downloads nothing and reports on what
+`data/raw/` holds, the same at every run. The lists compare with the data last committed, so once an
+update's data is committed (on a branch, say), name the commit before it:
+`npm run data -- --offline --since main`.
+
+Then record the numbers the update moved, and run the tests:
 
 ```bash
-node scripts/update-snapshots.ts   # read its list: a large change should be one the patch made
+node scripts/update-snapshots.ts   # read its list: every change should be the patch's or a fix's
 node scripts/update-golden.ts
 npm test
 npm run test:ui
 ```
 
-The download cache in `data/raw/`, which includes the wiki's pages, isn't committed. The wiki describes
-the live patch, so the wiki audits are only meaningful when updating to it.
+A number that moved without the patch or a fix behind it is a regression. The update's commit says
+what the lists held: what was changed for which line, and what was left unmodelled.
+
+The download cache in `data/raw/`, which includes the wiki's pages, isn't committed.
 
 ## Project structure
 

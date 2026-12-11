@@ -17,9 +17,11 @@
 //   * notes new on the wiki's ability, item and rune pages since the data was built: interactions and
 //     bugs it documents.
 //
-// The last two are to read, with the patch and the wiki's pages (scripts/fetch-wiki.ts) at hand.
+// The last three are to go through by hand, line by line, with the wiki's pages at hand
+// (scripts/wiki-page.ts prints one). It ends by saying how much there is of each, on lines that
+// start with », which the update's run repeats when it's done (scripts/update-data.ts).
 //
-// Usage: node scripts/data-diff.ts [commit]     (default: HEAD)
+// Usage: node scripts/data-diff.ts [commit]     (default: HEAD; after an update's data is committed, the commit before it)
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -130,6 +132,11 @@ if (!before) {
 }
 
 let out = `patch ${before.meta.patch} → ${after.meta.patch}, from the data of ${ref}\n`;
+/** What it leaves to go through by hand: how many lines, of what. */
+const left: string[] = [];
+const entries = (list: string, indent: string) => list.split("\n").filter((l) => l.startsWith(indent) && l[indent.length] !== " ").length;
+// Nothing to compare: nothing new, or the update's data is what the commit has already.
+const unchanged = same([...before.champions], [...after.champions]) && same([...before.items], [...after.items]) && same([...before.runes], [...after.runes]);
 
 const changed = both(before.champions, after.champions).filter(([a, b]) => !same(a, b));
 out += `\nchampions: ${changed.length} of ${after.champions.size} changed\n`;
@@ -228,7 +235,10 @@ for (const [a, b] of runes) {
 
 if (renamed) out += `\nnames that came (+) or went (−):\n${renamed}`;
 if (timing) out += `\ncast times, ranges and missile speeds:\n${timing}`;
-if (passed) out += `\nchanged, and not read by the champion's kit (left out of it, or written in it by hand):\n${passed}`;
+if (passed) {
+  out += `\nchanged, and not read by the champion's kit (left out of it, or written in it by hand):\n${passed}`;
+  left.push(`${entries(passed, "    ")} changed values that the kits don't read`);
+}
 
 // What the wiki has that the game files haven't, from the pages as downloaded.
 const cache = join(ROOT, "data/raw/wiki/pages.json");
@@ -249,14 +259,27 @@ if (existsSync(cache)) {
   // Every line of theirs, to read against what the update did: the numbers the build reads follow by
   // themselves, a mechanic or a bug fix doesn't. One whose data didn't change at all is marked: what
   // its lines say, the update took nothing in for.
+  // A patch between the two that the wiki has no notes for (as far as they are of one year): its
+  // pages may not describe the patch yet, and what its audits compare the kits with is then the last.
+  const [[major, from], [to, minor]] = [before.meta.patch.split(".").map(Number), after.meta.patch.split(".").map(Number)];
+  const without = Array.from({ length: Math.max(0, major === to ? minor - from : 0) }, (_, k) => `${major}.${from + 1 + k}`).filter(
+    (patch) => !notes.some((n) => n.patch === patch),
+  );
+  if (without.length) {
+    out += `\nno patch notes on the wiki for ${without.join(", ")}\n`;
+    left.push(
+      `The wiki has no patch notes for ${without.join(", ")}: its pages may describe the patch before, and a wiki audit that disagrees with the new data is then the wiki's lag. Run the update again when it has them`,
+    );
+  }
   if (notes.length) {
+    left.push(`${notes.reduce((n, note) => n + note.lines.length, 0)} lines of patch notes (${[...new Set(notes.map((n) => n.patch))].join(", ")})`);
     out += `\nthe patch notes of ${[...new Set(notes.map((n) => n.patch))].join(", ")}:\n`;
     for (const title of new Set(notes.map((n) => n.title))) {
       const its = notes.filter((n) => n.title === title);
       const read = its.some((n) => n.names.some((name) => touched[n.kind].some((x) => norm(x) === norm(name))));
       out += `  ${title}${read ? "" : "  (nothing changed in its data)"}\n${its.flatMap((n) => n.lines.map((l) => `    ${n.patch}  ${l}\n`)).join("")}`;
     }
-  } else if (later(after.meta.patch, before.meta.patch)) out += `\nno patch notes among the wiki's pages for the patches after ${before.meta.patch}\n`;
+  }
 
   if (before.notes) {
     let fresh = "";
@@ -265,7 +288,15 @@ if (existsSync(cache)) {
       const added = lines.filter((l) => !known.has(noteHash(l)));
       if (added.length) fresh += `  ${name}${before.notes[name] ? "" : " (a new page)"}\n${added.map((l) => `    + ${l}\n`).join("")}`;
     }
-    if (fresh) out += `\nnew in the wiki's notes:\n${fresh}`;
+    if (fresh) {
+      out += `\nnew in the wiki's notes:\n${fresh}`;
+      left.push(`${entries(fresh, "    ")} new notes on the wiki's pages`);
+    }
   } else out += `\nthe data of ${ref} was built before the wiki's notes were kept: new ones are listed from the next update on\n`;
 }
+if (unchanged && !left.length)
+  left.push(
+    `The champions, items and runes are the same as ${ref}'s, and the wiki's notes: nothing to go through. If the update's data is committed already, compare with the commit before it (--since <commit>)`,
+  );
+out += `\n${left.map((l) => `» ${l}\n`).join("")}`;
 process.stdout.write(out);

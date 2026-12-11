@@ -10,47 +10,87 @@
 //   5. regenerates docs/COVERAGE.md (gen-coverage.ts).
 //
 // A step of 1 or 2 that fails stops the run with the data as it was. The checks all run, and the exit
-// code says whether one failed.
+// code says whether one failed. A check that passes says nothing of what the lists of step 3 and of
+// the numbers' audit hold to go through by hand (a mechanic the patch notes describe, a number a kit
+// wrote that the patch changed): the run ends by saying what there is of those, from the lines its
+// steps print with » in front.
 //
-// Usage: node scripts/update-data.ts [patch]     (default: latest live patch)
+// The lists compare with the data last committed. Once an update's data is committed (on a branch,
+// say), that is the update's own: --since names the commit to compare with instead.
+//
+// --offline downloads nothing: it builds from what data/raw holds and reports on that, the same at
+// every run while the update is worked on.
+//
+// Usage: node scripts/update-data.ts [patch] [--since <commit>] [--offline]     (default: latest live patch, HEAD)
 
-import { spawnSync } from "node:child_process";
-import { fetchData } from "./fetch-data.ts";
+import { spawn } from "node:child_process";
+import { parseArgs } from "node:util";
+import { fetchData, newestRaw } from "./fetch-data.ts";
 import { fetchWiki } from "./fetch-wiki.ts";
 import { buildData } from "./build-data.ts";
 
-const step = (title: string) => console.log(`\n== ${title} ==`);
-const run = (script: string) => spawnSync(process.execPath, [new URL(script, import.meta.url).pathname], { stdio: "inherit" }).status === 0;
+const { values: args, positionals } = parseArgs({
+  options: { since: { type: "string", default: "HEAD" }, offline: { type: "boolean", default: false } },
+  allowPositionals: true,
+});
 
-step("Game files");
-const patch = await fetchData(process.argv[2]);
-step("Wiki pages");
-await fetchWiki(patch);
+const step = (title: string) => console.log(`\n== ${title} ==`);
+/** What the steps left to go through by hand: their lines that start with ». */
+const left: string[] = [];
+/** Runs a script, its output passed on as it comes; whether it succeeded. */
+const run = (script: string, ...its: string[]) =>
+  new Promise<boolean>((resolve) => {
+    const child = spawn(process.execPath, [new URL(script, import.meta.url).pathname, ...its], { stdio: ["inherit", "pipe", "inherit"] });
+    let out = "";
+    child.stdout.on("data", (chunk) => {
+      out += chunk;
+      process.stdout.write(chunk);
+    });
+    child.on("close", (code) => {
+      left.push(...[...out.matchAll(/^» (.+)$/gm)].map((m) => m[1]));
+      resolve(code === 0);
+    });
+  });
+
+let patch = positionals[0] ?? (args.offline ? await newestRaw() : undefined);
+if (args.offline) {
+  if (!patch) throw new Error("--offline: nothing downloaded in data/raw yet");
+} else {
+  step("Game files");
+  patch = await fetchData(patch);
+  step("Wiki pages");
+  await fetchWiki(patch);
+}
 step("Build");
 await buildData(patch);
 
 step("What changed");
-run("./data-diff.ts");
+await run("./data-diff.ts", args.since);
 
-const checks: [title: string, script: string, command: string][] = [
+const checks: [title: string, script: string, command: string, ...its: string[]][] = [
   ["Kits, items and runes against the data", "./check-kits.ts", "node scripts/check-kits.ts"],
   ["Kits against the wiki", "./audit-wiki.ts", "npm run audit"],
   ["Items and runes against the wiki", "./audit-items.ts", "npm run audit:items"],
-  ["Numbers written by hand against the data and the wiki", "./audit-numbers.ts", "npm run audit:numbers"],
+  ["Numbers written by hand against the data and the wiki", "./audit-numbers.ts", "npm run audit:numbers", `--since=${args.since}`],
 ];
-const failed = checks.filter(([title, script]) => {
+const failed: string[] = [];
+for (const [title, script, , ...its] of checks) {
   step(title);
-  return !run(script);
-});
+  if (!(await run(script, ...its))) failed.push(title);
+}
 
 step("Coverage");
-run("./gen-coverage.ts");
+await run("./gen-coverage.ts");
 
 step(`Patch ${patch}`);
-for (const [title, , command] of checks) console.log(`${failed.some((f) => f[0] === title) ? "✗" : "✓"} ${title}  (${command})`);
-console.log(
-  failed.length
-    ? "\nFix what the failed checks list (a wiki finding checked by hand goes in the audit's REVIEWED), and run this again."
-    : "\nThe data is in place. Record the numbers it moved (node scripts/update-snapshots.ts lists them; node scripts/update-golden.ts), then npm test and npm run test:ui.",
-);
+for (const [title, , command] of checks) console.log(`${failed.includes(title) ? "✗" : "✓"} ${title}  (${command})`);
+if (failed.length) console.log("\nFix what the failed checks list (a wiki finding checked by hand goes in the audit's REVIEWED), and run this again.");
+// What a step counted is a list to go through; the rest is a word on the run itself.
+const lists = left.filter((l) => /^\d/.test(l));
+for (const word of left.filter((l) => !/^\d/.test(l))) console.log(`\n${word}.`);
+if (lists.length) console.log(`\nTo go through by hand, line by line, in the lists above; no check covers these:\n${lists.map((l) => `  ${l}`).join("\n")}`);
+if (!failed.length)
+  console.log(
+    `\n${lists.length ? "Then record" : "Record"} the numbers the update moved (node scripts/update-snapshots.ts lists them; node scripts/update-golden.ts), and run npm test and npm run test:ui.`,
+  );
 process.exit(failed.length ? 1 : 0);

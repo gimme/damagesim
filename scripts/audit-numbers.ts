@@ -22,8 +22,9 @@
 // at those. It leaves 0 to 5 and 100 alone: counts, halves and percentages of
 // anything.
 //
-// Usage: node scripts/audit-numbers.ts [Champion ...] [--all]     (the wiki's pages come with npm run data)
+// Usage: node scripts/audit-numbers.ts [Champion ...] [--all] [--since=<commit>]     (the wiki's pages come with npm run data)
 //   --all     also list the reviewed and the unverified
+//   --since   the commit whose record of the wiki's numbers to compare with (default: HEAD)
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -129,10 +130,11 @@ const wiki = wikiNumbers(
   JSON.parse(readFileSync(WIKI_CACHE, "utf8")).pages,
   Object.values(data.items).map((i) => i.name),
 );
+const since = process.argv.find((a) => a.startsWith("--since="))?.slice(8) ?? "HEAD";
 const before: Record<string, number[]> | null = (() => {
   try {
     return JSON.parse(
-      execFileSync("git", ["show", "HEAD:data/generated/wiki-numbers.json"], {
+      execFileSync("git", ["show", `${since}:data/generated/wiki-numbers.json`], {
         cwd: import.meta.dirname,
         maxBuffer: 1 << 28,
         stdio: ["ignore", "pipe", "ignore"],
@@ -232,9 +234,9 @@ if (!wanted.length) {
 
 if (gone)
   console.log(
-    `\nwritten by hand, and fewer on a wiki page of theirs than when the data was last committed (to look at; they don't fail the audit):\n${gone.trimEnd()}`,
+    `\nwritten by hand, and fewer on a wiki page of theirs than in the data of ${since} (to look at; they don't fail the audit):\n${gone.trimEnd()}\n\n» ${gone.split("\n").filter((l) => l.startsWith("  ")).length} numbers written by hand that a wiki page has fewer of`,
   );
-else if (!before) console.log("\nthe data last committed has no record of the wiki's numbers: what goes from its pages is listed from the next update on");
+else if (!before) console.log(`\nthe data of ${since} has no record of the wiki's numbers: what goes from its pages is listed from the next update on`);
 console.log(
   `\n${checked} numbers written by hand, ${findings} in neither the data nor the wiki${reviewed ? `, ${reviewed} reviewed` : ""}${unverified ? `, ${unverified} unverified (--all lists them)` : ""}.`,
 );
