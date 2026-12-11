@@ -385,7 +385,7 @@ Fixed. "Was → now" numbers are level 18 against 5000 HP and 0 resists unless s
 | 3 | Press the Attack has its 6s cooldown and keeps stacking while amplified; the amp ends 5s (`OutOfCombatTimer`) after your last damage. Jinx `AA*20`: 2 procs. |
 | 4 | Grasp, Heartsteel and Electrospark ignore reduced on-hit effectiveness (new `fullOnHit` flag; wiki notes for all three). Urgot W Grasp 16.7 → 33.4. |
 | 5 | `repeatOnHit` is a count; sources add up. A Phantom Hit on a Dusk and Dawn attack applies on-hit 3 times; Renekton W keeps its repeats with Guinsoo's. |
-| 6 | Ultimate damage to a target inside Hatefog refreshes it. New option `malignance.stay` (seconds the target stays in the zone after your last ultimate hit, default 3). Malzahar R Hatefog 211 → 369. |
+| 6 | Ultimate damage to a target inside Hatefog refreshes it. New option `malignance.stay` (seconds the target stays in the zone after your last ultimate hit, default 3, since 1.5). Malzahar R Hatefog 211 → 369. |
 | 7 | Shojin stacks only from non-innate abilities (Urgot's and Rengar's innates are special cased, per the wiki); empowered attacks that are also ability damage (Garen Q, Darius W) are amplified. |
 | 8 | Galvanize fires in `beforeDamage`, so Firmament lands first and the ability gets the lethality. |
 | 9 | The tick at exactly 3s isn't amplified (8 ticks, the last 2 amplified: the wiki's total); a hit after the burn ended starts a new burn; the damage is fixed when the burn starts (wiki). The refresh rule was already equivalent to the wiki's, so that limitation note is gone. |

@@ -274,7 +274,7 @@ not relevant to damage dealt to a single champion).
 | Lord Dominik's Regards | 3300 | yes | Up to 15% bonus damage against champions with bonus health (max at 1500). |
 | Lost Chapter | 1200 | — | 300 mana, 40 ap, 10 abilityHaste |
 | Luden's Echo | 2750 | yes | Damaging abilities fire 6 Echoes (12s cooldown). Against a single target: one full Echo plus 5 at 20% (2× damage total). |
-| Malignance | 2700 | yes | +20 ultimate haste. Ultimate damage creates Hatefog under the target: magic damage per second for 3s and -10 magic resist; ultimate damage to a target inside refreshes it. |
+| Malignance | 2700 | yes | +20 ultimate haste. Ultimate damage creates Hatefog under the target: magic damage per second and -10 magic resist while the target stays in it, for 3s at most; ultimate damage to a target inside refreshes it. |
 | Manamune | 2900 | yes | Bonus AD equal to 2% max mana. |
 | Maw of Malmortius | 3100 | — | 60 ad, 40 mr, 15 abilityHaste |
 | Mejai's Soulstealer | 1500 | yes | AP per Glory stack. |

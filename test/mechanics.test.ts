@@ -860,7 +860,10 @@ test("Guinsoo's Phantom Hit and Dusk and Dawn's repeat add up (on-hit applies th
 test("Malignance: ultimate hits on a target inside Hatefog refresh it (Malzahar R)", () => {
   const r = simulate(data, { champion: "Malzahar", level: 18, items: ["Malignance"], combo: "R", target: dummy });
   const fog = r.events.filter((e) => e.label === "Hatefog").map((e) => e.time);
-  assert.ok(fog.at(-1)! - fog[0] > 3.5, `Hatefog ${fog[0]}–${fog.at(-1)}`);
+  // The target stays in it 1.5s by default: without the refreshes it would end 1.5s after the first hit.
+  assert.ok(fog.at(-1)! - fog[0] > 3, `Hatefog ${fog[0]}–${fog.at(-1)}`);
+  const stayed = simulate(data, { champion: "Malzahar", level: 18, items: ["Malignance"], combo: "R", options: { "malignance.stay": 3 }, target: dummy });
+  assert.ok(stayed.events.filter((e) => e.label === "Hatefog").length > fog.length, "longer for a target that stays all 3s");
 });
 
 test("Spear of Shojin: innate damage grants no stacks; empowered attacks (Garen Q) are amplified", () => {

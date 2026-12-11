@@ -852,8 +852,10 @@ const ITEMS: Record<number, Factory> = {
     const cursed = (sim: Sim) => sim.time <= Math.min(fogEnd, inZoneUntil) + 1e-9;
     return effect(item, {
       description:
-        "+20 ultimate haste. Ultimate damage creates Hatefog under the target: magic damage per second for 3s and -10 magic resist; ultimate damage to a target inside refreshes it.",
-      options: [{ key: "malignance.stay", label: "Seconds the target stays in Hatefog after your last ultimate hit", default: 3, min: 0, max: 3, step: 0.25 }],
+        "+20 ultimate haste. Ultimate damage creates Hatefog under the target: magic damage per second and -10 magic resist while the target stays in it, for 3s at most; ultimate damage to a target inside refreshes it.",
+      options: [
+        { key: "malignance.stay", label: "Seconds the target stays in Hatefog after your last ultimate hit", default: 1.5, min: 0, max: 3, step: 0.25 },
+      ],
       stats: () => ({ ultimateHaste: dv(item, "UltimateHaste") }),
       targetResist(sim) {
         if (cursed(sim)) return { mrFlat: calc(sim, item, "MagicResistanceShred") };
