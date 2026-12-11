@@ -745,8 +745,101 @@ test("item sets: a build of the other kind than the best smaller sets': Yunara's
   assert.equal(key([...res.sets].sort((a, b) => b.gainPerGold - a.gainPerGold)[0]), every.sort((a, b) => b.perGold - a.perGold)[0].key);
   near(res.sets[0].gain, gain(ap), 0.1);
   assert.ok(res.sets[0].gain > 1.05 * gain(ad));
-  // A third of the 924 sets of six.
-  assert.ok(res.evaluated < 400, `${res.evaluated} simulations`);
+  // Under half of the 924 sets of six.
+  assert.ok(res.evaluated < every.length / 2, `${res.evaluated} simulations`);
+});
+
+test("item sets: the best sets beside the best one, an item from another of the best: Yunara's ten best both ways of every set", () => {
+  // The search swaps each item of its best set for each candidate: the sets one item from the best.
+  // The sets one item from the second or the fifth best (Lich Bane in Dusk and Dawn's place, Sundered
+  // Sky in Nashor's Tooth's) it had only by chance, 9 of the 10 best by damage here and 7 of the 10 per
+  // gold, until it swapped the items of its five best both ways for those of the sets it returns.
+  const base = { champion: "Yunara", level: 18, combo: "R E AA", target: { preset: "squishy" as const } };
+  const candidates = [
+    ...["Essence Reaver", "Voltaic Cyclosword", "Lord Dominik's Regards", "Infinity Edge", "Hexoptics C44", "Umbral Glaive"],
+    ...["Dusk and Dawn", "Void Staff", "Nashor's Tooth", "Rabadon's Deathcap", "Stormsurge", "Luden's Echo", "Lich Bane", "Sundered Sky"],
+  ];
+  const was = simulate(data, base).totalDamage;
+  const subsets = (xs: string[], k: number): string[][] =>
+    k === 0 ? [[]] : xs.length < k ? [] : [...subsets(xs.slice(1), k - 1).map((s) => [xs[0], ...s]), ...subsets(xs.slice(1), k)];
+  // Every set of six the shop sells: one Spellblade item (Essence Reaver, Lich Bane, Dusk and Dawn).
+  const every = subsets(candidates, 6)
+    .filter((set) =>
+      set.every(
+        (q, i) =>
+          !conflicts(
+            set.slice(0, i).map((x) => findItem(data, x)),
+            findItem(data, q),
+          ),
+      ),
+    )
+    .map((set) => {
+      const gain = simulate(data, { ...base, items: set }).totalDamage - was;
+      return { key: [...set].sort().join(" + "), gain, perGold: gain / set.reduce((sum, q) => sum + findItem(data, q).gold.total, 0) };
+    });
+  assert.ok(every.length > 1500);
+  const res = rankItemSets(data, base, { size: 6, candidates });
+  const have = new Set(
+    res.sets.map((s) =>
+      s.items
+        .map((x) => x.item)
+        .sort()
+        .join(" + "),
+    ),
+  );
+  for (const by of ["gain", "perGold"] as const)
+    assert.deepEqual(
+      every
+        .sort((a, b) => b[by] - a[by])
+        .slice(0, 10)
+        .filter((s) => !have.has(s.key)),
+      [],
+      by,
+    );
+  // A third of the sets.
+  assert.ok(res.evaluated < every.length / 3, `${res.evaluated} simulations`);
+});
+
+test("item sets: the best set of the other kind where it comes near the best one: Ornn's AD items, a little behind his AP ones", () => {
+  // His best six are AP items; the best six of the AD ones add 6% less. The search builds on the two
+  // sets of each size that add the most physical damage, which aren't the AD sets that add the most
+  // damage: the only set of AD items it had was eighth, 9% behind, with an Essence Reaver and an Infinity
+  // Edge. Now it swaps the items of the best set of the other type of damage too, as it does the best set's.
+  const base = { champion: "Ornn", level: 18, combo: "Q W E R AA R", target: { preset: "squishy" as const } };
+  const ap = ["Blackfire Torch", "Liandry's Torment", "Lich Bane", "Shadowflame", "Stormsurge", "Void Staff"];
+  const others = ["Luden's Echo", "Abyssal Mask", "Rabadon's Deathcap", "Sorcerer's Shoes", "Cryptbloom", "Malignance", "Horizon Focus", "Cosmic Drive"];
+  const ad = [
+    "Bastionbreaker",
+    "Lord Dominik's Regards",
+    "The Collector",
+    "Umbral Glaive",
+    "Voltaic Cyclosword",
+    "Youmuu's Ghostblade",
+    "Essence Reaver",
+    "Infinity Edge",
+  ];
+  const { sets } = rankItemSets(data, base, { size: 6, candidates: [...ap, ...others, ...ad] });
+  const names = (s: ItemSet) => s.items.map((x) => x.item).sort();
+  assert.deepEqual(names(sets[0]), [...ap].sort());
+  // The best of every set of six of the AD items, simulated.
+  const was = simulate(data, base).totalDamage;
+  const sixes = ad.flatMap((a, i) => ad.slice(i + 1).map((b) => ad.filter((q) => q !== a && q !== b)));
+  const gains = sixes.map((set) => simulate(data, { ...base, items: set }).totalDamage - was);
+  const best = sixes[gains.indexOf(Math.max(...gains))];
+  assert.deepEqual([...best].sort(), [
+    "Bastionbreaker",
+    "Lord Dominik's Regards",
+    "The Collector",
+    "Umbral Glaive",
+    "Voltaic Cyclosword",
+    "Youmuu's Ghostblade",
+  ]);
+  const at = sets.findIndex((s) => names(s).join() === [...best].sort().join());
+  assert.ok(at > 0 && at < 6, `${at}`);
+  near(sets[at].gain, Math.max(...gains), 0.1);
+  assert.ok(sets[at].gain > 0.9 * sets[0].gain && sets[at].gain < sets[0].gain);
+  // Its like too: the other sets of AD items alone among the best.
+  assert.ok(sets.filter((s) => names(s).every((q) => ad.includes(q))).length >= 4);
 });
 
 test("item sets: bought as the shop buys them, fitting the build's slots", () => {

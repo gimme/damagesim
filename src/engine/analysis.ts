@@ -544,6 +544,12 @@ const KINDS = ["physical", "magic"] as const;
 /** How many sets of each size the search builds on for adding the most damage of a type. */
 const OF_A_KIND = 2;
 
+/** How near the best set's gain the best set of the other type of damage has to come for its items to be swapped too. */
+const OTHER_KIND = 0.85;
+
+/** How many of the best sets found, by damage and per gold each, have their items swapped for those of the sets returned. */
+const LIST_SWAPS = 5;
+
 /**
  * The best sets of `size` items to add to the build, as the shop buys them: one at a time, an item
  * built from items of the build in their place, at most one of an item group (conflicts), and the
@@ -560,14 +566,25 @@ const OF_A_KIND = 2;
  * alone (idle: most add nothing to the build, as boots with nothing to scale with move speed, but
  * some nothing yet, as Stormsurge short of its burst) is tried with the best set by damage and the
  * best per gold of each size instead, and once it makes a set kept there, with the other sets kept
- * too and from then on with each; a set it adds nothing to isn't one. Last, the best set by damage
- * and the best per gold with each of their items swapped for each candidate not idle, and again from
- * a better one found, up to 3 rounds. At most candidates + (size − 1) × (2 × beam + 4) × candidates
- * simulations and 2 × size × candidates a round of swaps, fewer as idle candidates are tried with two
- * sets of a size, the sets kept for a type's damage are often among the best, and a build reached
- * two ways is simulated once: for the five builds the benchmark ranks items for (test/corpus.ts),
- * 800 to 1,000 for 2 items of some 115 candidates, 1,500 to 2,000 for 3, 2,400 to 3,200 for 4, 2,100
- * to 3,400 for 5 (from one item); 2,500 to 6,300 for a build of 6 from nothing.
+ * too and from then on with each; a set it adds nothing to isn't one.
+ *
+ * Last, swaps of the items of the best sets of the last size, each kind up to 3 rounds. The best set
+ * by damage and the best per gold with each of their items swapped for each candidate not idle, and
+ * again from a better one found. Then the best set mostly of the other type of damage than the best
+ * set's, where it adds at least 85% of what the best adds, the same way: the sets kept for the damage
+ * of its type they add aren't its kind's best. Ornn's best set of AD items found adds 7% less than
+ * his best, of AP items; three rounds of swaps make that 5%, with seven sets of AD items among his
+ * ten best by damage. And the 5 best sets by damage and the 5 best per gold with each of their items
+ * swapped for each item of the sets to return, again with the sets that puts among them: the sets one
+ * item from a good set other than the best (Lich Bane in Dusk and Dawn's place in Yunara's fourth
+ * best), as all the sets missing among the 25 best were, of items the sets returned had.
+ *
+ * At most candidates + (size − 1) × (2 × beam + 4) × candidates simulations and 2 × size × candidates
+ * a round of the first swaps, fewer as idle candidates are tried with two sets of a size, the sets
+ * kept for a type's damage are often among the best, and a build reached two ways is simulated once:
+ * for the five builds the benchmark ranks items for (test/corpus.ts), 800 to 1,050 for 2 items of some
+ * 115 candidates, 1,600 to 2,000 for 3, 2,500 to 3,300 for 4, 2,400 to 3,600 for 5 (from one item);
+ * 2,800 to 7,000 for a build of 6 from nothing.
  *
  * A set's items come in the order to buy them: a greedy pass over its own items, the one that adds the
  * most damage per gold alone first, then the one that adds the most per gold to it, and so on. Its
@@ -589,6 +606,19 @@ const OF_A_KIND = 2;
  * keeping 3 for each type found, nor, in 189 of them, those five among them, one keeping 60. One for
  * each type missed 2 of the 5. They take a fifth more simulations there, and 26% to 30% more for 2
  * to 4 items in the five builds.
+ *
+ * The sets returned beside the best one: in 40 builds (25 of 6 or 7 items from nothing, the five for
+ * 2 to 4 items), it returned the 10 best by damage and the 10 best per gold in each, and 99% of the
+ * 25 best, of its sets and those of the same search keeping 200 sets of a size, 14 times the
+ * simulations. Without the last two kinds of swaps, the 10 best both ways in 30 of the 40, 94% and
+ * 96% of them, and 89% of the 25 best; they take 7% more simulations there. Where every set of six
+ * of 16 candidates can be simulated, it returned Yunara's and Ornn's 25 best both ways, and without
+ * them 8 and 6 of the 10 best by damage. The other kind's best set, over the 519 searches: where it
+ * adds under 85% of the best set's gain (486 of them), swapping its items put no set among the 25
+ * best either way; where it adds more, in 5 of 32, in 2 among the 10 best (Ornn's and Mordekaiser's).
+ * The 5 best sets' items swapped for every candidate, in place of the returned sets' items, took 28%
+ * more simulations and returned no more of the best; the 8 best in place of 5, 3% more, for all 25
+ * best both ways in 35 of the 40 in place of 31 (15 without these swaps).
  */
 export function* searchItemSets(
   data: GameData,
@@ -674,12 +704,14 @@ export function* searchItemSets(
   let idle = candidates;
   // A guess at what the sizes after `size` take, and the swaps: about beam + 3 sets kept of each (the
   // best by damage and the best per gold mostly the same, and half of those kept for a type's damage
-  // among them), each with the pool, two sets with each idle candidate, none waking, and a quarter of
-  // a round of swaps, most of whose sets have been simulated. Until the first size sorts them, every
-  // candidate counts as in the pool.
+  // among them), each with the pool, two sets with each idle candidate, none waking, a quarter of a
+  // round of the best sets' swaps, most of whose sets have been simulated, and a tenth of one for the
+  // 5 best sets' (listSwaps), none for the other kind's best set, seldom near enough. Until the first
+  // size sorts them, every candidate counts as in the pool.
+  const listSwaps = (n: number) => Math.round(0.2 * opts.size * n);
   const after = (size: number) => {
     const [n, idling] = size === 1 ? [candidates.length, 0] : [pool.length, idle.length];
-    return (opts.size - size) * ((beam + 3) * n + 2 * idling) + Math.round(0.5 * opts.size * n);
+    return (opts.size - size) * ((beam + 3) * n + 2 * idling) + Math.round(0.5 * opts.size * n) + listSwaps(n);
   };
   let kept = [root];
   let found: Node[] = [];
@@ -707,7 +739,10 @@ export function* searchItemSets(
     }
     kept = leading(found);
   }
-  // Each of the best sets' items swapped for each candidate: the sets one item from them.
+  /** A set with each of its items swapped for each of `items`: the sets one item from it. */
+  const swaps = (s: Node, items: ItemData[]) =>
+    s.added.flatMap((_, i) => items.map((it) => [...s.added.slice(0, i), ...s.added.slice(i + 1), it].reduce(buy, root)));
+  // Each of the best sets' items swapped for each candidate.
   const top = () => [best(found, 1, "gain")[0], best(found, 1, "perGold")[0]];
   let was: (Node | undefined)[] = [];
   for (let pass = 0; pass < REFINE_ROUNDS; pass++) {
@@ -715,8 +750,34 @@ export function* searchItemSets(
     const seeds = [...new Set(now.filter((n, i) => n && n !== was[i]))] as Node[];
     if (!seeds.length) break;
     was = now;
-    const near = seeds.flatMap((s) => s.added.flatMap((_, i) => pool.map((it) => [...s.added.slice(0, i), ...s.added.slice(i + 1), it].reduce(buy, root))));
+    const near = seeds.flatMap((s) => swaps(s, pool));
     // Guessed the last round: another comes only of a better set found.
+    found.push(...(yield* run(near, listSwaps(pool.length))));
+  }
+  // The best set of the other kind than the best one's, where it comes near it: its items swapped the
+  // same way, as the sets kept of its kind were those adding the most of its type of damage, not the
+  // most damage. Ornn's best AD set found is 7% behind his best set, of AP items, in gain; three rounds
+  // of swaps put it 5% behind, with its like fourth to tenth by damage.
+  const kind = (n: Node) => (adds(n, "magic") > adds(n, "physical") ? "magic" : "physical");
+  let climbed: Node | undefined;
+  for (let pass = 0; pass < REFINE_ROUNDS; pass++) {
+    const lead = best(found, 1, "gain")[0];
+    if (!lead) break;
+    const others = found.filter((n) => kind(n) !== kind(lead));
+    const other = best(others, 1, "gain")[0];
+    if (!other || other === climbed || other.gain < OTHER_KIND * lead.gain) break;
+    climbed = other;
+    found.push(...(yield* run(swaps(other, pool), listSwaps(pool.length))));
+  }
+  // The best sets found with each of their items swapped for each of the items of the sets returned:
+  // the good sets one item from a good set other than the best, of items good sets are made of.
+  const swapped = new Set<Node>();
+  for (let pass = 0; pass < REFINE_ROUNDS; pass++) {
+    const seeds = best(found, LIST_SWAPS).filter((n) => !swapped.has(n));
+    if (!seeds.length) break;
+    for (const s of seeds) swapped.add(s);
+    const own = [...new Set(best(found, limit).flatMap((n) => n.added))];
+    const near = seeds.flatMap((s) => swaps(s, own));
     found.push(...(yield* run(near, 0)));
   }
 
