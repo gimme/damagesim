@@ -47,6 +47,7 @@ const REVIEWED: Record<string, string> = {
   "Pantheon 4.25": "a moment before he lands at 4.35s",
   "Rell 1.125": "the wiki's 0.625s leap and ~0.5s slide",
   "Shaco 4.1": "a moment after the clone's explosion at 4s",
+  "Shyvana 340": "a typical champion's move speed, for how long a slowed target takes to leave the scorched field",
   "Singed 19": "the tooltip's 4.75s of 4 ticks a second",
   "Sylas 6400": "twice the wiki's 3200 deceleration",
   "Vayne 0.24": "the wiki's 475 knockback at 2000 speed",

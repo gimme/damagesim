@@ -401,6 +401,8 @@ export interface KitOption {
   step?: number;
   /** Boolean toggle when true (0/1). */
   toggle?: boolean;
+  /** The item it stands for, whose icon it's shown by in place of the champion's (Gangplank's upgrades, bought as items). */
+  item?: number;
   description?: string;
 }
 

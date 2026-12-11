@@ -1,7 +1,7 @@
 // The Champion card: who attacks, at what level and ranks, and the champion, item and rune parameters.
 
 import { useMemo } from "react";
-import { DATA, castIcon, championIcon } from "../data.ts";
+import { DATA, castIcon, championIcon, itemIcon } from "../data.ts";
 import { ChampIcon, Icon, sourceMark } from "./icons.tsx";
 import { ChampionPicker } from "./pickers.tsx";
 import { ItemTip, Markup, RuneTip, useHoverCard } from "./hover.tsx";
@@ -171,7 +171,8 @@ function OptionsEditor({ state, set, sim }: { state: UIState; set: Set; sim: Sim
   // Last Stand and Overlord's Bloodmail at once.
   // Where the target stands matters to every champion's missiles and dashes.
   const declared: { o: KitOption; id: string; name: string }[] = [
-    ...(kit.options ?? []).map((o) => ({ o, id: "kit", name: champ.name })),
+    // One that stands for an item (Gangplank's upgrades) is shown by its icon and its own name.
+    ...(kit.options ?? []).map((o) => (o.item ? { o, id: `upgrade:${o.item}`, name: o.label } : { o, id: "kit", name: champ.name })),
     { o: DISTANCE, id: "kit", name: champ.name },
     ...(sim?.effects ?? []).flatMap((e: Effect) => (e.options ?? []).map((o) => ({ o, id: e.id, name: e.label }))),
   ];
@@ -189,7 +190,7 @@ function OptionsEditor({ state, set, sim }: { state: UIState; set: Set; sim: Sim
     return (
       <div className="item-tip">
         <div className="it-head">
-          <ChampIcon id={state.champion} size="sm" />
+          {kind === "upgrade" ? <Icon src={itemIcon(Number(n))} label={name} size="sm" /> : <ChampIcon id={state.champion} size="sm" />}
           <strong>{name}</strong>
         </div>
       </div>
@@ -211,7 +212,17 @@ function OptionsEditor({ state, set, sim }: { state: UIState; set: Set; sim: Sim
               <span className="opt-sources">
                 {sources.map((s) => (
                   <span key={s.id} tabIndex={0} role="img" aria-label={s.name} {...hover.bind(card(s.id, s.name))}>
-                    <Icon src={s.id === "kit" ? championIcon(state.champion) : sourceMark(s.id, s.name, state.champion).icon} label={s.name} size="xs" />
+                    <Icon
+                      src={
+                        s.id === "kit"
+                          ? championIcon(state.champion)
+                          : s.id.startsWith("upgrade:")
+                            ? itemIcon(Number(s.id.slice(8)))
+                            : sourceMark(s.id, s.name, state.champion).icon
+                      }
+                      label={s.name}
+                      size="xs"
+                    />
                   </span>
                 ))}
               </span>

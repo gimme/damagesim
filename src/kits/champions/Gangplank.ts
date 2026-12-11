@@ -41,8 +41,9 @@ const kit: ChampionKit = {
     'Cannon Barrage: the target is assumed to stay in the zone for all waves. Its upgrades are options: "deathsDaughter" (the first cannonball\'s true damage) and "fireAtWill" (6 more waves, in clusters every dv.ZoneDuration / 6 s).',
   ],
   options: [
-    { key: "deathsDaughter", label: "Death's Daughter (Cannon Barrage upgrade)", default: 0, toggle: true },
-    { key: "fireAtWill", label: "Fire at Will (Cannon Barrage upgrade)", default: 0, toggle: true },
+    // Bought with Silver Serpents, as items: 3902 and 3901.
+    { key: "deathsDaughter", label: "Death's Daughter (Cannon Barrage upgrade)", default: 0, toggle: true, item: 3902 },
+    { key: "fireAtWill", label: "Fire at Will (Cannon Barrage upgrade)", default: 0, toggle: true, item: 3901 },
   ],
   abilities: {
     Q: {
