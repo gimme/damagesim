@@ -36,7 +36,7 @@ const kit: ChampionKit = {
     E: {
       notes: [
         "Default: sapling thrown at the target (outside brush), detonating after it grows (dv.GrowthDuration).",
-        "Variant E:brush: empowered brush sapling, damage spread evenly over dv.EmpoweredDoTDuration (assumed 4 ticks per second).",
+        "Variant E:brush: empowered brush sapling, its damage in three bursts 0.75s apart: the explosion, then the two saplings it attaches (wiki).",
       ],
       cc: [{ kind: "slow", duration: "dv.SlowDuration" }],
       components: [{ id: "sapling", label: "Sapling Toss", type: "magic", amount: "calc.TotalDamage", delay: "dv.GrowthDuration", aoe: true }],
@@ -49,9 +49,9 @@ const kit: ChampionKit = {
               id: "sapling",
               label: "Sapling Toss (brush)",
               type: "magic",
-              amount: "calc.TotalEmpoweredDamage / (dv.EmpoweredDoTDuration * 4)",
-              hits: "dv.EmpoweredDoTDuration * 4",
-              interval: 0.25,
+              amount: "calc.TotalEmpoweredDamage / 3",
+              hits: 3,
+              interval: 0.75,
               delay: "dv.GrowthDuration",
               aoe: true,
               dot: true,

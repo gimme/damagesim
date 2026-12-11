@@ -37,6 +37,7 @@ const kit: ChampionKit = {
         "Default 2s channel on the target (set the seconds, e.g. Q{4s}): damage ticks every 0.125s (per-second damage / 8) and a burst after each full second.",
         "During Astral Flight the per-second (non-burst) damage is increased by W.dv.TrueDamageBonus.",
       ],
+      // Wiki: the beam is persistent area damage, the burst spell damage.
       components: [
         {
           id: "tick",
@@ -47,6 +48,8 @@ const kit: ChampionKit = {
           maxHits: 200,
           interval: 0.125,
           delay: 0.125,
+          aoe: true,
+          dot: true,
         },
         {
           id: "burst",

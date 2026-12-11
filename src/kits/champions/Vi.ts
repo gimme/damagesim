@@ -2,8 +2,9 @@ import type { ChampionKit } from "../../engine/kit-types.ts";
 
 // Vi — patch 16.20.
 
-/** Vault Breaker's dash to the target, where she stops, at its speed; range and speed grow with the charge (wiki). */
-const DASH = "min(distance, dv.MinDashRange + dv.ExtraDashRangeAtMaxCharge * min(1, floor(charge * 8) / 10)) / (1450 + 90 * min(1, floor(charge * 8) / 10))";
+/** Vault Breaker's dash to the target, where she stops, at its speed; range and speed (1450 to 1540) grow with the charge (wiki). */
+const DASH =
+  "min(distance, dv.MinDashRange + dv.ExtraDashRangeAtMaxCharge * min(1, floor(charge * 8) / 10)) / lerp(1450, 1540, min(1, floor(charge * 8) / 10))";
 
 const kit: ChampionKit = {
   id: "Vi",

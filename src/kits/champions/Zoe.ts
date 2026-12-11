@@ -73,7 +73,7 @@ const kit: ChampionKit = {
           id: "star",
           label: "Paddle Star!",
           type: "magic",
-          amount: `calc.TotalDamageTooltip + (calc.MaxDamageTooltip - calc.TotalDamageTooltip) * (${STAR_STEPS}) / 6`,
+          amount: `calc.TotalDamageTooltip + (calc.MaxDamageTooltip - calc.TotalDamageTooltip) * (${STAR_STEPS}) / ${STAR_POINTS.length - 1}`,
           aoe: true,
           // Wiki: its 800 range at 1200 speed, then, redirected (no cast time), at 2500.
           travel: "min(distance, castRange) / missileSpeed + max(0, distance - castRange) / 2500",

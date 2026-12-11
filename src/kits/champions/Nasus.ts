@@ -37,10 +37,10 @@ const kit: ChampionKit = {
       components: [],
     },
     E: {
-      notes: ["Initial hit after ~0.26 s, then 5 ticks (1/s) while the target stays in the area; armor shred assumed for the full duration."],
+      notes: ["Initial hit after 0.264 s (wiki), then 5 ticks (1/s) while the target stays in the area; armor shred assumed for the full duration."],
       debuff: { id: "nasusE", label: "Spirit Fire shred", duration: "dv.Duration", armorReduction: "-dv.ArmorShredPercent" },
       components: [
-        { id: "initial", label: "Spirit Fire", type: "magic", amount: "calc.InitialDamage", aoe: true, delay: 0.26 },
+        { id: "initial", label: "Spirit Fire", type: "magic", amount: "calc.InitialDamage", aoe: true, delay: 0.264 },
         {
           id: "burn",
           label: "Spirit Fire (burn)",
@@ -48,7 +48,7 @@ const kit: ChampionKit = {
           amount: "calc.TotalDotDamage / dv.Duration",
           hits: "dv.Duration",
           interval: 1,
-          delay: 1.26,
+          delay: "0.264 + 1",
           aoe: true,
           dot: true,
         },

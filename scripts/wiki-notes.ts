@@ -113,16 +113,26 @@ const withoutHistory = (content: string) =>
     .replace(/^==\s*Patch History\s*==[\s\S]*?(?=^==[^=]|(?![\s\S]))/im, "");
 
 /**
+ * A time as the wiki shows it where its page has {{rutngt|0.25}}: rounded up to a game tick of
+ * 0.033s (0.264; 0.666 is 0.693, 0.6 is 0.627). The page's readers, and the kits, have that number.
+ */
+export const gameTicks = (seconds: number) => Math.round(Math.ceil(seconds / 0.033 - 1e-9) * 33) / 1000;
+
+/**
  * The numbers on the wiki's pages, by what a page is about: an ability's template ("Udyr: Wingborne
  * Storm"), an item's entry in the item data and its article ("Eclipse (item)"), a rune's template
  * and its article ("Conqueror (rune)"). Each as often as the page has it: of a 25% effectiveness and
- * a 25% AD ratio, one can go.
+ * a 25% AD ratio, one can go. A time rounded up to a game tick is there as written and as shown.
  */
 export function wikiNumbers(pages: Pages, items: string[]): Map<string, number[]> {
   const found = new Map<string, number[]>();
   const add = (name: string, ...texts: (string | undefined)[]) => {
     const numbers = found.get(name) ?? [];
-    for (const t of texts) for (const m of withoutHistory(t ?? "").matchAll(/\d+(?:\.\d+)?/g)) numbers.push(Number(m[0]));
+    for (const t of texts) {
+      const text = withoutHistory(t ?? "");
+      for (const m of text.matchAll(/\d+(?:\.\d+)?/g)) numbers.push(Number(m[0]));
+      for (const m of text.matchAll(/\{\{rutngt\|\s*(\d+(?:\.\d+)?)/gi)) numbers.push(gameTicks(Number(m[1])));
+    }
     if (numbers.length) found.set(name, numbers);
   };
   for (const [title, page] of Object.entries(pages)) {

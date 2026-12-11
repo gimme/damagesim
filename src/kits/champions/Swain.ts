@@ -47,8 +47,8 @@ const kit: ChampionKit = {
           amount: "min(calc.MaxDamage, calc.InitialDamage + calc.ExtraBoltDamage * (hits - 1)) / hits",
           hits: 5,
           maxHits: 5,
-          // 5 bolts over 0.264s (wiki).
-          interval: 0.066,
+          // 5 bolts over 0.264s (wiki): four gaps.
+          interval: "0.264 / 4",
           aoe: true,
         },
       ],

@@ -18,14 +18,15 @@ const kit: ChampionKit = {
         },
       },
       cc: [{ kind: "slow", duration: "dv.EmpoweredSlowDuration" }],
-      // Wiki: steered for TimeToAfterburners (1.35s), then it accelerates for 0.5s, its longest flight.
+      // Wiki: steered for TimeToAfterburners (1.35s), then it accelerates for 0.5s, its longest flight:
+      // the data's MissileLifetime (1.85s).
       components: [
         {
           id: "empowered",
           label: "Prowling Projectile (empowered)",
           type: "magic",
           amount: "calc.TotalMissileDamageEmpowered",
-          travel: "dv.TimeToAfterburners + 0.5",
+          travel: "dv.MissileLifetime",
         },
       ],
     },

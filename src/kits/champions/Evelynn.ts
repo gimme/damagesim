@@ -34,8 +34,17 @@ const kit: ChampionKit = {
       // The dart is launched as the cast time starts ({{Effect at cast time start}}) and flies to the
       // target at its speed; the recast spikes have no speed in the data (they hit at the cast time's
       // end). The data's 0.3s cast time also applies to the recasts, which the wiki says have none.
+      // Wiki: the dart is spell damage, the spikes area damage (and the mark, in the hook, proc damage).
       components: [
-        { id: "spike", label: "Hate Spike", type: "magic", amount: "calc.MissileDamage", travel: "recast == 1 ? reach / missileSpeed - castTime : 0" },
+        {
+          id: "dart",
+          label: "Hate Spike",
+          type: "magic",
+          amount: "calc.MissileDamage",
+          hits: "recast == 1 ? 1 : 0",
+          travel: "reach / missileSpeed - castTime",
+        },
+        { id: "spike", label: "Hate Spike (recast)", type: "magic", amount: "calc.MissileDamage", hits: "recast == 1 ? 0 : 1", aoe: true },
       ],
     },
     W: {
@@ -105,7 +114,7 @@ const kit: ChampionKit = {
           type: "magic",
           amount: sim.evalExpr("Q.calc.TotalBonusDamage", { slot: "Q" }),
           castId: inst.castId,
-          flags: { kind: "ability", slot: "Q", ability: true },
+          flags: { kind: "ability", slot: "Q", ability: false, proc: true },
           markSource: "hateSpike",
         });
       }

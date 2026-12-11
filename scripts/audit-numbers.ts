@@ -9,10 +9,11 @@
 //
 // This looks each of them up: a number written in a kit should be among its champion's data or on
 // its ability pages on the wiki, one in an item's or rune's description among its data or on its
-// wiki pages (as written, or as the percentage or the fraction of it). One that is in neither is
-// listed: it has gone stale, to be fixed, or it's the kit's own (worked out from others, a guess it
-// says is one, a bound), to be listed in REVIEWED with what it is. The audit fails (exit code 1)
-// while one is neither.
+// wiki pages (as written, or as the percentage or the fraction of it; a time the wiki rounds up to a
+// game tick, as it shows it). One that is in neither is listed: it has gone stale, to be fixed, or
+// it's the kit's own (worked out from others, a guess it says is one, a bound), to be listed in
+// REVIEWED with what it is. The audit fails (exit code 1) while one is neither. A number in REVIEWED
+// counts as the kit's own also where the champion has the same number for something else.
 //
 // That can't tell which of a champion's numbers a written one was meant to be, only that it's still
 // one of them: a 25% that became 30% passes while another 25 is on the champion's pages. So it also
@@ -42,19 +43,24 @@ const REVIEWED: Record<string, string> = {
   "Annie 180": "a bound: the most aura ticks a step can ask for",
   "Ashe 99": "every attack while Ranger's Focus lasts",
   "Azir 99": "every attack while a soldier stands",
+  "Briar 0.25": "a guess, as its comment says: how far the wall is isn't the data's (the whole 575 units at 1800 take 0.32s)",
   "Caitlyn 1.375": "the wiki's 0.375s cast and 1s channel",
+  "Diana 0.5": "a guess, as its note says: how far apart the orbs reach a target in melee range is in neither",
   "Elise 3600": "a form she's in until she leaves it",
   "Galio 2.25": "the wiki's 1.25s channel, ~0.8s leap and ~0.2s dash",
   "Garen 14.15": "measured in the practice tool, as its note says (the wiki has ~6.5%, as a bug)",
   "Gnar 715": "(2500² − 1400²) / (2 × 3000): where the wiki's boomerang has slowed to 1400",
   "Hecarim 3.25": "the rank 5 cooldown less dv.RampageCooldownReduction a stack",
   "JarvanIV 1450": "the flag's speed in the game files, which the built data hasn't",
+  "KSante 0.8": "a guess, as its comment says: the pull over a wall has no fixed length (the wiki's strike is 0.125s into the airborne after it)",
   "Jhin 0.7025": "the game's stat growth curve (statProgression in calc.ts)",
   "KogMaw 0.83": "0.833 rounded: the wiki's 50% over 60% missing health",
   "Malzahar 17": "levels 1 to 18",
   "MasterYi 18.75": "the data's 75% of the wiki's 25%",
   "MasterYi 131.25": "75% and three repeats of 18.75%",
   "Mel 999": "a mark with no cap on its stacks",
+  "MonkeyKing 0.2": "a guess, as its comment says: Nimbus Strike's dash has no speed in the data or on the wiki",
+  "Nautilus 0.264": "the wiki's third wave at 0.561s less its second at 0.297s",
   "Pantheon 4.35": "the wiki's 0.1s cast, 2s channel and 2.25s leap",
   "Pantheon 4.25": "a moment before he lands at 4.35s",
   "Rell 1.125": "the wiki's 0.625s leap and ~0.5s slide",
@@ -70,53 +76,28 @@ const REVIEWED: Record<string, string> = {
   "Yasuo 1.33": "a third of the 4s it starts at, the wiki's most reduction",
   "Yunara 8.5": "34 ticks of 0.25s: its range at the bead's 150 units/s, and its 1s linger",
   "Zeri 999": "a charge she holds until she uses it",
+  "Zeri 15.6": "15.625 rounded: the data's attack cast time of 0.25s in its 1.6s attack time",
   "Jack Of All Trades 10": "the stat counts its values are named for (Adaptive5, Adaptive10)",
   "Triple Tonic 25": "the Elixir of Force's, read from that item's data",
   "Triple Tonic 60": "the Elixir of Force's, read from that item's data",
 };
 
 /**
- * Numbers nobody has checked: right or stale, the audit can't tell. They don't fail it; --all lists
+ * Numbers nobody could check: right or stale, the audit can't tell. They don't fail it; --all lists
  * them. One checked moves to REVIEWED, is corrected, or is just taken off this list.
  */
 const UNVERIFIED = new Set([
-  // A kit gives the wiki or a measurement as their source, and they aren't on its ability pages now.
+  // A pet's, which a kit has from the wiki's section on the champion's pets: no ability page has
+  // them, nor the champion's game file (the pet's own isn't downloaded).
   "Annie 1.74",
   "Annie 0.74",
   "Heimerdinger 0.125",
+  "Ivern 0.5",
   "Ivern 0.625",
   "Malzahar 0.665",
   "Malzahar 0.891",
-  "Nasus 0.26",
-  "Nasus 1.26",
-  "Nautilus 0.264",
+  // The burst after the spin: the wiki has the spin over 1 second and the burst "then".
   "Nilah 1.05",
-  "Singed 0.693",
-  "Swain 0.066",
-  "Xerath 0.53",
-  "Xerath 0.627",
-  "Zeri 15.6",
-  // A wiki page of their champion's had fewer of them at 16.24 than at 16.20, before such changes were
-  // listed at an update: perhaps another thing's number.
-  "Diana 0.5",
-  "Ezreal 750",
-  "Ivern 0.5",
-  "KSante 0.8",
-  "Kaisa 0.4",
-  "Maokai 300",
-  "Nidalee 30",
-  "Varus 0.5",
-  "Velkoz 7",
-  "Velkoz 0.2",
-  "Vi 90",
-  "MonkeyKing 0.2",
-  "Zoe 6",
-  "Briar 25",
-  "Briar 0.25",
-  "Maokai 0.25",
-  "Shaco 0.5",
-  "Velkoz 2.6",
-  "Yuumi 0.5",
 ]);
 
 if (!existsSync(WIKI_CACHE)) {
@@ -184,9 +165,10 @@ function audit(owner: string, heading: string, texts: string[], data: unknown, o
       seen.add(n);
       const from = went.filter(([, ns]) => among(n, ns)).map(([page]) => page);
       if (from.length) left.push(`  ${num.padEnd(8)} fewer on ${from.join(", ")}: ${text.length > 90 ? `${text.slice(0, 90)}…` : text}`);
+      // The kit's own is listed as that, also where the champion has the number for something else.
       const pending = UNVERIFIED.has(`${owner} ${num}`);
-      if (!pending && among(n, have)) continue;
       const why = pending ? "unverified" : REVIEWED[`${owner} ${num}`];
+      if (!why && among(n, have)) continue;
       if (pending) unverified++;
       else if (why) reviewed++;
       else findings++;

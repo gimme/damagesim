@@ -10,7 +10,7 @@ const kit: ChampionKit = {
       // Typical charge ≈1s plus the 0.528s release lock before the beam fires (wiki). Damage does not
       // depend on charge time.
       castTime: 1.5,
-      notes: ["Cast time = ~1s charge + 0.53s release (approximation for a mid-range Arcanopulse)."],
+      notes: ["Cast time = ~1s charge + 0.528s release (approximation for a mid-range Arcanopulse)."],
       components: [{ id: "beam", label: "Arcanopulse", type: "magic", amount: "calc.TooltipTotalDamage", aoe: true }],
     },
     W: {

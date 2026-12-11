@@ -31,8 +31,8 @@ const kit: ChampionKit = {
     E: {
       dash: true,
       notes: ["Blink, then a homing bolt at the nearest enemy (prioritizes Essence Flux targets)."],
-      // The bolt flies to the target (in its 750 range, wiki) at the missile's speed.
-      components: [{ id: "bolt", label: "Arcane Shift", type: "magic", amount: "calc.Damage", travel: "min(distance, 750) / missileSpeed" }],
+      // The bolt flies to the target (in its MissileRange) at the missile's speed.
+      components: [{ id: "bolt", label: "Arcane Shift", type: "magic", amount: "calc.Damage", travel: "min(distance, dv.MissileRange) / missileSpeed" }],
     },
     R: {
       notes: ["Damage reduction per additional unit hit is ignored (single target)."],
