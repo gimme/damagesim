@@ -15,8 +15,13 @@ const base = { champion: "Ahri", level: 11, items: [6655, 3020], combo: "E Q W R
 const candidates = [3089, 4645, 4646, 3135, 3100, 3157, 4629, 4628];
 const sets: RankJob = { kind: "sets", base, size: 2, slots: 6, candidates };
 
-/** A runner whose waits are the event loop's, the messages it posts, and a promise of the next one that settles a lane's job. */
-function harness(slice = 5) {
+/**
+ * A runner whose waits are the event loop's, the messages it posts, and a promise of the next one
+ * that settles a lane's job. Its slices are of no time, so one step of a job each: a job has run as
+ * far after a turn of the event loop on any machine, where one of some milliseconds is over in its
+ * first slice on a fast one and posts no progress.
+ */
+function harness(slice = 0) {
   const posted: FromWorker[] = [];
   const waiting: { lane: number; resolve: (m: FromWorker) => void }[] = [];
   const send = ranker(
