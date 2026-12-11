@@ -15,9 +15,10 @@
 //
 // That can't tell which of a champion's numbers a written one was meant to be, only that it's still
 // one of them: a 25% that became 30% passes while another 25 is on the champion's pages. So it also
-// lists, without failing, the written numbers that went from one of their wiki pages since the data
-// last committed, whose pages' numbers the build recorded (data/generated/wiki-numbers.json): the
-// update is when to look at those. It leaves 0 to 5 and 100 alone: counts, halves and percentages of
+// lists, without failing, the written numbers that one of their wiki pages has fewer of than when the
+// data was last committed (gone, or one of two: a 25% effectiveness beside a 25% AD ratio), by the
+// pages' numbers the build recorded (data/generated/wiki-numbers.json): the update is when to look
+// at those. It leaves 0 to 5 and 100 alone: counts, halves and percentages of
 // anything.
 //
 // Usage: node scripts/audit-numbers.ts [Champion ...] [--all]     (the wiki's pages come with npm run data)
@@ -89,8 +90,8 @@ const UNVERIFIED = new Set([
   "Xerath 0.53",
   "Xerath 0.627",
   "Zeri 15.6",
-  // They went from a wiki page of their champion's between 16.20 and 16.24, before such changes were
-  // listed at an update: still on another of its pages, so perhaps another thing's number.
+  // A wiki page of their champion's had fewer of them at 16.24 than at 16.20, before such changes were
+  // listed at an update: perhaps another thing's number.
   "Diana 0.5",
   "Ezreal 750",
   "Ivern 0.5",
@@ -106,6 +107,14 @@ const UNVERIFIED = new Set([
   "Vi 90",
   "MonkeyKing 0.2",
   "Zoe 6",
+  "Briar 25",
+  "Briar 0.25",
+  "Locke 20",
+  "Locke 40",
+  "Maokai 0.25",
+  "Shaco 0.5",
+  "Velkoz 2.6",
+  "Yuumi 0.5",
 ]);
 
 if (!existsSync(WIKI_CACHE)) {
@@ -158,14 +167,17 @@ let checked = 0;
 let findings = 0;
 let reviewed = 0;
 let unverified = 0;
-/** Written numbers that went from a wiki page of theirs since the data last committed. */
+/** Written numbers a wiki page of theirs has fewer of than when the data was last committed. */
 let gone = "";
 
 /** The written numbers of `texts` that aren't in the `data` or on the wiki pages `on`, each with the text it's in. */
 function audit(owner: string, heading: string, texts: string[], data: unknown, on: string[]) {
   const have = [...numbersOf(data), ...on.flatMap((page) => wiki.get(page) ?? [])];
-  // What each of its pages had and hasn't now (all of it, for a page that's gone).
-  const went = on.map((page) => [page, (before?.[page] ?? []).filter((n) => !wiki.get(page)?.includes(n))] as const).filter(([, ns]) => ns.length);
+  // What each of its pages has fewer of than it had (none of it, for a page that's gone).
+  const times = (ns: number[] | undefined, n: number) => ns?.filter((x) => x === n).length ?? 0;
+  const went = on
+    .map((page) => [page, [...new Set(before?.[page] ?? [])].filter((n) => times(wiki.get(page), n) < times(before![page], n))] as const)
+    .filter(([, ns]) => ns.length);
   const left: string[] = [];
   const lines: string[] = [];
   const seen = new Set<number>();
@@ -179,7 +191,7 @@ function audit(owner: string, heading: string, texts: string[], data: unknown, o
       if (seen.has(n)) continue;
       seen.add(n);
       const from = went.filter(([, ns]) => among(n, ns)).map(([page]) => page);
-      if (from.length) left.push(`  ${m[0].padEnd(8)} went from ${from.join(", ")}: ${text.length > 90 ? `${text.slice(0, 90)}…` : text}`);
+      if (from.length) left.push(`  ${m[0].padEnd(8)} fewer on ${from.join(", ")}: ${text.length > 90 ? `${text.slice(0, 90)}…` : text}`);
       const pending = UNVERIFIED.has(`${owner} ${m[0]}`);
       if (!pending && among(n, have)) continue;
       const why = pending ? "unverified" : REVIEWED[`${owner} ${m[0]}`];
@@ -241,7 +253,7 @@ if (!wanted.length) {
 
 if (gone)
   console.log(
-    `\nwritten by hand, and gone from a wiki page of theirs since the data last committed (to look at; they don't fail the audit):\n${gone.trimEnd()}`,
+    `\nwritten by hand, and fewer on a wiki page of theirs than when the data was last committed (to look at; they don't fail the audit):\n${gone.trimEnd()}`,
   );
 else if (!before) console.log("\nthe data last committed has no record of the wiki's numbers: what goes from its pages is listed from the next update on");
 console.log(

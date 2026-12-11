@@ -115,14 +115,15 @@ const withoutHistory = (content: string) =>
 /**
  * The numbers on the wiki's pages, by what a page is about: an ability's template ("Udyr: Wingborne
  * Storm"), an item's entry in the item data and its article ("Eclipse (item)"), a rune's template
- * and its article ("Conqueror (rune)").
+ * and its article ("Conqueror (rune)"). Each as often as the page has it: of a 25% effectiveness and
+ * a 25% AD ratio, one can go.
  */
 export function wikiNumbers(pages: Pages, items: string[]): Map<string, number[]> {
-  const found = new Map<string, Set<number>>();
+  const found = new Map<string, number[]>();
   const add = (name: string, ...texts: (string | undefined)[]) => {
-    const numbers = found.get(name) ?? new Set<number>();
-    for (const t of texts) for (const m of withoutHistory(t ?? "").matchAll(/\d+(?:\.\d+)?/g)) numbers.add(Number(m[0]));
-    if (numbers.size) found.set(name, numbers);
+    const numbers = found.get(name) ?? [];
+    for (const t of texts) for (const m of withoutHistory(t ?? "").matchAll(/\d+(?:\.\d+)?/g)) numbers.push(Number(m[0]));
+    if (numbers.length) found.set(name, numbers);
   };
   for (const [title, page] of Object.entries(pages)) {
     const ability = /^Template:Data ([^/]+)\/(.+)$/.exec(title);
@@ -137,7 +138,7 @@ export function wikiNumbers(pages: Pages, items: string[]): Map<string, number[]
     const next = at < 0 ? -1 : module.indexOf('\n    ["', at + 1);
     add(`${name} (item)`, at < 0 ? "" : module.slice(at, next > 0 ? next : at + 6000), pages[name]?.group === "item articles" ? pages[name].content : "");
   }
-  return new Map([...found].sort(([a], [b]) => a.localeCompare(b)).map(([name, numbers]) => [name, [...numbers].sort((a, b) => a - b)]));
+  return new Map([...found].sort(([a], [b]) => a.localeCompare(b)).map(([name, numbers]) => [name, numbers.sort((a, b) => a - b)]));
 }
 
 /** Every page's numbers, as data/generated/wiki-numbers.json holds them: a page a line. */

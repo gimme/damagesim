@@ -10,7 +10,7 @@ const kit: ChampionKit = {
   id: "Azir",
   status: "curated",
   notes: [
-    "Soldier stabs replace the attack while a soldier is up (they count as the attack; item on-hit effects at 50%).",
+    "Soldier stabs replace the attack while a soldier is up (they count as the attack; item on-hit effects at W.dv.OnHitMultiplier).",
     "Soldiers are assumed to be in range of the target. The Sun Disc is not modeled.",
   ],
   abilities: {
@@ -32,7 +32,7 @@ const kit: ChampionKit = {
           replaceBase: true,
           otherAttacker: true,
           components: [
-            { id: "stab", label: "Sand Soldier", type: "magic", amount: "W.calc.TotalDamage", aoe: true, onHitEffectiveness: 0.5 },
+            { id: "stab", label: "Sand Soldier", type: "magic", amount: "W.calc.TotalDamage", aoe: true, onHitEffectiveness: "W.dv.OnHitMultiplier" },
             {
               id: "extra",
               label: "Sand Soldier (extra)",

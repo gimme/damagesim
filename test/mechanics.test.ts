@@ -185,12 +185,14 @@ test("Delayed CC: Aftershock detonates 2.5s after the delayed root lands (Senna 
   assert.ok(shock && shock.time - w.time > 3.4, `aftershock at ${shock?.time}, W hit at ${w.time}`);
 });
 
-test("Reduced on-hit effectiveness: Azir soldier stabs apply on-hit at 50%", () => {
+test("Reduced on-hit effectiveness: Azir soldier stabs apply on-hit at the data's share (W's OnHitMultiplier)", () => {
   const base = simulate(data, { champion: "Azir", level: 11, items: ["Nashor's Tooth"], combo: "AA", target: dummy });
   const stab = simulate(data, { champion: "Azir", level: 11, items: ["Nashor's Tooth"], combo: "W AA", target: dummy });
   const n0 = base.events.find((e) => e.source === "item:3115")!.raw;
   const n1 = stab.events.find((e) => e.source === "item:3115")!.raw;
-  assert.ok(Math.abs(n1 - n0 * 0.5) < 0.01, `${n1} vs ${n0}`);
+  const share = new Sim(data, { champion: "Azir", level: 11, combo: [] }).evalExpr("W.dv.OnHitMultiplier", { slot: "W" });
+  assert.ok(share > 0 && share < 1, `${share}`);
+  assert.ok(Math.abs(n1 - n0 * share) < 0.01, `${n1} vs ${n0} × ${share}`);
 });
 
 test("Recast index scales Aatrox Q 1/2/3 (100% / 125% / 150%)", () => {

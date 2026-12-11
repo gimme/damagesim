@@ -1,6 +1,6 @@
 // Compare champion kits with the League wiki: which abilities apply on-hit effects and trigger
-// on-attack effects (Spellblade, Energized, Guinsoo's, Lethal Tempo…), at what effectiveness, and
-// which can critically strike; and whether each ability's damage is proc damage, spell damage or
+// on-attack effects (Spellblade, Energized, Guinsoo's, Lethal Tempo…), at what effectiveness (the
+// kit's, worked out, is one the wiki gives for the ability), and which can critically strike; and whether each ability's damage is proc damage, spell damage or
 // neither (the template's "spell effects" field), and whether an attack its notes call basic and
 // spell damage is, checked on the damage a simulated combo deals.
 //
@@ -19,7 +19,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { loadGameData } from "../src/node/load.ts";
 import { loadAllKits } from "../src/node/kits.ts";
 import { getKit } from "../src/kits/index.ts";
-import { simulate } from "../src/engine/sim.ts";
+import { Sim, simulate } from "../src/engine/sim.ts";
 import type { ChampionData } from "../src/engine/data-types.ts";
 import type { ComponentSpec } from "../src/engine/kit-types.ts";
 import type { DamageInstance } from "../src/engine/effects.ts";
@@ -215,6 +215,23 @@ for (const champ of champs) {
           `  ${ok ? "ok      " : reviewed ? "reviewed" : "MISMATCH"} ${ab.slot} ${ab.name}: wiki ${w} | kit ${k}${!ok && reviewed ? ` (${reviewed})` : ""}`,
         );
       }
+    }
+    // The effectiveness the kit applies them at is one the wiki gives for the ability.
+    const effs = [...comps, ...buffComps]
+      .filter((c) => c.onHitEffectiveness !== undefined)
+      .map((c) => {
+        try {
+          return Math.round(new Sim(data, { champion: champ.id, level: 18, combo: [] }).evalExpr(c.onHitEffectiveness!, { slot: ab.slot }) * 10000) / 100;
+        } catch {
+          return NaN;
+        }
+      });
+    const stated = ab.effectiveness.map((e) => parseFloat(e));
+    if (effs.length && stated.length && !effs.some((v) => stated.some((w) => Math.abs(v - w) < 0.5)) && (!reviewed || showAll)) {
+      if (!reviewed) mismatches++;
+      lines.push(
+        `  ${reviewed ? "reviewed" : "EFFECT. "} ${ab.slot} ${ab.name}: wiki ${ab.effectiveness.join("/")} effectiveness | kit ${effs.map((v) => `${v}%`).join("/")}${reviewed ? ` (${reviewed})` : ""}`,
+      );
     }
     if (ab.canCrit && !ours.canCrit && !empowered && (!reviewed || showAll)) {
       if (!reviewed) mismatches++;
