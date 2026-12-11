@@ -709,6 +709,46 @@ test("item sets: an item that adds nothing alone, tried with the best sets until
   assert.ok(threes.every((s) => !names(s).includes("Boots of Swiftness")));
 });
 
+test("item sets: a build of the other kind than the best smaller sets': Yunara's AP items, behind her AD ones up to five and ahead at six", () => {
+  // An attack in Transcendent State: its physical damage, which AD and crit add to, and Cultivation of
+  // Spirit's two magic on-hits, which AP does. Of these, two to five AP items add less than as many AD
+  // ones; six add more, each adding more to the others (Rabadon's Deathcap's AP, Void Staff's
+  // penetration, Stormsurge's Squall once they deal a quarter of the target's health). The search built
+  // only on the best sets of each size, by damage and per gold: AD ones, so its six were AD too.
+  const base = { champion: "Yunara", level: 18, combo: "R E AA", target: { preset: "squishy" as const } };
+  const ad = ["Essence Reaver", "Voltaic Cyclosword", "Lord Dominik's Regards", "Infinity Edge", "Hexoptics C44", "Umbral Glaive"];
+  const ap = ["Dusk and Dawn", "Void Staff", "Nashor's Tooth", "Rabadon's Deathcap", "Stormsurge", "Luden's Echo"];
+  const candidates = [...ad, ...ap];
+  const names = (s: ItemSet) => s.items.map((x) => x.item).sort();
+  const key = (s: ItemSet) => names(s).join(" + ");
+  const was = simulate(data, base).totalDamage;
+  const gain = (items: string[]) => simulate(data, { ...base, items }).totalDamage - was;
+  const subsets = (xs: string[], k: number): string[][] =>
+    k === 0 ? [[]] : xs.length < k ? [] : [...subsets(xs.slice(1), k - 1).map((s) => [xs[0], ...s]), ...subsets(xs.slice(1), k)];
+  for (const size of [2, 3, 4, 5]) {
+    const top = rankItemSets(data, base, { size, candidates }).sets[0];
+    assert.ok(
+      names(top).every((q) => ad.includes(q)),
+      `${size}: ${key(top)}`,
+    );
+    // No set of AP items of the size adds as much.
+    assert.ok(Math.max(...subsets(ap, size).map(gain)) < top.gain, `${size}`);
+  }
+  // Six: the AP items, the best both ways of every set of six, simulated.
+  const res = rankItemSets(data, base, { size: 6, candidates });
+  const every = subsets(candidates, 6).map((set) => {
+    const g = gain(set);
+    return { key: [...set].sort().join(" + "), gain: g, perGold: g / set.reduce((sum, q) => sum + findItem(data, q).gold.total, 0) };
+  });
+  assert.equal(key(res.sets[0]), [...ap].sort().join(" + "));
+  assert.equal(key(res.sets[0]), every.sort((a, b) => b.gain - a.gain)[0].key);
+  assert.equal(key([...res.sets].sort((a, b) => b.gainPerGold - a.gainPerGold)[0]), every.sort((a, b) => b.perGold - a.perGold)[0].key);
+  near(res.sets[0].gain, gain(ap), 0.1);
+  assert.ok(res.sets[0].gain > 1.05 * gain(ad));
+  // A third of the 924 sets of six.
+  assert.ok(res.evaluated < 400, `${res.evaluated} simulations`);
+});
+
 test("item sets: bought as the shop buys them, fitting the build's slots", () => {
   const base = { champion: "Ahri", level: 11, items: ["Luden's Echo", "Boots"], combo: "E Q W R AA R", target: { preset: "squishy" as const } };
   const candidates = ["Sorcerer's Shoes", "Berserker's Greaves", "Spellslinger's Shoes", "Rabadon's Deathcap", "Shadowflame", "Lich Bane", "Trinity Force"];

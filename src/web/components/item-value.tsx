@@ -159,7 +159,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
 
   // Simulated in the worker, a moment after the job last changed, so typing in the combo box doesn't
   // start a ranking on every key; the last result stays on screen (dimmed) until the new one is ready.
-  // ~120 simulations for the next item (~180 with the components), some 600 to 4,000 for a set.
+  // ~120 simulations for the next item (~180 with the components), some 800 to 6,000 for a set.
   const items = useRanking(itemsJob, 250);
   const sets = useRanking(setsJob, 250);
   const ranked = count > 1 ? sets : items;

@@ -495,7 +495,8 @@ export function optimizeItems(
 // Item sets: the best few items to buy together, for Item value and rank-items --size. A beam search
 // rather than optimizeItems' brute force: it adds one item at a time to the sets it keeps, so an item
 // counts for what it adds to the others (Rabadon's Deathcap on more AP, Void Staff on more magic
-// damage). A generator, so its caller can show progress and give way between simulations.
+// damage), and it keeps sets of AD items and of AP items both, whichever are ahead. A generator, so
+// its caller can show progress and give way between simulations.
 
 /** A set of items bought together, as rankItems' rows: what it gains for the gold it costs, and from what. */
 export interface ItemSet extends GainParts {
@@ -537,23 +538,36 @@ export interface SearchProgress {
 /** Rounds of swapping the best sets' items, at most. */
 const REFINE_ROUNDS = 3;
 
+/** The types of damage a build's items are for, AD's and AP's: the search builds on sets for each (see searchItemSets). */
+const KINDS = ["physical", "magic"] as const;
+
+/** How many sets of each size the search builds on for adding the most damage of a type. */
+const OF_A_KIND = 2;
+
 /**
  * The best sets of `size` items to add to the build, as the shop buys them: one at a time, an item
  * built from items of the build in their place, at most one of an item group (conflicts), and the
  * build fitting its slots. Each build is simulated once.
  *
- * First every candidate alone, as rankItems. Then, size by size, each of the `beam` best sets by
- * damage and the `beam` best per gold with each candidate added that adds damage alone. One that
- * doesn't (idle: most add nothing to the build, as boots with nothing to scale with move speed, but
+ * First every candidate alone, as rankItems. Then, size by size, each of the sets kept of the size
+ * before with each candidate added that adds damage alone. Kept are the `beam` best sets by damage
+ * and the `beam` best per gold, and the 2 that add the most physical damage and the 2 that add the
+ * most magic damage: AP items can add less than AD ones at every size but the last, each adding more
+ * to the others, and the other way. An attack of Yunara's in Transcendent State gains less from two
+ * to four AP items than from as many AD and crit ones, and more from five (Rabadon's Deathcap's AP,
+ * Void Staff's penetration, Stormsurge's Squall once they deal a quarter of the target's health),
+ * with no set of AP items among the best of two to four either way. A candidate that adds no damage
+ * alone (idle: most add nothing to the build, as boots with nothing to scale with move speed, but
  * some nothing yet, as Stormsurge short of its burst) is tried with the best set by damage and the
  * best per gold of each size instead, and once it makes a set kept there, with the other sets kept
  * too and from then on with each; a set it adds nothing to isn't one. Last, the best set by damage
  * and the best per gold with each of their items swapped for each candidate not idle, and again from
- * a better one found, up to 3 rounds. At most candidates + (size − 1) × 2 × beam × candidates
+ * a better one found, up to 3 rounds. At most candidates + (size − 1) × (2 × beam + 4) × candidates
  * simulations and 2 × size × candidates a round of swaps, fewer as idle candidates are tried with two
- * sets of a size and a build reached two ways is simulated once: for the five builds the benchmark
- * ranks items for (test/corpus.ts), 650 to 800 for 2 items of some 115 candidates, 1,300 to 1,700 for
- * 3, 2,000 to 2,500 for 4, 1,700 to 2,900 for 5 (from one item).
+ * sets of a size, the sets kept for a type's damage are often among the best, and a build reached
+ * two ways is simulated once: for the five builds the benchmark ranks items for (test/corpus.ts),
+ * 800 to 1,000 for 2 items of some 115 candidates, 1,500 to 2,000 for 3, 2,400 to 3,200 for 4, 2,100
+ * to 3,400 for 5 (from one item); 2,500 to 6,300 for a build of 6 from nothing.
  *
  * A set's items come in the order to buy them: a greedy pass over its own items, the one that adds the
  * most damage per gold alone first, then the one that adds the most per gold to it, and so on. Its
@@ -567,7 +581,14 @@ const REFINE_ROUNDS = 3;
  * combos or none (where trying only the candidates that add damage alone missed some in 27, the best
  * itself in 16); for 3 to 5 items, as a search keeping 24 and trying every candidate found, in each
  * of the five but for 2 of one's 16 at 4 items, and for 3 in 56 of 60 of the others, as many as
- * trying every candidate with each set kept.
+ * trying every candidate with each set kept. That was without the sets kept for a type's damage,
+ * which keeping more doesn't make up for: without them it took keeping 100 to find Yunara's AP
+ * items, and 24 didn't. Of a build of 6 from nothing for every champion with each of three combos
+ * (519 searches), the search without them missed the best set both ways in 5 (Yunara's, Bard's,
+ * Fiora's, Warwick's and Bel'Veth's, by up to an eighth of its gain); with them, in none a search
+ * keeping 3 for each type found, nor, in 189 of them, those five among them, one keeping 60. One for
+ * each type missed 2 of the 5. They take a fifth more simulations there, and 26% to 30% more for 2
+ * to 4 items in the five builds.
  */
 export function* searchItemSets(
   data: GameData,
@@ -631,19 +652,34 @@ export function* searchItemSets(
     return fresh.filter((n) => n.gain > 0.5);
   }
 
+  /** What a set adds of a type of damage. */
+  const adds = (n: Node, type: (typeof KINDS)[number]) => n.r!.byType[type] - baseRes.byType[type];
+  /** The sets of a size to build on: the `beam` best by damage and the `beam` best per gold, and the
+   *  OF_A_KIND that add the most damage of each type, of those that add any; by damage. */
+  const leading = (xs: Node[]): Node[] => {
+    const most = KINDS.flatMap((type) =>
+      xs
+        .filter((x) => adds(x, type) > 0.5)
+        .sort((a, b) => adds(b, type) - adds(a, type) || b.gain - a.gain)
+        .slice(0, OF_A_KIND),
+    );
+    return [...new Set([...best(xs, beam), ...most])].sort((a, b) => b.gain - a.gain);
+  };
+
   const limit = opts.limit ?? 25;
   // The candidates tried with every set kept: those that add damage alone, and those that have made a
   // set kept since. The others, idle, are tried with the best set by damage and the best per gold of
   // each size until they do.
   let pool: ItemData[] = [];
   let idle = candidates;
-  // A guess at what the sizes after `size` take, and the swaps: about beam + 1 sets kept of each (the
-  // best by damage and the best per gold mostly the same), each with the pool, two sets with each idle
-  // candidate, none waking, and a quarter of a round of swaps, most of whose sets have been simulated.
-  // Until the first size sorts them, every candidate counts as in the pool.
+  // A guess at what the sizes after `size` take, and the swaps: about beam + 3 sets kept of each (the
+  // best by damage and the best per gold mostly the same, and half of those kept for a type's damage
+  // among them), each with the pool, two sets with each idle candidate, none waking, and a quarter of
+  // a round of swaps, most of whose sets have been simulated. Until the first size sorts them, every
+  // candidate counts as in the pool.
   const after = (size: number) => {
     const [n, idling] = size === 1 ? [candidates.length, 0] : [pool.length, idle.length];
-    return (opts.size - size) * ((beam + 1) * n + 2 * idling) + Math.round(0.5 * opts.size * n);
+    return (opts.size - size) * ((beam + 3) * n + 2 * idling) + Math.round(0.5 * opts.size * n);
   };
   let kept = [root];
   let found: Node[] = [];
@@ -656,7 +692,7 @@ export function* searchItemSets(
     // best sets, as many do, isn't tried with the others but again with the next size's best.
     const none = new Set(tries.filter((t) => t.set && totals.get(keyOf(t.set.build))! - t.from.r!.totalDamage <= 0.5).map((t) => t.set));
     found = fresh.filter((n) => !none.has(n));
-    const keep = new Set(size === 1 ? found : best(found, beam));
+    const keep = new Set(size === 1 ? found : leading(found));
     const wakes = new Set(tries.filter((t) => t.set && keep.has(t.set)).map((t) => t.it));
     const woke = idle.filter((it) => wakes.has(it));
     if (woke.length) {
@@ -669,7 +705,7 @@ export function* searchItemSets(
       );
       found.push(...more);
     }
-    kept = best(found, beam);
+    kept = leading(found);
   }
   // Each of the best sets' items swapped for each candidate: the sets one item from them.
   const top = () => [best(found, 1, "gain")[0], best(found, 1, "perGold")[0]];
