@@ -187,7 +187,9 @@ the default is worked out from can't read it.
 When the player chooses how many hits it fires rather than for how long (Xerath R's and Jhin R's
 shots), mark it `variableCount: 'shots'` instead: a step sets the count (`R{3}`, at least 1), the
 first that many of its hits in the order they're fired (Jhin's 4th shot, its own component, is
-always the last), and its lockout ends when the last of them is fired.
+always the last), and its lockout ends when the last of them is fired. So is a cast of a few
+separate hits that a target takes only some of (Yuumi R's waves, `variableCount: 'waves'`), where a
+zone that ticks takes seconds.
 
 When what it deals goes by how far it goes, mark it `variableDistance: true` rather than giving it
 near and far variants: a step sets the distance for the cast (`Q{1300u}`), which its expressions, and

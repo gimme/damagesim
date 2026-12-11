@@ -600,15 +600,17 @@ test("variants, numbers and refits", async ({ ui }) => {
     },
   );
   await step(
-    "Corki, R R R typed: the third is the Big One, cast by itself and shown by its icon",
+    "Corki, R R typed, the second's variant picked: the Big One, by its icon; no missile is one by itself",
     async () => {
       await pickChampion(ui, "corki");
       await type("R R R");
+      await variant.nth(1).click();
+      await menu.getByRole("option", { name: "R: Big One" }).click();
     },
     async () => {
       const icons = await attrs(chips.locator("img"), "src");
-      expect(icons.map((src) => /bigone/.test(src!))).toEqual([false, false, true]);
-      expect(await steps()).toEqual(["R", "R", "R"]);
+      expect(icons.map((src) => /bigone/.test(src!))).toEqual([false, true, false]);
+      expect(await steps()).toEqual(["R", "R:big", "R"]);
     },
   );
   await step("on to Zed", () => pickChampion(ui, "zed"));

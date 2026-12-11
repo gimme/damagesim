@@ -39,10 +39,10 @@ const kit: ChampionKit = {
     },
     R: {
       notes: [
-        "Five waves; a target already hit takes 25% damage (MultiMissileReduction) from later waves. All of them hit by default: the step's seconds are how long the target stays in their path (R{1.5s}).",
+        "Five waves; a target already hit takes 25% damage (MultiMissileReduction) from later waves. All of them hit by default: the step's count is how many do before the target is out of their path, the first so many (R{3}).",
       ],
-      // Not the player's choice but the target's way out of the waves.
-      variableDuration: "target",
+      // Not how many she fires but how many reach the target.
+      variableCount: "waves",
       cc: [{ kind: "slow", duration: "dv.CCDuration" }],
       components: [
         { id: "first", label: "Final Chapter (first wave)", type: "magic", amount: "calc.TotalMissileDamage", aoe: true, travel: true },

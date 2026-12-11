@@ -402,10 +402,18 @@ test("What a pet or a tether is on the target for is the step's seconds too, and
   const attack = (combo: string) =>
     simulate(data, { champion: "Nasus", level: 11, combo, target: { maxHp: 5000, armor: 100, mr: 0 } }).events.find((e) => e.source === "AA")!;
   assert.ok(attack("E{0.27s} wait{4s} AA").effectiveResist! > attack("E{5.27s} wait{4s} AA").effectiveResist!);
-  // Corki's every third missile is the Big One, cast by itself; the option says where the count starts.
-  const missiles = (options?: Record<string, number>) => run("Corki", "R R R R", options).timeline.map((t) => t.step);
-  assert.deepEqual(missiles(), ["R", "R", "R:big", "R"]);
-  assert.deepEqual(missiles({ rCycle: 2 }), ["R:big", "R", "R", "R:big"]);
+  // Corki's Big One is a cast the combo names, in any order; nothing counts his missiles.
+  const missiles = run("Corki", "R:big R R R");
+  assert.deepEqual(
+    missiles.events.map((e) => e.sourceLabel),
+    ["Missile Barrage (Big One)", "Missile Barrage", "Missile Barrage", "Missile Barrage"],
+  );
+  assert.ok(missiles.events[0].raw > missiles.events[1].raw);
+  assert.equal(getKit(data.champions.Corki).options, undefined);
+  // Yuumi's waves are counted, not timed: the first so many reach the target.
+  assert.deepEqual(setting("Yuumi", { slot: "R" }), { kind: "count", value: 5, min: 1, max: 5, unit: "waves" });
+  assert.equal(run("Yuumi", "R{3}").events.length, 3);
+  assert.equal(run("Yuumi", "R").events.length, 5);
 });
 
 test("Yunara's R resets her attack unless Q is active, cuts W's cooldown and resets E's, as it starts and as it ends", () => {
