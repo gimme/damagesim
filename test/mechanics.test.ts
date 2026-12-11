@@ -1592,16 +1592,30 @@ test("Bloodletter's Curse: two of Azir's soldiers striking together apply it twi
   assert.ok(near(second("W W wait{8s} W AA AA"), 100 * (1 - 2 * shred)));
 });
 
-test("Immolate's own damage keeps it burning (wiki): through a gap in the combo, and 3s past the last other damage after it", () => {
-  const r = simulate(data, { champion: "Garen", level: 11, items: ["Sunfire Aegis"], combo: "AA wait{6s} AA", target: dummy });
-  const burns = r.events.filter((e) => e.label === "Immolate").map((e) => e.time);
-  const last = bySource(r, "AA")[1].time;
-  // One a second from the start: none missing in the gap.
-  assert.deepEqual(
-    burns.slice(0, 6).map((t) => Math.round(t)),
-    [1, 2, 3, 4, 5, 6],
-  );
-  assert.ok(burns.at(-1)! <= last + 3 + 1e-9 && burns.at(-1)! > last + 2);
+test("An aura (Immolate, Anguish) reaches a target within its range while you're hitting it, and deals nothing after the combo's end: a wait there is time for it", () => {
+  const burns = (champion: string, combo: string, options: Record<string, number> = {}, item = "Sunfire Aegis", label = "Immolate") =>
+    simulate(data, { champion, level: 11, items: [item], options, combo, target: dummy })
+      .events.filter((e) => e.label === label)
+      .map((e) => Math.round(e.time * 100) / 100);
+  // A second apart from the combo's start, until 3s after the last other damage; again a second
+  // after the next, if the combo lasts that long.
+  assert.deepEqual(burns("Garen", "AA wait{6s} AA"), [1, 2, 3]);
+  const [, attack] = bySource(simulate(data, { champion: "Garen", level: 11, items: ["Sunfire Aegis"], combo: "AA wait{6s} AA", target: dummy }), "AA");
+  const later = burns("Garen", "AA wait{6s} AA wait{2s}").slice(3);
+  assert.equal(later.length, 2);
+  assert.ok(Math.abs(later[0] - (attack.time + 1)) < 0.01);
+  // A combo over within a second has none; a wait at its end, as much as the 3s.
+  assert.deepEqual(burns("Garen", "AA"), []);
+  assert.deepEqual(burns("Garen", "AA wait{10s}"), [1, 2, 3]);
+  // The item's range, in the data: Jinx's target stands at her attack range, outside it.
+  const range = findItem(data, "Sunfire Aegis").dataValues.Range;
+  assert.ok(data.champions.Jinx.stats.range > range);
+  assert.deepEqual(burns("Jinx", "AA*6"), []);
+  assert.ok(burns("Jinx", "AA*6", { distance: range }).length > 0);
+  // Unending Despair's pulse, every Cooldown seconds in combat.
+  const despair = findItem(data, "Unending Despair").dataValues;
+  assert.deepEqual(burns("Garen", "AA*10", {}, "Unending Despair", "Anguish"), [despair.Cooldown, 2 * despair.Cooldown]);
+  assert.deepEqual(burns("Garen", "AA*10", { distance: despair.DrainRange + 25 }, "Unending Despair", "Anguish"), []);
 });
 
 test("Horizon Focus isn't triggered by Jhin's Deadly Flourish (wiki, a bug in the game), which a mark from another ability still amplifies", () => {

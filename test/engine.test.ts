@@ -649,13 +649,14 @@ test("item sets: the best by damage and per gold of every set of the candidates"
 });
 
 test("item sets: an item that adds nothing alone, tried with the best sets until it adds to one: Stormsurge, short of its burst alone", () => {
-  // With no combo, Singed's items deal some 215 in Stormsurge's 2.5s, short of the 25% of the target's
-  // 925 HP that sets off its Squall; each of the other items that add damage takes them past it.
+  // With only a wait for a combo (Immolate deals nothing after a combo's end), Singed's items deal some
+  // 215 in Stormsurge's 2.5s, short of the 25% of the target's 925 HP that sets off its Squall; each of
+  // the other items that add damage takes them past it.
   const base = {
     champion: "Singed",
     level: 6,
     items: ["Sunfire Aegis", "Warmog's Armor", "Heartsteel", "Abyssal Mask"],
-    combo: "",
+    combo: "wait{3s}",
     target: { maxHp: 925, armor: 0, mr: 0 },
   };
   const others = ["Winter's Approach", "Protoplasm Harness", "Titanic Hydra", "Riftmaker", "Liandry's Torment"];
