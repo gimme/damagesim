@@ -91,7 +91,11 @@ const kit: ChampionKit = {
       components: [{ id: "rush", label: "Lightning Rush", type: "magic", amount: "calc.TotalDamage", aoe: true }],
     },
     R: {
-      notes: ["6 bolts (every 0.5s for 3s), each 10% stronger than the previous one; adds up to 3 Mark of the Storm stacks."],
+      notes: [
+        "6 bolts (every 0.5s for 3s), each 10% stronger than the previous one; adds up to 3 Mark of the Storm stacks. The target is assumed to stay within the storm, which goes with Kennen, all the while: the step's seconds are how long it does (R{1.5s}).",
+      ],
+      // How long the target is within the storm.
+      variableDuration: "target",
       buff: { id: "kennenR", label: "Slicing Maelstrom", duration: "dv.KennenRDuration", stats: { armor: "dv.KennenRDefenses", mr: "dv.KennenRDefenses" } },
       components: [
         {
@@ -100,6 +104,7 @@ const kit: ChampionKit = {
           type: "magic",
           amount: "calc.PerTickDamageCalculated * (1 + dv.DamageAmp * hit)",
           hits: "dv.KennenRDuration / dv.KennenRTickRate",
+          maxHits: "dv.KennenRDuration / dv.KennenRTickRate",
           interval: "dv.KennenRTickRate",
           delay: "dv.KennenRTickRate",
           aoe: true,

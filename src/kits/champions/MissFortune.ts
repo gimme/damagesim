@@ -11,6 +11,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "loveTapEvery",
+      icon: "P",
       label: "Love Tap every attack",
       default: 0,
       toggle: true,
@@ -58,7 +59,7 @@ const kit: ChampionKit = {
           ],
         },
         bounceKill: {
-          label: "bounce (guaranteed crit)",
+          label: "bounce (crit)",
           components: [
             {
               id: "bounce",
@@ -78,6 +79,11 @@ const kit: ChampionKit = {
       components: [],
     },
     E: {
+      notes: [
+        "The target is in the storm for 1s by default (dv.TicksPerSecond of its ticks), slowed: the step's seconds are how long it stays (E{2s} for all dv.BaseDuration s of it).",
+      ],
+      // Not the player's choice but the target's way out of the area.
+      variableDuration: "target",
       cc: [{ kind: "slow", duration: "dv.BaseDuration" }],
       components: [
         {
@@ -85,7 +91,8 @@ const kit: ChampionKit = {
           label: "Make It Rain",
           type: "magic",
           amount: "calc.TotalDamagePerSecond / dv.TicksPerSecond",
-          hits: "dv.BaseDuration * dv.TicksPerSecond",
+          hits: "dv.TicksPerSecond",
+          maxHits: "dv.BaseDuration * dv.TicksPerSecond",
           interval: "1 / dv.TicksPerSecond",
           delay: "1 / dv.TicksPerSecond",
           aoe: true,

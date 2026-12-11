@@ -12,6 +12,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "curlAttacks",
+      icon: "W",
       label: "Attacks taken in Defensive Ball Curl",
       default: 0,
       min: 0,

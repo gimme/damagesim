@@ -178,6 +178,15 @@ for (const id of ids) {
       else if (e.amount && v < 0) problems.push(`L${level} ${e.where}: negative damage ${v.toFixed(2)}`);
       if (level === 11 && e.amount) table.push(`    ${e.where.padEnd(42)} ${v.toFixed(1)}`);
     }
+    // A parameter has its icon (KitOption.icon), an ability's or a spell's the champion has, or its item.
+    for (const o of kit.options ?? []) {
+      try {
+        if (!o.icon && !o.item) problems.push(`option ${o.key}: no icon (the ability it's a parameter of)`);
+        else if (o.icon && !sim.optionMark(o)?.icon) problems.push(`option ${o.key}: no icon "${o.icon}"`);
+      } catch (err) {
+        problems.push(`option ${o.key}: icon "${o.icon}": ${(err as Error).message}`);
+      }
+    }
     for (const w of sim.warnings) problems.push(`L${level}: ${w}`);
   }
 

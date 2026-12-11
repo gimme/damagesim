@@ -20,11 +20,12 @@ const kit: ChampionKit = {
     'Option "melee" (on by default): Samira fights within melee range, so attacks are blade attacks and Flair is the sword slash, both adding Daredevil Impulse damage.',
     "Style grade is not tracked: Inferno Trigger can be cast whenever the combo asks for it (in game it needs an S rating).",
     "Flair and Inferno Trigger can crit; Flair crits for 50% of the bonus crit damage (CritDamageMod). Neither applies on-hit effects.",
-    "Inferno Trigger: 10 shots over 2s (tooltip), all hitting the single target.",
+    "Inferno Trigger: 10 shots over 2s (tooltip), all hitting the single target by default: the step's seconds are how long it stays within her range (R{1s}).",
   ],
   options: [
     {
       key: "melee",
+      icon: "P",
       label: "Fighting in melee range",
       default: 1,
       toggle: true,
@@ -79,6 +80,8 @@ const kit: ChampionKit = {
       // Wiki: free to move, but can't attack nor cast Flair or Blade Whirl during the 2.25s torrent.
       attackLockout: 2.25,
       castLockout: { Q: 2.25, W: 2.25 },
+      // How long the target is within the torrent, around her.
+      variableDuration: "target",
       components: [
         {
           id: "shot",

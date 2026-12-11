@@ -5,9 +5,10 @@ const kit: ChampionKit = {
   id: "Draven",
   status: "curated",
   options: [
-    { key: "axeCatches", label: "Spinning Axes caught per Q", default: 2, min: 0, max: 20, description: "Each catch re-empowers one more attack." },
+    { key: "axeCatches", icon: "Q", label: "Spinning Axes caught per Q", default: 2, min: 0, max: 20, description: "Each catch re-empowers one more attack." },
     {
       key: "adoration",
+      icon: "P",
       label: "League of Draven (Adoration) stacks",
       default: 0,
       min: 0,

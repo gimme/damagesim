@@ -32,6 +32,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "legs",
+      icon: "P",
       label: "Legs facing the target",
       default: 1,
       min: 1,

@@ -15,6 +15,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "accelerando",
+      icon: "P",
       label: "Accelerando stacks",
       default: 40,
       min: 0,

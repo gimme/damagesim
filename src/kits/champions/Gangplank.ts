@@ -7,14 +7,15 @@ import type { Sim } from "../../engine/sim.ts";
 const BURN_TICK = 0.25; // wiki: the burn ticks every 0.25s over P.dv.DoTDuration
 const CLUSTER_GAP = 0.25; // wiki: Cannon Barrage drops waves in clusters of 3, 0.25s apart
 
-/** Cannon Barrage waves: clusters of 3 waves every `interval` seconds. */
+/** Cannon Barrage waves: clusters of 3 waves every `interval` seconds, the first two by default. */
 function barrage(waves: string, interval: string): ComponentSpec[] {
   return [0, 1, 2].map((k) => ({
     id: `wave${k + 1}`,
     label: "Cannonball wave",
     type: "magic" as const,
     amount: "calc.OneWaveDamage",
-    hits: `(${waves}) / 3`,
+    hits: 2,
+    maxHits: `(${waves}) / 3`,
     interval,
     delay: `dv.CannonDelay + ${k * CLUSTER_GAP}`,
     aoe: true,
@@ -38,7 +39,7 @@ const kit: ChampionKit = {
   notes: [
     "Trial by Fire: off cooldown, a basic attack burns for P.calc.TotalDamage true damage over P.dv.DoTDuration (10 ticks); Parrrley does not trigger it. Destroying a Powder Keg (Q:barrel) refreshes the cooldown.",
     'Powder Keg: E only places the keg. Detonate it next to the target with Q:barrel once it is down to 1 health (3 health, decaying 1 per P.calc.BarrelDecayTime: ~4s before level 7, 2s at 7-12, 1s from 13), e.g. "E wait{2s} Q:barrel".',
-    'Cannon Barrage: the target is assumed to stay in the zone for all waves. Its upgrades are options: "deathsDaughter" (the first cannonball\'s true damage) and "fireAtWill" (6 more waves, in clusters every dv.ZoneDuration / 6 s).',
+    'Cannon Barrage: by default the target takes the first two clusters of waves before it is out of the area, which slows it; the step\'s seconds are how long it stays, from the cast (R{7s} for every wave). Its upgrades are options: "deathsDaughter" (the first cannonball\'s true damage) and "fireAtWill" (6 more waves, in clusters every dv.ZoneDuration / 6 s).',
   ],
   options: [
     // Bought with Silver Serpents, as items: 3902 and 3901.
@@ -97,6 +98,8 @@ const kit: ChampionKit = {
     E: { noTarget: true, notes: ["Places a keg; damage is dealt by Q:barrel."] },
     R: {
       notes: ["Waves fall in clusters of 3 every dv.CannonInterval s after dv.CannonDelay."],
+      // Not the player's choice but the target's way out of the area: R{4s} is 4s in it from the cast.
+      variableDuration: "target",
       // Global: the barrage falls dv.CannonDelay after the cast, wherever it is.
       components: [...barrage("dv.TotalWavesTooltip + 6 * opt.fireAtWill", "opt.fireAtWill ? dv.ZoneDuration / 6 : dv.CannonInterval"), deathsDaughter],
     },

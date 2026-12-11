@@ -17,7 +17,7 @@ const kit: ChampionKit = {
     "Umbra Blades: the first attack procs (ready at combat start); the proc attack deals 120% AD instead of its normal damage, or 110% AD × crit damage on a crit. Every attack reduces the 12 s cooldown by 3 s.",
     'Option "onTrail": Nocturne fights on the Duskbringer trail (bonus AD for the trail duration after Q hits).',
   ],
-  options: [{ key: "onTrail", label: "Stand on the Dusk Trail after Q", default: 1, min: 0, max: 1, toggle: true }],
+  options: [{ key: "onTrail", icon: "Q", label: "Stand on the Dusk Trail after Q", default: 1, min: 0, max: 1, toggle: true }],
   stats: ({ ranks, evalExpr }) => (ranks.W > 0 ? { attackSpeed: evalExpr("W.dv.ActiveAS") / 100 } : {}),
   abilities: {
     Q: {

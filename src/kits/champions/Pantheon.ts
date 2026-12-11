@@ -34,7 +34,7 @@ const kit: ChampionKit = {
     'Mortal Will: the first basic ability after 5 attacks/casts is empowered automatically (full stacks at combat start; option "mortalWill"). Empowered Q: bonus damage; empowered W: the next attack strikes 3 times; empowered E: resists and move speed (not modeled).',
     "Empowered W strikes: crit is rolled once for all three; each strike applies on-hit effects.",
   ],
-  options: [{ key: "mortalWill", label: "Mortal Will stacks at start", default: 5, min: 0, max: 5 }],
+  options: [{ key: "mortalWill", icon: "P", label: "Mortal Will stacks at start", default: 5, min: 0, max: 5 }],
   stats: ({ ranks, evalExpr }) => (ranks.R > 0 ? { armorPenPercent: [evalExpr("R.dv.ArmorPenetration")] } : {}),
   abilities: {
     Q: {
@@ -72,7 +72,11 @@ const kit: ChampionKit = {
     E: {
       // Channel + 0.25 s shield slam (wiki); no attacks meanwhile.
       lockout: "dv.ShieldDuration + 0.25",
-      notes: ["6 spear strikes (AttacksPerSecond × ShieldDuration) totalling the tooltip damage over 1.5 s, then the shield slam."],
+      notes: [
+        "6 spear strikes (AttacksPerSecond × ShieldDuration) totalling the tooltip damage over 1.5 s, then the shield slam, for a target that stays in the cone in front of him: the step's seconds are how long it does (E{1s}), and one gone before the end isn't hit by the slam. Ending it early is not modeled.",
+      ],
+      // How long the target is in the cone.
+      variableDuration: "target",
       components: [
         {
           id: "strikes",
@@ -80,6 +84,7 @@ const kit: ChampionKit = {
           type: "physical",
           amount: "calc.DamageCalc / (dv.AttacksPerSecond * dv.ShieldDuration)",
           hits: "dv.AttacksPerSecond * dv.ShieldDuration",
+          maxHits: "dv.AttacksPerSecond * dv.ShieldDuration",
           interval: "1 / dv.AttacksPerSecond",
           delay: "1 / dv.AttacksPerSecond",
           aoe: true,

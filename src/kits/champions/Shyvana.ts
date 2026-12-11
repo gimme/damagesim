@@ -60,8 +60,8 @@ const kit: ChampionKit = {
     "Scalemail stacks (option) only add armor/MR.",
   ],
   options: [
-    { key: "dragonForm", label: "Start in Dragon Form", default: 0, toggle: true },
-    { key: "scalemail", label: "Scalemail stacks", default: 0, min: 0, max: 200, step: 1 },
+    { key: "dragonForm", icon: "R", label: "Start in Dragon Form", default: 0, toggle: true },
+    { key: "scalemail", icon: "P", label: "Scalemail stacks", default: 0, min: 0, max: 200, step: 1 },
   ],
   buffStacks: { "{bba88b2a}": "opt.scalemail" },
   stats: ({ opt, ranks, evalExpr }) => ({
@@ -115,7 +115,7 @@ const kit: ChampionKit = {
       // human form).
       castTime: `${DRAGON} ? 0.3333 : castTime`,
       // Not the player's choice but the target's movement: E{2s} is 2s in the scorched field.
-      variableDuration: true,
+      variableDuration: "target",
       cc: [{ kind: "slow", duration: "dv.SlowDuration" }],
       components: [fireball, trail],
       variants: {

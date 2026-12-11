@@ -22,6 +22,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "enchanted",
+      icon: "W",
       label: "Weapon enchanted at combo start",
       default: 1,
       toggle: true,
@@ -29,6 +30,7 @@ const kit: ChampionKit = {
     },
     {
       key: "wNewElement",
+      icon: "W",
       label: "Terrashape picks a new element",
       default: 1,
       toggle: true,

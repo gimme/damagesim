@@ -26,7 +26,7 @@ const kit: ChampionKit = {
     "Valor re-marks the target 7 × 0.99^(crit chance %) seconds after a Harrier is consumed (wiki), if it is not already marked.",
     'Option "startMarked": the target already carries Valor\'s passive Harrier when the combo starts (on by default: Valor marks a visible enemy whenever none is marked).',
   ],
-  options: [{ key: "startMarked", label: "Target starts marked with Harrier", default: 1, toggle: true }],
+  options: [{ key: "startMarked", icon: "P", label: "Target starts marked with Harrier", default: 1, toggle: true }],
   abilities: {
     Q: {
       notes: ["Valor dives the first enemy hit: marks it with Harrier and damages enemies around it."],

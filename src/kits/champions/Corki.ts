@@ -6,11 +6,11 @@ const W_DASH = "reach / (dv.DashSpeedBase + dv.DashSpeedRatio * ms)";
 const kit: ChampionKit = {
   id: "Corki",
   status: "curated",
-  options: [{ key: "rCycle", label: "Missiles fired since the last Big One", default: 0, min: 0, max: 2 }],
+  options: [{ key: "rCycle", icon: "MissileBarrage#1", label: "Missiles fired since the last Big One", default: 0, min: 0, max: 2 }],
   notes: [
     "Hextech Munitions: attacks deal P.calc.BasicAttackTOOLTIP bonus true damage (affected by crits). The Spellblade part is not modeled.",
-    'Valkyrie: the target is assumed to stand in the fire for 3 of the 5 half-second ticks (W{burn:5} for the full "up to" damage). Special Delivery (the Package) is not modeled.',
-    "Gatling Gun: 16 ticks over 4s; the full armor/MR shred (4 stacks) is applied from the 4th tick and lasts 2s after the spray.",
+    'Valkyrie: the target is assumed to burn for 3 of the 5 half-second ticks, a patch crossed and the second its burn lingers; the step\'s seconds are how long it does, from the cast (W{2s}), at most all 5 for the full "up to" damage. Special Delivery (the Package) is not modeled.',
+    "Gatling Gun: 16 ticks over 4s, for a target kept in the cone all the while by default: the step's seconds are how long it is (E{2s}). The full armor/MR shred (4 stacks) is applied from the 4th tick and lasts 2s after the spray.",
     "Missile Barrage: every third cast is a Big One (counts casts; option rCycle sets the starting point). Ammo recharge is not modeled.",
   ],
   attack: {
@@ -34,6 +34,8 @@ const kit: ChampionKit = {
       // Wiki: Gatling Gun can be cast during the dash.
       attackLockout: W_DASH,
       castLockout: { Q: W_DASH, R: W_DASH },
+      // Not the player's choice but the target's way out of the fire.
+      variableDuration: "target",
       components: [
         {
           id: "burn",
@@ -59,6 +61,8 @@ const kit: ChampionKit = {
         armorReductionFlat: "-dv.ShredMax",
         mrReductionFlat: "-dv.ShredMax",
       },
+      // How long the target is in the cone, which turns with Corki.
+      variableDuration: "target",
       components: [
         {
           id: "spray",

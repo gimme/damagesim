@@ -42,7 +42,9 @@ Combo steps (array form):
 Combo shorthand: "Q W E R P AA AA*3 3AA AA! AA? Q! Q? Q:variant Q{out:1,back:0} E{0.5s} R{3} ignite energize item:rocketbelt wait wait{1.5s}"
   (crits deal their expected value; ! crits every hit of the step that can crit, ? none, follow-up attacks included)
   E{0.5s}: how long a cast lasts where the player chooses it: a channel ended early (Smolder E,
-  Katarina R), a toggle left on (Karthus E), or a charge held (Sion Q{1s}, Varus Q{0s}). R{3}: how
+  Katarina R), a toggle left on (Karthus E), or a charge held (Sion Q{1s}, Varus Q{0s}); or how long
+  the target stays in what it leaves, a zone on the ground or an aura around you (Miss Fortune
+  E{2s}, Morgana W{1s}, Nasus R{15s}), by default what a target usually takes of it. R{3}: how
   many shots Xerath R or Jhin R fires. Q{id:N} sets one component's hits. wait = 1 second.
   energize: makes you Energized, so the next attack (or Voltaic's Galvanize) fires your Energized
   items; the game's Energize charges, mostly from moving, aren't simulated.

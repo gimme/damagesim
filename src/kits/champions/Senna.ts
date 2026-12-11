@@ -22,7 +22,7 @@ const kit: ChampionKit = {
     "Absolution: the first attack/ability hit marks the target for 4s; the next hit consumes it for % current health physical damage. Afterwards the target is immune to marks for 6/5/4s (by level).",
     "Every attack deals an extra 20% AD physical damage (Relic Cannon) and reduces Piercing Darkness cooldown by 1s.",
   ],
-  options: [{ key: "mist", label: "Mist stacks", default: 40, min: 0, max: 400, step: 1, description: "Absolution stacks collected so far." }],
+  options: [{ key: "mist", icon: "P", label: "Mist stacks", default: 40, min: 0, max: 400, step: 1, description: "Absolution stacks collected so far." }],
   buffStacks: { "{e88568f8}": "opt.mist" },
   stats: ({ opt, evalExpr }) => {
     const tiers = Math.floor(opt.mist / evalExpr("P.dv.StacksForBonus"));

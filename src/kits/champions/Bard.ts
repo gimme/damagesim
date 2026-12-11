@@ -22,9 +22,10 @@ const kit: ChampionKit = {
   id: "Bard",
   status: "curated",
   options: [
-    { key: "chimes", label: "Chimes collected", default: 25, min: 0, max: 200, step: 5, description: "Meep damage +6 per 5 Chimes." },
+    { key: "chimes", icon: "P", label: "Chimes collected", default: 25, min: 0, max: 200, step: 5, description: "Meep damage +6 per 5 Chimes." },
     {
       key: "meeps",
+      icon: "P",
       label: "Meeps (max, all ready at start)",
       default: 2,
       min: 0,

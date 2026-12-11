@@ -41,6 +41,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "vigilance",
+      icon: "P",
       label: "Vigilance at start",
       default: 0,
       toggle: true,

@@ -25,7 +25,7 @@ const kit: ChampionKit = {
     "Basic attacks reduce Alpha Strike's cooldown by Q.dv.BasicAttackCDR s.",
     "Meditate (healing/damage reduction) is not modeled.",
   ],
-  options: [{ key: "doubleStrikeStacks", label: "Double Strike stacks at start", default: 0, min: 0, max: 3 }],
+  options: [{ key: "doubleStrikeStacks", icon: "P", label: "Double Strike stacks at start", default: 0, min: 0, max: 3 }],
   hooks: {
     onStart(sim) {
       sim.setCounter("yi:stacks", sim.opt.doubleStrikeStacks ?? 0);

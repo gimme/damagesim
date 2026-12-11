@@ -20,7 +20,7 @@ const kit: ChampionKit = {
     "Javelin Toss deals more the farther it flies: the step's distance (Q{1300u}, by default the target's), from 525 units up to 3.25 times as much at 1300 (wiki).",
     "Hunted (from Javelin Toss / Bushwhack) makes Takedown deal 30% more and refreshes Aspect of the Cougar; Pounce on a Hunted target has its cooldown reduced.",
   ],
-  options: [{ key: "cougar", label: "Start in cougar form", default: 0, min: 0, max: 1, toggle: true }],
+  options: [{ key: "cougar", icon: "R", label: "Start in cougar form", default: 0, min: 0, max: 1, toggle: true }],
   // The cougar attacks in melee.
   attack: { melee: `stacks.${FORM}` },
   abilities: {

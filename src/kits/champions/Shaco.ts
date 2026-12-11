@@ -11,7 +11,16 @@ const kit: ChampionKit = {
     'Option "backstab" (default on): Shaco strikes from behind — Backstab bonus on every attack and on Two-Shiv Poison, and the Deceive attack critically strikes.',
     "Two-Shiv Poison passive (attacks slow while E is off cooldown) is not modeled.",
   ],
-  options: [{ key: "backstab", label: "Attacking from behind", default: 1, toggle: true, description: "Backstab bonus damage and the Deceive backstab crit." }],
+  options: [
+    {
+      key: "backstab",
+      icon: "P",
+      label: "Attacking from behind",
+      default: 1,
+      toggle: true,
+      description: "Backstab bonus damage and the Deceive backstab crit.",
+    },
+  ],
   attack: {
     onHit: [
       {
@@ -78,8 +87,10 @@ const kit: ChampionKit = {
     },
     W: {
       notes: [
-        "Springs once armed (2s), fears, then fires every 0.5s for 5s (wiki); single-target damage per shot. Default 6 shots (~3s of the target staying in range); up to 10.",
+        "Springs once armed (2s), fears, then fires every 0.5s for 5s (wiki); single-target damage per shot. Default 6 shots (~3s of the target staying in range); up to 10, by the step's seconds, from the cast (W{7s} for all of them).",
       ],
+      // How long the target is within the box's range.
+      variableDuration: "target",
       cc: [{ kind: "immobilize", duration: "dv.FearDuration" }],
       // Sprung by the target once armed: it arms over 2s (wiki, ArmTime).
       components: [

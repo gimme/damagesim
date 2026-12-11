@@ -12,7 +12,7 @@ const kit: ChampionKit = {
     "Unraveled Earth stones detonate when Seismic Shove knocks the target through them (E then W within 4s): the stones option sets how many (each one 25% less, max 4).",
     "Weaver's Wall and Rock Surfing deal no damage.",
   ],
-  options: [{ key: "stones", label: "Unraveled Earth stones detonated by W", default: 2, min: 0, max: 4, step: 1 }],
+  options: [{ key: "stones", icon: "E", label: "Unraveled Earth stones detonated by W", default: 2, min: 0, max: 4, step: 1 }],
   abilities: {
     Q: {
       notes: ["Rocks: first instantly, then four more over ~1.5s (≈0.375s apart)."],

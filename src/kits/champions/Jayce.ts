@@ -27,7 +27,7 @@ const kit: ChampionKit = {
     'Option "cannon" picks the starting form (default: Hammer), e.g. "E Q R Q AA E" from cannon (gate-boosted Shock Blast, then hammer).',
     "Shock Blast is boosted (calc.EmpoweredDamage) while an Acceleration Gate is up — assumed to be fired through it.",
   ],
-  options: [{ key: "cannon", label: "Start in Mercury Cannon form", default: 0, toggle: true }],
+  options: [{ key: "cannon", icon: "R", label: "Start in Mercury Cannon form", default: 0, toggle: true }],
   abilities: {
     Q: {
       name: "To the Skies!",
@@ -66,6 +66,9 @@ const kit: ChampionKit = {
       name: "Lightning Field",
       // Lightning Field has no cooldown in the data; 10s at all ranks (wiki). Hyper Charge uses its own.
       cooldown: 10,
+      notes: ["Lightning Field: the target is assumed to stay within it, around Jayce, for all of it; the step's seconds are how long it does (W{2s})."],
+      // How long the target is within the field.
+      variableDuration: "target",
       components: [
         // Lightning Field: calc.Damage over dv.Duration seconds, one tick per second (wiki).
         {
@@ -74,6 +77,7 @@ const kit: ChampionKit = {
           type: "magic",
           amount: "calc.Damage / dv.Duration",
           hits: "dv.Duration",
+          maxHits: "dv.Duration",
           interval: 1,
           delay: 1,
           aoe: true,

@@ -7,8 +7,10 @@ const kit: ChampionKit = {
   abilities: {
     Q: {
       notes: [
-        "Poison ticks 4 times per second. Default exposure = the game's own tooltip estimate (ApproximateTotalDamageTooltip = 4.75s of damage, 19 ticks); override the hit count for longer chases.",
+        "Poison ticks 4 times per second. Default exposure = the game's own tooltip estimate (ApproximateTotalDamageTooltip = 4.75s of damage, 19 ticks); set the seconds the target stays poisoned for longer chases (Q{8s}).",
       ],
+      // A toggle: on, and the target in the trail, for as long as the step says.
+      variableDuration: true,
       components: [
         {
           id: "poison",
@@ -16,6 +18,7 @@ const kit: ChampionKit = {
           type: "magic",
           amount: "calc.DamagePerSecond / dv.TicksPerSecond",
           hits: "round(calc.ApproximateTotalDamageTooltip / calc.DamagePerSecond * dv.TicksPerSecond)",
+          maxHits: "30 * dv.TicksPerSecond",
           interval: "1 / dv.TicksPerSecond",
           dot: true,
           aoe: true,

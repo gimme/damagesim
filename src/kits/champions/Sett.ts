@@ -13,6 +13,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "gritPct",
+      icon: "W",
       label: "Grit stored (% of max)",
       default: 50,
       min: 0,

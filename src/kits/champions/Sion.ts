@@ -11,7 +11,7 @@ const kit: ChampionKit = {
     "Glory in Death (reanimation after dying) is not modeled.",
     'Soul Furnace bonus health from kills is an option ("furnaceHp"); no damage scales with it.',
   ],
-  options: [{ key: "furnaceHp", label: "Soul Furnace bonus health", default: 0, min: 0, max: 2000, step: 5 }],
+  options: [{ key: "furnaceHp", icon: "W", label: "Soul Furnace bonus health", default: 0, min: 0, max: 2000, step: 5 }],
   stats: ({ opt }) => ({ hp: opt.furnaceHp }),
   abilities: {
     Q: {

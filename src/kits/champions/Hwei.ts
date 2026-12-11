@@ -31,6 +31,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "isolated",
+      icon: "HweiQW",
       label: "Target isolated",
       default: 0,
       toggle: true,
@@ -42,11 +43,13 @@ const kit: ChampionKit = {
     "Severing Bolt bonus (isolated option or immobilized target) is assumed to scale linearly with missing health, from calc.Damage to calc.BonusDamage at 0 health.",
     "Signature: a damaging ability marks for P.dv.Duration s; a hit from another ability cast detonates it 0.85s later for P.calc.TotalDamage. Each cast marks or detonates at most once (the detonating cast does not re-mark).",
     "Stirring Lights: the next 3 attacks or ability casts that hit (one charge per cast) deal W.calc.Tooltip_WEOnHitDamage bonus magic damage.",
-    "Molten Fissure: one eruption per target plus the full lava duration; Crushing Maw's pull is treated as a 0.25s displacement (not in the data).",
+    "Molten Fissure: one eruption per target, then 1s in the lava, which slows, by default: the step's seconds are how long the target stays in it (Q:QE{2.75s} for all of it). Crushing Maw's pull is treated as a 0.25s displacement (not in the data).",
   ],
   abilities: {
     Q: {
       defaultVariant: "QQ",
+      // Molten Fissure's lava: not the player's choice but the target's way out of it.
+      variableDuration: "target",
       variants: {
         QQ: {
           label: "Devastating Fire",
@@ -91,7 +94,8 @@ const kit: ChampionKit = {
               label: "Molten Fissure (lava)",
               type: "magic",
               amount: `calc.DamagePerSecond * ${LAVA_TICK}`,
-              hits: `dv.Duration / ${LAVA_TICK}`,
+              hits: `1 / ${LAVA_TICK}`,
+              maxHits: `dv.Duration / ${LAVA_TICK}`,
               interval: LAVA_TICK,
               delay: `0.6 - castTime + ${LAVA_TICK}`,
               travel: "1.2 * reach / castRange",

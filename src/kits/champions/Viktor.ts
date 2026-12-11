@@ -7,7 +7,9 @@ const kit: ChampionKit = {
   notes: [
     'Hex Core upgrades: only Hextech Ray\'s upgrade adds damage (aftershock); option "augE" (default on — usually one of the first upgrades by mid game). Other upgrades only change shields, slows and storm speed.',
   ],
-  options: [{ key: "augE", label: "Hextech Ray upgraded", default: 1, toggle: true, description: "Adds the aftershock 1s after the laser." }],
+  options: [
+    { key: "augE", icon: "ViktorE#1", label: "Hextech Ray upgraded", default: 1, toggle: true, description: "Adds the aftershock 1s after the laser." },
+  ],
   abilities: {
     Q: {
       notes: ['The next attack within 4s (tooltip) deals the listed magic damage instead of normal attack damage and cannot crit (wiki). Write "Q AA".'],
@@ -46,7 +48,11 @@ const kit: ChampionKit = {
       ],
     },
     R: {
-      notes: ["Initial burst plus 6 bolts, one per second, for a target that stays in the storm (it follows champions it damaged). Use R{bolt:N} for fewer."],
+      notes: [
+        "Initial burst, then a bolt a second for a target that stays in the storm, which follows the champion it damaged: 3 of its 6 by default, one that gets away from it; the step's seconds are how long it stays (R{6s} for all of them).",
+      ],
+      // Not the player's choice but the target's way out of the storm.
+      variableDuration: "target",
       components: [
         { id: "burst", label: "Arcane Storm", type: "magic", amount: "calc.InitialBurstDamage", aoe: true },
         {
@@ -56,7 +62,8 @@ const kit: ChampionKit = {
           amount: "calc.SubsequentBurstDamage",
           aoe: true,
           dot: true,
-          hits: "dv.MaxTicks",
+          hits: 3,
+          maxHits: "dv.MaxTicks",
           interval: "dv.TickCadence",
           delay: "dv.TickCadence",
         },

@@ -8,7 +8,7 @@ const kit: ChampionKit = {
     'Phenomenal Evil: "stacks" option = stacks at combo start (1 AP each); each ability cast that hits adds a stack during the combo.',
     "Dark Matter has no cooldown in the game data (it is driven by the passive): the kit sets 8s minus 10% per 50 stacks (then ability haste).",
   ],
-  options: [{ key: "stacks", label: "Phenomenal Evil stacks", default: 100, min: 0, max: 2000, step: 1 }],
+  options: [{ key: "stacks", icon: "P", label: "Phenomenal Evil stacks", default: 100, min: 0, max: 2000, step: 1 }],
   stats: ({ opt, evalExpr }) => ({ ap: opt.stacks * evalExpr("P.calc.APPerStack") }),
   abilities: {
     Q: {

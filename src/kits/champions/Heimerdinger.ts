@@ -19,6 +19,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "turretTime",
+      icon: "Q",
       label: "Turret uptime on target (s)",
       default: 5,
       min: 0,

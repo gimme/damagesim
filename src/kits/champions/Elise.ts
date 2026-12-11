@@ -35,9 +35,10 @@ const kit: ChampionKit = {
   status: "curated",
   attack: { melee: `buff.${spiderForm.id}` },
   options: [
-    { key: "spider", label: "Start in Spider Form", default: 0, toggle: true },
+    { key: "spider", icon: "R", label: "Start in Spider Form", default: 0, toggle: true },
     {
       key: "spiderlings",
+      icon: "P",
       label: "Spiderlings",
       default: 3,
       min: 0,

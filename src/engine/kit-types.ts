@@ -330,8 +330,15 @@ export interface AbilitySpec {
    * out of range) or leaves the toggle on (Karthus E). A combo step sets its seconds after the cast
    * time (`E{0.5s}`): its repeating hits land within them, up to their maxHits, and its lockout
    * ends with them. By default it lasts its lockout, or as long as its hits take.
+   *
+   * `'target'`: the target chooses, by staying in what the cast leaves or walking out of it: a zone on
+   * the ground (Miss Fortune's Make It Rain), an aura around the champion (Hecarim's Spirit of
+   * Dread), what follows the target as it moves (Yunara W's bead). The step's seconds are how long the
+   * target is in it, from the cast time's end: its repeating hits land within them, up to their
+   * maxHits, and a later hit doesn't. The cast itself goes on: its lockouts are as they are. By
+   * default as long as its hits take, so `hits` is what a target usually takes of it.
    */
-  variableDuration?: boolean;
+  variableDuration?: boolean | "target";
   /** The most seconds a variableDuration cast lasts after its cast time (default: its lockout, else as long as its hits' maxHits take). */
   maxDuration?: Expr;
   /** The fewest seconds, when it can't be ended sooner (a recast allowed after 0.5s); never less than until its first hit is fired. */
@@ -405,6 +412,12 @@ export interface KitOption {
   toggle?: boolean;
   /** The item it stands for, whose icon it's shown by in place of the champion's (Gangplank's upgrades, bought as items). */
   item?: number;
+  /**
+   * What it's shown by in place of the champion's icon: the ability it's a parameter of, by its slot
+   * ('P', 'Q'…), with that ability's icon as its key shows it; or a spell of the champion's, named as
+   * AbilitySpec.icon names one ('JayceStanceHtG', 'KarmaQ#1').
+   */
+  icon?: string;
   description?: string;
 }
 

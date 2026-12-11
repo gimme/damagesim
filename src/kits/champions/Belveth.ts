@@ -29,6 +29,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "lavender",
+      icon: "P",
       label: "Lavender stacks",
       default: 20,
       min: 0,

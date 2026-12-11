@@ -678,6 +678,60 @@ test("the components, every one with their setting; one bought, what's built fro
   );
 });
 
+test("in place of an item, what's built from another of the build's is ranked too, bought in that one's place as well", async ({ ui }) => {
+  const { step } = ui;
+  const { card, rows, names, caption, build } = parts(ui);
+  const row = (name: string) => rows.filter({ has: ui.page.locator(".iv-name", { hasText: name }) });
+
+  // Talon with a Serrated Dirk and Black Cleaver, ranked in place of the Cleaver.
+  await step(
+    "load a Serrated Dirk and Black Cleaver, in place of the Cleaver, every item shown: Youmuu's Ghostblade among them, from the Dirk",
+    async () => {
+      await ui.open({ champion: "Talon", level: 11, items: [3134, 3071, null, null, null, null], replace: 3071, combo: "W E Q AA R AA" });
+      await card.getByRole("button", { name: "Show more" }).click();
+    },
+    async () => {
+      await expect(caption).toHaveText("In place of Black Cleaver");
+      expect(await names()).toContain("Youmuu's Ghostblade");
+      await expect(row("Youmuu's Ghostblade").getByRole("button")).toHaveAttribute(
+        "aria-label",
+        /^Buy Youmuu's Ghostblade in place of Black Cleaver and Serrated Dirk/,
+      );
+      // One not built from the Dirk, in place of the Cleaver alone; the Cleaver itself, as the current one.
+      await expect(row("Eclipse").getByRole("button")).toHaveAttribute("aria-label", /^Buy Eclipse in place of Black Cleaver($|,)/);
+      await expect(row("Black Cleaver")).toHaveAttribute("aria-current", "true");
+    },
+  );
+  await step(
+    "hover its bar: 1,800g, from the Dirk",
+    () => row("Youmuu's Ghostblade").locator(".iv-track").hover(),
+    () => expect(ui.tooltip).toContainText("Youmuu's Ghostblade · 1,800g, from Serrated Dirk"),
+  );
+  await step(
+    "buy it: in the Dirk's place, the Cleaver gone; the next item ranked",
+    async () => {
+      await ui.unhover();
+      await row("Youmuu's Ghostblade").click();
+    },
+    async () => {
+      expect(await build()).toEqual(["Youmuu's Ghostblade", null, null, null, null, null]);
+      await expect(caption).toHaveText("Next item");
+    },
+  );
+  await step(
+    "a Dirk and Youmuu's Ghostblade, in place of the Ghostblade: it's the current one, at its whole price beside the Dirk",
+    async () => {
+      // Every item still shown.
+      await ui.open({ champion: "Talon", level: 11, items: [3134, 3142, null, null, null, null], replace: 3142, combo: "W E Q AA R AA" });
+      await row("Youmuu's Ghostblade").locator(".iv-track").hover();
+    },
+    async () => {
+      await expect(row("Youmuu's Ghostblade")).toHaveAttribute("aria-current", "true");
+      await expect(ui.tooltip).toContainText("Youmuu's Ghostblade · 2,800g (current)");
+    },
+  );
+});
+
 test("the items left out follow the tier 3 boots setting, the components among them shown with theirs; a component the build has, ranked again", async ({
   ui,
 }) => {

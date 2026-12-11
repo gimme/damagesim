@@ -20,7 +20,15 @@ const kit: ChampionKit = {
     "Soul Ignition's self-damage and healing are not modeled.",
   ],
   options: [
-    { key: "sealedStacks", label: "Sealed champions (R stacks)", default: 0, min: 0, max: 50, description: "Permanent Purgatory execute-threshold stacks." },
+    {
+      key: "sealedStacks",
+      icon: "R",
+      label: "Sealed champions (R stacks)",
+      default: 0,
+      min: 0,
+      max: 50,
+      description: "Permanent Purgatory execute-threshold stacks.",
+    },
   ],
   buffStacks: { "{b5c3348f}": "opt.sealedStacks" },
   attack: {

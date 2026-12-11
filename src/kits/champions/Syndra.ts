@@ -19,6 +19,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "splinters",
+      icon: "P",
       label: "Splinters of Wrath",
       default: 60,
       min: 0,
@@ -28,6 +29,7 @@ const kit: ChampionKit = {
     },
     {
       key: "extraSpheres",
+      icon: "R",
       label: "Extra Dark Spheres on the field for R",
       default: 0,
       min: 0,

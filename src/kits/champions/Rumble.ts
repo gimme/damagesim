@@ -16,9 +16,9 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     'Heat is not tracked: use Q:dz / E:dz for Danger Zone casts (×1.5), and "P" to start Overheat (attack speed + on-hit magic damage for 4s).',
-    "Flamespitter: 12 ticks over 3s against a target that stays in the cone.",
+    "Flamespitter: 12 ticks over 3s against a target that stays in the cone, by default all the while: the step's seconds are how long it does (Q{1.5s}).",
     "Electro Harpoon: 2 charges (engine ammo); the second harpoon on a target slowed by the first applies the enhanced MR shred.",
-    "The Equalizer: full trail duration (18 ticks over 4.5s, matching the game's TotalDamage) by default; set R{burn:N} for shorter exposure.",
+    "The Equalizer: the target burns for 2s by default (8 ticks), walking out of the fire slowed, with the second its burn lingers; the step's seconds are how long it does, from the cast (R{3.5s}), at most the full trail duration (18 ticks over 4.5s, matching the game's TotalDamage).",
   ],
   abilities: {
     P: {
@@ -36,6 +36,8 @@ const kit: ChampionKit = {
       components: [],
     },
     Q: {
+      // How long the target is in the cone, which turns with Rumble.
+      variableDuration: "target",
       components: [
         {
           id: "flame",
@@ -43,6 +45,7 @@ const kit: ChampionKit = {
           type: "magic",
           amount: "(calc.FlatDamage + dv.HealthDamage * target.maxHp) / dv.TotalTicks",
           hits: "dv.TotalTicks",
+          maxHits: "dv.TotalTicks",
           interval: "dv.TickRate",
           delay: "dv.TickRate",
           aoe: true,
@@ -59,6 +62,7 @@ const kit: ChampionKit = {
               type: "magic",
               amount: "(calc.EmpoweredDamage + calc.EmpoweredHealth * target.maxHp) / dv.TotalTicks",
               hits: "dv.TotalTicks",
+              maxHits: "dv.TotalTicks",
               interval: "dv.TickRate",
               delay: "dv.TickRate",
               aoe: true,
@@ -85,13 +89,15 @@ const kit: ChampionKit = {
     R: {
       notes: ["The rocket line is assumed drawn from Rumble through the target; the trail burns every 0.25s."],
       cc: [{ kind: "slow", duration: "dv.TrailDuration" }],
+      // Not the player's choice but the target's way out of the fire.
+      variableDuration: "target",
       components: [
         {
           id: "burn",
           label: "The Equalizer",
           type: "magic",
           amount: "calc.DamagePerSecond * dv.TickRate",
-          hits: "dv.TrailDuration / dv.TickRate",
+          hits: "2 / dv.TickRate",
           maxHits: "dv.TrailDuration / dv.TickRate",
           interval: "dv.TickRate",
           // Wiki: the barrage starts 0.5833s after the cast and is laid along the path at the vector's

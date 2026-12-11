@@ -10,6 +10,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "dismounted",
+      icon: "P",
       label: "Dismounted",
       default: 0,
       toggle: true,

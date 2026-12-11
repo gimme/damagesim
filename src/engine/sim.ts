@@ -7,7 +7,7 @@ import { evalCalcNode, STAT, type CalcEnv } from "./calc.ts";
 import { compile, type Resolver } from "./expr.ts";
 import { computeStats, emptyMods, hasteCooldown, itemStatsToMods, mergeMods, type Stats, type StatMods, GAME } from "./stats.ts";
 import { effectiveResist, resistMultiplier, type DamageType } from "./damage.ts";
-import type { AbilitySpec, BuffSpec, ChampionKit, ComponentSpec, DebuffSpec, Expr, MarkSpec, VariantSpec } from "./kit-types.ts";
+import type { AbilitySpec, BuffSpec, ChampionKit, ComponentSpec, DebuffSpec, Expr, KitOption, MarkSpec, VariantSpec } from "./kit-types.ts";
 import {
   addOnHitRepeat,
   DISTANCE,
@@ -91,12 +91,13 @@ export interface Scenario {
 
 /**
  * What a combo step sets about a cast, where the player chooses it: the seconds it lasts after its
- * cast time (AbilitySpec.variableDuration), the seconds it's held to charge (charge), how many of
- * its hits it fires (variableCount), or how far the target stands for it (variableDistance). By
- * default `value`, at most `max`.
+ * cast time (AbilitySpec.variableDuration), or the target stays in what it leaves (`stays`, its
+ * 'target'), the seconds it's held to charge (charge), how many of its hits it fires
+ * (variableCount), or how far the target stands for it (variableDistance). By default `value`, at
+ * most `max`.
  */
 export interface CastSetting {
-  kind: "lasts" | "held" | "count" | "distance";
+  kind: "lasts" | "stays" | "held" | "count" | "distance";
   value: number;
   /** The least that does something: the first hit, the earliest release, one shot. */
   min: number;
@@ -128,7 +129,7 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
 /** Why a step's number became `set`: "… lasts 0.1s to 1.25s, so E{5s} lasts 1.25s", "… fires whole shots, so R{2.5} fires 3". */
 function settingWarning(label: string, step: AbilityStep, s: CastSetting, asked: number, set: number) {
   if (s.kind === "distance") return `${label} reaches ${s.min} to ${s.max} units, so ${formatCombo([step])} is cast at ${set}`;
-  const verb = s.kind === "lasts" ? "lasts" : s.kind === "held" ? "is held" : "fires";
+  const verb = s.kind === "lasts" ? "lasts" : s.kind === "stays" ? "hits for" : s.kind === "held" ? "is held" : "fires";
   const within = asked >= s.min && asked <= s.max;
   const range = s.kind !== "count" ? `${s.min}s to ${s.max}s` : within ? `whole ${s.unit}` : `${s.min} to ${s.max} ${s.unit}`;
   return `${label} ${verb} ${range}, so ${formatCombo([step])} ${verb} ${set}${s.kind === "count" ? "" : "s"}`;
@@ -2072,6 +2073,23 @@ export class Sim {
     return spec.icon ? this.castIcon(slot, spec, undefined, this.spellFor(slot, spec)) : this.champ.abilityIcons[slot];
   }
 
+  /**
+   * What a parameter of the kit's is shown by (KitOption.icon): the ability it belongs to, with its
+   * icon as its key shows it and its name, or the spell it names, under that spell's name (the
+   * parameter's own where the data has none for it: Aphelios's weapons); nothing where it names none,
+   * or one the champion hasn't. The icon is a path under CommunityDragon's game folder.
+   */
+  optionMark(o: KitOption): { slot?: Slot; icon?: string; name: string } | undefined {
+    if (!o.icon) return undefined;
+    const slot = (["P", "Q", "W", "E", "R"] as Slot[]).find((s) => s === o.icon);
+    if (slot) return { slot, icon: this.slotIcon(slot), name: slot === "P" ? (this.abilitySpec("P").name ?? this.champ.passive.name) : this.slotName(slot) };
+    const [script, at] = o.icon.split("#");
+    const spell = this.findSpell(script);
+    if (!spell) return undefined;
+    const named = !spell.name.includes("{{") && spell.name !== spell.scriptName;
+    return { icon: spell.icons?.[Math.round(at ? this.evalExpr(at, { slot: "P" }) : 0)] ?? spell.icons?.[0], name: named ? spell.name : o.label };
+  }
+
   /** The variant cast in place of the ability in the state it's in now (VariantSpec.when). */
   private stateVariant(spec: AbilitySpec, slot: Slot): string | undefined {
     return Object.entries(spec.variants ?? {}).find(([, v]) => v.when !== undefined && this.evalExpr(v.when, { slot }))?.[0];
@@ -2111,7 +2129,9 @@ export class Sim {
     }
     if (!spec.variableDuration) return null;
     const repeating = this.repeating(comps, ctx);
-    const lockout = variant?.lockout ?? spec.lockout;
+    // The target's stay in what the cast leaves isn't the cast's own length: its lockout aside.
+    const stays = spec.variableDuration === "target";
+    const lockout = stays ? undefined : (variant?.lockout ?? spec.lockout);
     // Nothing for its seconds to end: a variant without the repeating hits (Yunara's Arc of Ruin).
     if (!repeating.length && lockout === undefined) return null;
     // Its lockout, or as long as its repeating hits take: by default, and at most; at least until
@@ -2130,7 +2150,7 @@ export class Sim {
     const min = Math.max(Number.isFinite(first) ? first : 0, spec.minDuration !== undefined ? this.evalExpr(spec.minDuration, ctx) : 0);
     // Up to the hundredth, so that typed back they still cover every hit.
     const up = (x: number) => Math.max(0, Math.ceil(x * 100 - 1e-6) / 100);
-    return { kind: "lasts", value: up(seconds), min: Math.min(up(min), up(seconds)), max: up(Math.max(seconds, max)), unit: "s" };
+    return { kind: stays ? "stays" : "lasts", value: up(seconds), min: Math.min(up(min), up(seconds)), max: up(Math.max(seconds, max)), unit: "s" };
   }
 
   /** A cast's repeating hits (components with an interval): by default and at most, when the first
@@ -2382,13 +2402,15 @@ export class Sim {
     const end = start + castTime;
     const lockExpr = variant?.lockout ?? spec.lockout;
     const lockout = lockExpr !== undefined ? this.evalExpr(lockExpr, ectx) : 0;
-    this.freeAt = span !== undefined && lockExpr !== undefined ? end + span : Math.max(end, start + lockout);
+    // The seconds a step sets end the cast, unless they're the target's stay in what it leaves.
+    const ended = setting?.kind === "stays" ? undefined : span;
+    this.freeAt = ended !== undefined && lockExpr !== undefined ? end + ended : Math.max(end, start + lockout);
     if (resets) {
       this.attackReadyAt = this.freeAt;
       this.resetAttackTimerCooldowns(this.freeAt);
     }
     // A cast ended early (R{1s}) ends its lockouts with it.
-    const until = (e: Expr) => Math.min(start + this.evalExpr(e, ectx), span !== undefined ? end + span : Infinity);
+    const until = (e: Expr) => Math.min(start + this.evalExpr(e, ectx), ended !== undefined ? end + ended : Infinity);
     const attackLock = variant?.attackLockout ?? spec.attackLockout;
     if (attackLock !== undefined) this.lockAttacks(until(attackLock));
     const castLock = variant?.castLockout ?? spec.castLockout;

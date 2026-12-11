@@ -89,6 +89,7 @@ function StepNumber({
 
 const SETTING_TITLE: Record<CastSetting["kind"], string> = {
   lasts: "How long it lasts, in seconds",
+  stays: "How long the target stays in it, in seconds",
   held: "How long it charges, in seconds",
   count: "How many it fires",
   distance: "How far the target stands, in units",

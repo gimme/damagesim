@@ -12,9 +12,9 @@ const kit: ChampionKit = {
     "Last Rites heal, graves and Awakening recast are not modeled.",
   ],
   options: [
-    { key: "ghouls", label: "Mist Walkers attacking (from graves)", default: 2, min: 0, max: 4, step: 1 },
-    { key: "ghoulAttacks", label: "Attacks per Mist Walker", default: 3, min: 0, max: 20, step: 1 },
-    { key: "maidenAttacks", label: "Maiden attacks", default: 5, min: 0, max: 30, step: 1 },
+    { key: "ghouls", icon: "P", label: "Mist Walkers attacking (from graves)", default: 2, min: 0, max: 4, step: 1 },
+    { key: "ghoulAttacks", icon: "P", label: "Attacks per Mist Walker", default: 3, min: 0, max: 20, step: 1 },
+    { key: "maidenAttacks", icon: "R", label: "Maiden attacks", default: 5, min: 0, max: 30, step: 1 },
   ],
   abilities: {
     Q: {

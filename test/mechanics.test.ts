@@ -16,6 +16,7 @@ await loadAllKits();
 const dummy = { maxHp: 5000, armor: 0, mr: 0 };
 const bySource = (r: ReturnType<typeof simulate>, src: string) => r.events.filter((e) => e.source === src);
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b));
+const near2 = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
 
 test("Press the Attack: proc on the 3rd attack, +8% to later damage but not the trigger", () => {
   const r = simulate(data, { champion: "Garen", level: 11, runes: ["Press the Attack"], combo: "AA*4", target: dummy });
@@ -301,10 +302,69 @@ test("Yunara's W bead lingers on the target for the step's seconds: by default o
   // Its 1150 range at 150 units/s, then the 1s linger there, however far the target stands.
   for (const distance of [100, 550, 1000]) {
     const sim = new Sim(data, { champion: "Yunara", level: 11, combo: [], options: { distance } });
-    assert.deepEqual(sim.castSetting({ slot: "W" }), { kind: "lasts", value: 1.5, min: 0, max: 8.5, unit: "s" });
+    assert.deepEqual(sim.castSetting({ slot: "W" }), { kind: "stays", value: 1.5, min: 0, max: 8.5, unit: "s" });
   }
   assert.equal(ticks("W{10s}"), 34);
   assert.equal(yunara("W{4s} AA").timeline[1].start, yunara("W AA").timeline[1].start, "Yunara acts while it lingers");
+});
+
+test("A zone or an aura is on the target for the step's seconds: by default what one usually takes of it, at most all of it, and the cast goes on", () => {
+  const run = (champion: string, combo: string) => simulate(data, { champion, level: 11, combo, target: dummy });
+  const hits = (champion: string, combo: string, label: string) => run(champion, combo).events.filter((e) => e.label === label).length;
+  const setting = (champion: string, slot: "Q" | "W" | "E" | "R") => new Sim(data, { champion, level: 11, combo: [] }).castSetting({ slot });
+  // Make It Rain: 1s of its 2s by default, a tick every 0.25s.
+  assert.deepEqual(setting("MissFortune", "E"), { kind: "stays", value: 1, min: 0.25, max: 2, unit: "s" });
+  assert.equal(hits("MissFortune", "E", "Make It Rain"), 4);
+  assert.equal(hits("MissFortune", "E{2s}", "Make It Rain"), 8);
+  assert.equal(hits("MissFortune", "E{0.25s}", "Make It Rain"), 1);
+  const past = run("MissFortune", "E{5s}");
+  assert.equal(past.events.length, 8);
+  assert.ok(past.warnings.some((w) => /Make It Rain hits for 0\.25s to 2s, so E\{5s\} hits for 2s/.test(w)));
+  // Cannon Barrage: the first two clusters of three waves by default, every one at most.
+  assert.equal(hits("Gangplank", "R", "Cannonball wave"), 6);
+  assert.equal(hits("Gangplank", "R{7s}", "Cannonball wave"), 12);
+  assert.equal(hits("Gangplank", "R{0.75s}", "Cannonball wave"), 2, "the first cluster's third wave lands after it's out");
+  // The field of Mel's orb as it passes over the target it roots; a pool under one Morgana rooted.
+  assert.equal(hits("Mel", "E", "Solar Snare (area)"), 6);
+  assert.equal(hits("Mel", "E{0s}", "Solar Snare (area)"), 0);
+  assert.equal(hits("Morgana", "W", "Tormented Shadow"), 5);
+  // An aura that goes with the champion: all of it by default; 5s of one that lasts 15.
+  assert.equal(hits("Hecarim", "W", "Spirit of Dread"), hits("Hecarim", "W{4s}", "Spirit of Dread"));
+  assert.ok(hits("Hecarim", "W{2s}", "Spirit of Dread") < hits("Hecarim", "W", "Spirit of Dread"));
+  assert.equal(hits("Nasus", "R", "Fury of the Sands"), 10);
+  assert.equal(hits("Nasus", "R{15s}", "Fury of the Sands"), 30);
+  // The cast's own lockout stays: Vladimir is in his pool for its 2s, wherever the target is.
+  assert.equal(hits("Vladimir", "W{0.5s}", "Sanguine Pool"), 2);
+  assert.equal(run("Vladimir", "W{0.5s} AA").timeline[1].start, run("Vladimir", "W AA").timeline[1].start);
+  // A hit after the target is gone doesn't land: Dr. Mundo's detonation.
+  assert.equal(hits("DrMundo", "W", "Heart Zapper (detonation)"), 1);
+  assert.equal(hits("DrMundo", "W{1s}", "Heart Zapper (detonation)"), 0);
+  // A spin the player ends is the cast's: Garen attacks again as it ends, after a second at the soonest.
+  assert.deepEqual(setting("Garen", "E"), { kind: "lasts", value: 3, min: 1, max: 3, unit: "s" });
+  assert.ok(run("Garen", "E{1.5s} AA").timeline[1].start < run("Garen", "E AA").timeline[1].start);
+});
+
+test("Yunara's R resets her attack unless Q is active, cuts W's cooldown and resets E's, as it starts and as it ends", () => {
+  const yunara = (combo: string) => simulate(data, { champion: "Yunara", level: 16, combo, target: dummy });
+  const starts = (combo: string) => yunara(combo).timeline.map((t) => t.start);
+  const sim = new Sim(data, { champion: "Yunara", level: 16, combo: [] });
+  const cut = sim.evalExpr("R.dv.RW_CDR", { slot: "R" });
+  // W's remaining cooldown as R is cast, less the data's share of it.
+  const [w, r, ruin] = starts("W R W");
+  const ready = w + 10;
+  near2(ruin, r + (ready - r) * (1 - cut));
+  // E's is reset: Untouchable Shadow at once.
+  const dash = starts("E R E");
+  near2(dash[2], dash[1]);
+  // The attack timer: reset by R as by Q, unless Q is active already.
+  const [, viaR, afterR] = starts("AA R AA");
+  near2(afterR, viaR);
+  const [, , q, afterQ] = starts("Q AA R AA");
+  assert.ok(afterQ > q + 0.1, "no second reset while Q is active");
+  // As the state ends: W's cooldown is cut again, and E's reset.
+  const state = sim.evalExpr("R.dv.Buff_Duration", { slot: "R" });
+  const late = starts(`R wait{${state - 1}s} W wait{1.5s} W`);
+  assert.ok(late[4] < late[2] + 10 - 1, "Arc of Judgment sooner than Arc of Ruin's 10s");
 });
 
 test("Yunara's W and E cast Arc of Ruin and Untouchable Shadow while Transcendent State lasts", () => {
@@ -418,6 +478,28 @@ test("Yunara's Q and Samira's R show the HUD's icon once they can be cast, not t
       r.bySource.some((s) => s.source === slot && file(s.icon) === icon),
       `${champion} ${slot}`,
     );
+  }
+});
+
+test("A kit's parameter is shown by the ability it belongs to, a spell's icon or its item, never the champion's face", () => {
+  const file = (p?: string) => p?.split("/").pop();
+  const mark = (champion: string, key: string, options: Record<string, number> = {}) => {
+    const sim = new Sim(data, { champion, level: 16, combo: [], options });
+    return sim.optionMark(getKit(data.champions[champion]).options!.find((o) => o.key === key)!);
+  };
+  // An ability's, as its key shows it, under its name; the passive's too.
+  assert.deepEqual(mark("Nasus", "stacks"), { slot: "Q", icon: data.champions.Nasus.abilityIcons.Q, name: "Siphoning Strike" });
+  assert.deepEqual(mark("Vex", "doom"), { slot: "P", icon: data.champions.Vex.abilityIcons.P, name: data.champions.Vex.passive.name });
+  // A spell's, one of its icons: the evolved Icathian Rain's; Aphelios's weapon by the option, under the parameter's own name.
+  assert.equal(file(mark("Kaisa", "evolvedQ")?.icon), "kaisa_q2.png");
+  assert.equal(mark("Kaisa", "evolvedQ")?.name, "Icathian Rain");
+  assert.equal(file(mark("Aphelios", "weapon")?.icon), "calibrum_m.png");
+  assert.equal(file(mark("Aphelios", "weapon", { weapon: 4 })?.icon), "infernum_m.png");
+  assert.equal(mark("Aphelios", "weapon")?.name, "Main-hand weapon");
+  // Every one has an icon that resolves, or the item it stands for.
+  for (const id of curatedChampionIds()) {
+    const sim = new Sim(data, { champion: id, level: 16, combo: [] });
+    for (const o of getKit(data.champions[id]).options ?? []) assert.ok(o.item ? data.items[o.item] : sim.optionMark(o)?.icon, `${id} ${o.key}`);
   }
 });
 
@@ -666,8 +748,8 @@ test("Damage over time shares the cast instance that started it: no Electrocute 
     assert.equal(bySource(simulate(data, { champion, level: 18, runes: ["Electrocute"], combo, target: dummy }), "rune:8112").length, 0, champion);
   // Tormented Shadow's first tick (2 stacks) + ticks within 4s of it (no more): 2 × 4 adaptive at
   // level 18; a tick 4s or more after the first stacks again.
-  assert.equal(maxAdaptive("Morgana", "W", 4), 8);
-  assert.equal(maxAdaptive("Morgana", "W"), 16);
+  assert.equal(maxAdaptive("Morgana", "W{5s}", 4), 8);
+  assert.equal(maxAdaptive("Morgana", "W{5s}"), 16);
   // Darius's bleed is proc damage: his attack's 2 stacks only.
   assert.equal(maxAdaptive("Darius", "AA"), 8);
 });

@@ -17,7 +17,7 @@ const kit: ChampionKit = {
     "Last Breath requires an airborne target (Q:tornado). Its bonus armor penetration (crits only) is applied to all physical damage weighted by crit chance (exact at 100% crit).",
     "Flow shield (Resolve) is not modeled.",
   ],
-  options: [{ key: "eStacks", label: "Sweeping Blade stacks before the champion dash", default: 0, min: 0, max: 4, step: 1 }],
+  options: [{ key: "eStacks", icon: "E", label: "Sweeping Blade stacks before the champion dash", default: 0, min: 0, max: 4, step: 1 }],
   attack: { critMultiplier: "critDamage * P.dv.CritDamageMod" },
   stats: ({ evalExpr }) => ({
     critChanceMult: [1 + evalExpr("P.dv.CritChanceMultiplier")],

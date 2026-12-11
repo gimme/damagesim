@@ -31,7 +31,7 @@ const kit: ChampionKit = {
     "Hyper (Mini only): every third attack or ability hit (one per cast) deals W.calc.MiniTotalDamage + W.dv.MiniPercentHPDamage max health magic damage.",
     "Boomerang Throw: a single target is hit once (each enemy only once per throw).",
   ],
-  options: [{ key: "mega", label: "Start as Mega Gnar", default: 0, toggle: true }],
+  options: [{ key: "mega", icon: "P", label: "Start as Mega Gnar", default: 0, toggle: true }],
   stats: ({ evalExpr }) => ({
     attackSpeed: evalExpr("P.calc.TotalAS"),
     range: evalExpr("P.calc.TotalAttackRange"),

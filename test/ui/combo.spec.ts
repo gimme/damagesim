@@ -560,6 +560,35 @@ test("variants, numbers and refits", async ({ ui }) => {
       await expect(seconds).toHaveCount(0);
     },
   );
+  // A zone's seconds are how long the target stays in it, the default what one usually takes of it.
+  const rain = number("E seconds");
+  await step(
+    "Miss Fortune, Q E typed: E's seconds, 1 of Make It Rain's 2 by default",
+    async () => {
+      await pickChampion(ui, "miss fortune");
+      await type("Q E");
+    },
+    async () => {
+      await expect(rain).toHaveValue("");
+      await expect(rain).toHaveAttribute("placeholder", "1");
+      await expect(rain).toHaveAttribute("max", "2");
+      await expect(card.locator(".step-number")).toHaveAttribute("title", "How long the target stays in it, in seconds: 0.25 to 2");
+    },
+  );
+  let rained = 0;
+  await step(
+    "E seconds 2, Enter: all of it, more damage",
+    async () => {
+      rained = await ui.total();
+      await rain.fill("2");
+      await rain.press("Enter");
+    },
+    async () => {
+      expect(await steps()).toEqual(["Q", "E{2s}"]);
+      expect(await ui.total()).toBeGreaterThan(rained);
+    },
+  );
+  await step("on to Zed", () => pickChampion(ui, "zed"));
   let keys = 0;
   await step(
     "Profane Hydra bought: a key for its active",

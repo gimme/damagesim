@@ -13,13 +13,14 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     "Colossal Smash: when off cooldown (P.calc.PassiveCooldownModified), the next attack deals P.calc.TotalDamage magic damage instead of its normal damage (the AD part can crit). Each ability cast that hits cuts the cooldown by P.dv.ChargeRatePerHit s.",
-    "Winds of War: a single target is assumed to be hit by one windblast, then to stand in the tornado for its full duration.",
+    "Winds of War: a single target is assumed to be hit by one windblast, then to stand in the tornado, which is small and doesn't slow, for 1s (2 of its Q.dv.TornadoTicks ticks): the step's seconds are how long it does (Q{2s} for all of them).",
     "Shield of Durand defaults to a full charge (1.25s: max damage and taunt); set the seconds held (W{0.5s}) for less.",
   ],
   abilities: {
     Q: {
       // The windblasts fly to the target at their speed and form the tornado there, which ticks
-      // every 0.5s (wiki).
+      // every 0.5s (wiki). Not the player's choice but the target's way out of it.
+      variableDuration: "target",
       components: [
         { id: "windblast", label: "Windblast", type: "magic", amount: "calc.QMissileDamage", aoe: true, travel: true },
         {
@@ -27,7 +28,8 @@ const kit: ChampionKit = {
           label: "Tornado",
           type: "magic",
           amount: "calc['{85f4c0e9}'] / 100 * target.maxHp",
-          hits: "dv.TornadoTicks",
+          hits: 2,
+          maxHits: "dv.TornadoTicks",
           interval: "dv.SuperQDuration / dv.TornadoTicks",
           delay: "dv.SuperQDuration / dv.TornadoTicks",
           travel: true,

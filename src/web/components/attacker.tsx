@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { DATA, castIcon, championIcon, itemIcon } from "../data.ts";
-import { ChampIcon, Icon, sourceMark } from "./icons.tsx";
+import { Icon, sourceMark } from "./icons.tsx";
 import { ChampionPicker } from "./pickers.tsx";
 import { ItemTip, Markup, RuneTip, useHoverCard } from "./hover.tsx";
 import { Card, fmt } from "./common.tsx";
@@ -170,27 +170,36 @@ function OptionsEditor({ state, set, sim }: { state: UIState; set: Set; sim: Sim
   // Each parameter once, with everything in the scenario that reads it: your HP can matter to Olaf,
   // Last Stand and Overlord's Bloodmail at once.
   // Where the target stands matters to every champion's missiles and dashes.
-  const declared: { o: KitOption; id: string; name: string }[] = [
-    // One that stands for an item (Gangplank's upgrades) is shown by its icon and its own name.
-    ...(kit.options ?? []).map((o) => (o.item ? { o, id: `upgrade:${o.item}`, name: o.label } : { o, id: "kit", name: champ.name })),
-    { o: DISTANCE, id: "kit", name: champ.name },
-    ...(sim?.effects ?? []).flatMap((e: Effect) => (e.options ?? []).map((o) => ({ o, id: e.id, name: e.label }))),
+  type Source = { id: string; name: string; icon: string };
+  const own = { id: "kit", name: champ.name, icon: championIcon(state.champion) };
+  const declared: ({ o: KitOption } & Source)[] = [
+    // The kit's: one that stands for an item (Gangplank's upgrades) is shown by its icon and its own
+    // name, one of an ability's by that ability's icon and name (KitOption.icon), else by the champion's.
+    ...(kit.options ?? []).map((o) => {
+      if (o.item) return { o, id: `upgrade:${o.item}`, name: o.label, icon: itemIcon(o.item) };
+      const mark = sim?.optionMark(o);
+      return mark?.icon ? { o, id: `ability:${o.icon}`, name: mark.name, icon: castIcon(state.champion, mark.slot ?? "P", mark.icon) } : { o, ...own };
+    }),
+    { o: DISTANCE, ...own },
+    ...(sim?.effects ?? []).flatMap((e: Effect) =>
+      (e.options ?? []).map((o) => ({ o, id: e.id, name: e.label, icon: sourceMark(e.id, e.label, state.champion).icon })),
+    ),
   ];
-  const opts = new Map<string, { o: KitOption; sources: { id: string; name: string }[] }>();
-  for (const { o, id, name } of declared) {
+  const opts = new Map<string, { o: KitOption; sources: Source[] }>();
+  for (const { o, ...source } of declared) {
     const entry = opts.get(o.key) ?? { o, sources: [] };
-    if (!entry.sources.some((s) => s.id === id)) entry.sources.push({ id, name });
+    if (!entry.sources.some((s) => s.id === source.id)) entry.sources.push(source);
     opts.set(o.key, entry);
   }
   if (!opts.size) return null;
-  const card = (id: string, name: string) => {
+  const card = ({ id, name, icon }: Source) => {
     const [kind, n] = id.split(":");
     if (kind === "item") return <ItemTip id={Number(n)} sim={sim} />;
     if (kind === "rune") return <RuneTip id={Number(n)} sim={sim} />;
     return (
       <div className="item-tip">
         <div className="it-head">
-          {kind === "upgrade" ? <Icon src={itemIcon(Number(n))} label={name} size="sm" /> : <ChampIcon id={state.champion} size="sm" />}
+          <Icon src={icon} label={name} size="sm" />
           <strong>{name}</strong>
         </div>
       </div>
@@ -211,18 +220,8 @@ function OptionsEditor({ state, set, sim }: { state: UIState; set: Set; sim: Sim
               </span>
               <span className="opt-sources">
                 {sources.map((s) => (
-                  <span key={s.id} tabIndex={0} role="img" aria-label={s.name} {...hover.bind(card(s.id, s.name))}>
-                    <Icon
-                      src={
-                        s.id === "kit"
-                          ? championIcon(state.champion)
-                          : s.id.startsWith("upgrade:")
-                            ? itemIcon(Number(s.id.slice(8)))
-                            : sourceMark(s.id, s.name, state.champion).icon
-                      }
-                      label={s.name}
-                      size="xs"
-                    />
+                  <span key={s.id} tabIndex={0} role="img" aria-label={s.name} {...hover.bind(card(s))}>
+                    <Icon src={s.icon} label={s.name} size="xs" />
                   </span>
                 ))}
               </span>

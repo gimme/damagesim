@@ -30,6 +30,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "dodges",
+      icon: "E",
       label: "Attacks dodged by Counter Strike",
       default: 0,
       min: 0,

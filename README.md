@@ -191,7 +191,7 @@ target's items count, because the target never acts.
 | `AA?`, `Q?`             | No hit of the step crits                                             |
 | `Q:variant`             | Cast a named variant of the ability                                  |
 | `Q{out:1,back:0}`       | Set how many times each part of the ability hits                     |
-| `E{0.5s}`               | How long a channel, toggle or charge lasts                           |
+| `E{0.5s}`               | How long a channel, toggle or charge lasts, or the target stays in a zone or aura |
 | `R{3}`                  | How many shots an ability fires (Xerath R, Jhin R)                   |
 | `ignite`                | Cast Ignite                                                          |
 | `item:rocketbelt`       | Use an item's active                                                 |

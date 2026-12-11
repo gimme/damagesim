@@ -202,7 +202,7 @@ export function Compared({
                   {fmt(c.result.totalDamage)}
                   {i > 0 && <Delta v={c.result.totalDamage} base={first?.totalDamage} />} · {(c.result.percentOfHp * 100).toFixed(1)}% ·{" "}
                   {c.result.killed ? <span className="kill">kill at {c.result.killTime!.toFixed(2)}s</span> : `${fmt(c.result.target.endHp)} HP left`} ·{" "}
-                  {fmt(c.result.gold)}g
+                  {fmt(c.result.dps)} DPS · {fmt(c.result.gold)}g
                 </span>
               )}
             </div>

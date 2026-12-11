@@ -396,6 +396,23 @@ test("rank items: an item built from one of the build's takes its place, for the
   assert.equal(rankItems(data, shod, { candidates: ["Rabadon's Deathcap"] }).items[0].replaces, undefined);
 });
 
+test("rank items: the item held in the candidates' place is ranked as it is in the build, beside what it's built from", () => {
+  const base = { champion: "Talon", level: 11, items: ["Serrated Dirk"], combo: "W E Q AA R AA", target: { preset: "squishy" as const } };
+  // In place of Youmuu's Ghostblade, with a Dirk in another slot: the Ghostblade itself keeps the Dirk,
+  // at its whole price; The Collector, also built from a Dirk, is bought in the Dirk's place.
+  const rows = rankItems(data, base, { candidates: ["Youmuu's Ghostblade", "The Collector"], held: 3142 }).items;
+  const [held, other] = [rows.find((r) => r.id === 3142)!, rows.find((r) => r.item === "The Collector")!];
+  assert.equal(held.replaces, undefined);
+  assert.equal(held.gold, 2800);
+  near(held.totalDamage, simulate(data, { ...base, items: ["Serrated Dirk", "Youmuu's Ghostblade"] }).totalDamage, 0.1);
+  assert.deepEqual(other.replaces, [{ item: "Serrated Dirk", id: 3134 }]);
+  near(other.totalDamage, simulate(data, { ...base, items: ["The Collector"] }).totalDamage, 0.1);
+  // Held, it's ranked whatever the rest of the build has: a second Spellblade item is left out otherwise.
+  const sheen = { ...base, items: ["Sheen"] };
+  assert.deepEqual(rankItems(data, sheen, { candidates: ["Trinity Force"] }).items[0].replaces, [{ item: "Sheen", id: 3057 }]);
+  assert.equal(rankItems(data, sheen, { candidates: ["Trinity Force"], held: 3078 }).items[0].replaces, undefined);
+});
+
 test("rank items: components only when asked for, every one of them; sets and optimize keep to the legendaries and boots", () => {
   const base = { champion: "Talon", level: 6, items: [], runes: ["Electrocute"], combo: "W E Q AA R AA", target: { preset: "squishy" as const } };
   const names = (opts: { components?: boolean }) => rankItems(data, base, { ...opts, limit: Infinity }).items.map((r) => r.item);

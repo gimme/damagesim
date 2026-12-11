@@ -14,7 +14,7 @@ const kit: ChampionKit = {
     "Void Stone (magic damage reduction taken) is defensive and not modeled.",
     "Riftwalk stacks are tracked as a mark, so a Riftwalk that misses the target does not add one (in game it does).",
   ],
-  options: [{ key: "riftStacks", label: "Riftwalk stacks at combo start", default: 0, min: 0, max: 4 }],
+  options: [{ key: "riftStacks", icon: "R", label: "Riftwalk stacks at combo start", default: 0, min: 0, max: 4 }],
   marks: [{ id: "riftwalk", label: "Riftwalk stacks", slot: "R", maxStacks: "dv.MaxStacks", duration: "dv.RStackDuration", appliedBy: ["R"] }],
   abilities: {
     Q: {

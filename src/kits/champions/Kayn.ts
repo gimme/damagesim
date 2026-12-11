@@ -10,6 +10,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "form",
+      icon: "P",
       label: "Form (0 base, 1 Shadow Assassin, 2 Rhaast)",
       default: 0,
       min: 0,

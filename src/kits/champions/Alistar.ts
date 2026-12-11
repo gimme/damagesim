@@ -48,8 +48,10 @@ const kit: ChampionKit = {
     },
     E: {
       notes: [
-        "10 pulses every 0.5s over 5s, each dealing 1/10 of the total (E{pulse:N} for fewer). After 5 pulses on a champion the next attack stuns and deals bonus magic damage.",
+        "10 pulses every 0.5s over 5s, each dealing 1/10 of the total, for a target that stays next to Alistar, by default all the while: the step's seconds are how long it does (E{2s}). After 5 pulses on a champion the next attack stuns and deals bonus magic damage.",
       ],
+      // How long the target is within the trample.
+      variableDuration: "target",
       components: [
         {
           id: "pulse",
@@ -57,6 +59,7 @@ const kit: ChampionKit = {
           type: "magic",
           amount: "calc.TotalDamage / (dv.Duration / 0.5)",
           hits: "dv.Duration / 0.5",
+          maxHits: "dv.Duration / 0.5",
           interval: 0.5,
           aoe: true,
           dot: true,

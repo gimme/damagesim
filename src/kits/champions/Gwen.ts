@@ -25,7 +25,7 @@ const qSnips = (center: boolean): ComponentSpec[] => [
 const kit: ChampionKit = {
   id: "Gwen",
   status: "curated",
-  options: [{ key: "snipStacks", label: "Snip Snip! stacks at start", default: 4, min: 0, max: MAX_SNIP_STACKS, step: 1 }],
+  options: [{ key: "snipStacks", icon: "Q", label: "Snip Snip! stacks at start", default: 4, min: 0, max: MAX_SNIP_STACKS, step: 1 }],
   notes: [
     'Snip Snip!: 1 snip + 1 per stack + a final snip. Stacks come from attacks (max 4, Q.dv.BuffDuration s) plus the "snipStacks" option at combo start (default 4).',
     "Center snips (default) convert dv.TrueDamageConversion of their damage to true damage and each applies A Thousand Cuts; Q:edge for edge hits (all magic, no Cuts).",

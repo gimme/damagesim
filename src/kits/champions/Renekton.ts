@@ -27,7 +27,7 @@ const kit: ChampionKit = {
   notes: [
     "Fury bonuses are chosen per cast with variants: Q:fury, W:fury, E E:fury (empowered Dice). Fury generation is not tracked.",
     "Ruthless Predator strikes 2 (3 with Fury) times; every strike applies on-hit effects (wiki). Only the first strike can crit, adding the attack's crit (100% AD × (crit damage − 1), wiki).",
-    "Dominus: 10 ticks (5s of the 15s aura) by default; set R{aura:N} for other uptimes.",
+    "Dominus: 10 ticks (5s of the 15s aura) by default; the step's seconds are how long the target stays within it (R{15s} for all of it).",
   ],
   abilities: {
     Q: {
@@ -69,6 +69,8 @@ const kit: ChampionKit = {
       },
     },
     R: {
+      // How long the target is within the aura.
+      variableDuration: "target",
       components: [
         {
           id: "aura",

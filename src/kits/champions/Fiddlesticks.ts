@@ -13,6 +13,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "unseen",
+      icon: "P",
       label: "Start unseen (passive fear)",
       default: 0,
       toggle: true,
@@ -86,7 +87,11 @@ const kit: ChampionKit = {
     R: {
       dash: true,
       lockout: "dv.ChannelTime",
-      notes: ["Channels dv.ChannelTime s, blinks, then ticks every 0.25s (calc.DamageDone) for dv.Duration s — target assumed to stay inside."],
+      notes: [
+        "Channels dv.ChannelTime s, blinks, then ticks every 0.25s (calc.DamageDone) for dv.Duration s: the target is assumed to stay within the crows, which go with Fiddlesticks, all the while; the step's seconds are how long it does, from the cast (R{4s} for 2.5s of them).",
+      ],
+      // How long the target is within the crows.
+      variableDuration: "target",
       components: [
         {
           id: "crows",
@@ -94,6 +99,7 @@ const kit: ChampionKit = {
           type: "magic",
           amount: "calc.DamageDone",
           hits: "dv.Duration / 0.25",
+          maxHits: "dv.Duration / 0.25",
           interval: 0.25,
           delay: "dv.ChannelTime + 0.25",
           dot: true,

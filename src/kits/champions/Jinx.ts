@@ -16,7 +16,7 @@ const kit: ChampionKit = {
     "Rockets' splash and their 10% bonus attack speed penalty are not modeled; minigun stacks expire all at once.",
     "Get Excited! (takedown buff) is not modeled.",
   ],
-  options: [{ key: "rockets", label: "Start with Fishbones (rockets)", default: 0, toggle: true }],
+  options: [{ key: "rockets", icon: "Q", label: "Start with Fishbones (rockets)", default: 0, toggle: true }],
   abilities: {
     Q: { noTarget: true, notes: ["Toggle between Pow-Pow and Fishbones."], components: [] },
     W: {

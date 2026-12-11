@@ -122,6 +122,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "weapon",
+      icon: "ApheliosE#5 + (opt.weapon == 3 ? 4 : opt.weapon == 4 ? 2 : opt.weapon == 5 ? 3 : opt.weapon - 1)",
       label: "Main-hand weapon",
       default: 1,
       min: 1,
@@ -129,9 +130,19 @@ const kit: ChampionKit = {
       step: 1,
       description: "1 Calibrum, 2 Severum, 3 Gravitum, 4 Infernum, 5 Crescendum.",
     },
-    { key: "offhand", label: "Off-hand weapon", default: 2, min: 1, max: 5, step: 1, description: "Swapped in by W." },
+    {
+      key: "offhand",
+      icon: "ApheliosE#(opt.offhand == 3 ? 4 : opt.offhand == 4 ? 2 : opt.offhand == 5 ? 3 : opt.offhand - 1)",
+      label: "Off-hand weapon",
+      default: 2,
+      min: 1,
+      max: 5,
+      step: 1,
+      description: "Swapped in by W.",
+    },
     {
       key: "chakrams",
+      icon: "ApheliosE#8",
       label: "Crescendum chakrams",
       default: 0,
       min: 0,
@@ -139,9 +150,9 @@ const kit: ChampionKit = {
       step: 1,
       description: "Bonus attack damage while Crescendum is in the main hand.",
     },
-    { key: "adRanks", label: "AD rank-ups (-1 = auto)", default: -1, min: -1, max: 6, step: 1 },
-    { key: "asRanks", label: "Attack speed rank-ups (-1 = auto)", default: -1, min: -1, max: 6, step: 1 },
-    { key: "lethalityRanks", label: "Lethality rank-ups (-1 = auto)", default: -1, min: -1, max: 6, step: 1 },
+    { key: "adRanks", icon: "P", label: "AD rank-ups (-1 = auto)", default: -1, min: -1, max: 6, step: 1 },
+    { key: "asRanks", icon: "P", label: "Attack speed rank-ups (-1 = auto)", default: -1, min: -1, max: 6, step: 1 },
+    { key: "lethalityRanks", icon: "P", label: "Lethality rank-ups (-1 = auto)", default: -1, min: -1, max: 6, step: 1 },
   ],
   notes: [
     'Weapons via options "weapon"/"offhand" (1 Calibrum, 2 Severum, 3 Gravitum, 4 Infernum, 5 Crescendum); W swaps them; Q/R/attacks use the current main hand. Ammo and weapon rotation are not modeled.',

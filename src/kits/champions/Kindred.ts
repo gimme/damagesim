@@ -7,6 +7,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "marks",
+      icon: "P",
       label: "Marks of the Kindred",
       default: 4,
       min: 0,
@@ -16,6 +17,7 @@ const kit: ChampionKit = {
     },
     {
       key: "wolfBites",
+      icon: "W",
       label: "Wolf's Frenzy bites on the target",
       default: 4,
       min: 0,

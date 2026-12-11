@@ -5,7 +5,7 @@ const kit: ChampionKit = {
   id: "Nasus",
   status: "curated",
   notes: ["Siphoning Strike stacks are an option (default 150, a typical mid-game count)."],
-  options: [{ key: "stacks", label: "Siphoning Strike stacks", default: 150, min: 0, max: 2000, step: 10 }],
+  options: [{ key: "stacks", icon: "Q", label: "Siphoning Strike stacks", default: 150, min: 0, max: 2000, step: 10 }],
   // Q's TotalDamage reads the stack counter buff.
   buffStacks: { "{1b1d7345}": "opt.stacks" },
   abilities: {
@@ -37,7 +37,11 @@ const kit: ChampionKit = {
       components: [],
     },
     E: {
-      notes: ["Initial hit after 0.264 s (wiki), then 5 ticks (1/s) while the target stays in the area; armor shred assumed for the full duration."],
+      notes: [
+        "Initial hit after 0.264 s (wiki), then a tick a second while the target stays in the area, up to dv.Duration: 2 by default, a target walking out of it; the step's seconds are how long it stays (E{4.5s} for 4 of them). The armor shred is assumed for the full duration.",
+      ],
+      // Not the player's choice but the target's way out of the fire.
+      variableDuration: "target",
       debuff: { id: "nasusE", label: "Spirit Fire shred", duration: "dv.Duration", armorReduction: "-dv.ArmorShredPercent" },
       components: [
         { id: "initial", label: "Spirit Fire", type: "magic", amount: "calc.InitialDamage", aoe: true, delay: 0.264 },
@@ -46,7 +50,8 @@ const kit: ChampionKit = {
           label: "Spirit Fire (burn)",
           type: "magic",
           amount: "calc.TotalDotDamage / dv.Duration",
-          hits: "dv.Duration",
+          hits: 2,
+          maxHits: "dv.Duration",
           interval: 1,
           delay: "0.264 + 1",
           aoe: true,
@@ -56,7 +61,7 @@ const kit: ChampionKit = {
     },
     R: {
       notes: [
-        "Storm ticks every 0.5 s for 15 s (30 ticks) while the target stays nearby; the 240/s cap is assumed to apply to monsters only.",
+        "Storm ticks every 0.5 s for 15 s (30 ticks) while the target stays nearby: for 5s by default (10 ticks), or the step's seconds (R{15s} for all of it). The 240/s cap is assumed to apply to monsters only.",
         "Siphoning Strike cooldown is halved while the storm is active.",
       ],
       buff: {
@@ -65,13 +70,16 @@ const kit: ChampionKit = {
         duration: "dv.Duration",
         stats: { hp: "dv.BonusHealth", armor: "dv.InitialResistGain", mr: "dv.InitialResistGain" },
       },
+      // How long the target is within the storm around him.
+      variableDuration: "target",
       components: [
         {
           id: "storm",
           label: "Fury of the Sands",
           type: "magic",
           amount: "calc.DamageCalc * target.maxHp * dv.TickRate",
-          hits: "dv.Duration / dv.TickRate",
+          hits: "5 / dv.TickRate",
+          maxHits: "dv.Duration / dv.TickRate",
           interval: "dv.TickRate",
           delay: "dv.TickRate",
           aoe: true,

@@ -8,8 +8,9 @@ const singularity: ComponentSpec = {
   label: "Singularity",
   type: "magic",
   amount: "calc.DamagePerSecond / 4",
-  hits: "dv.Duration * 4",
-  maxHits: 20,
+  // 2s by default, of its dv.Duration.
+  hits: "2 * 4",
+  maxHits: "dv.Duration * 4",
   interval: 0.25,
   delay: "0.5 - castTime",
   aoe: true,
@@ -19,7 +20,7 @@ const singularity: ComponentSpec = {
 const kit: ChampionKit = {
   id: "AurelionSol",
   status: "curated",
-  options: [{ key: "stardust", label: "Stardust", default: 40, min: 0, max: 1000, step: 1, description: "Stacks collected so far (passive)." }],
+  options: [{ key: "stardust", icon: "P", label: "Stardust", default: 40, min: 0, max: 1000, step: 1, description: "Stacks collected so far (passive)." }],
   buffStacks: { "{c9372c6b}": "opt.stardust" },
   notes: [
     'Option "stardust" feeds every Stardust scaling. The Skies Descend (R:skies) needs 75 Stardust gathered since the last ult.',
@@ -74,9 +75,11 @@ const kit: ChampionKit = {
     E: {
       cc: [{ kind: "slow", duration: "dv.Duration" }],
       notes: [
-        "Ticks every 0.25s for 5s from 0.5s after the cast starts (per-second damage / 4); E{tick:N} for less time in the hole.",
+        "Ticks every 0.25s for 5s from 0.5s after the cast starts (per-second damage / 4). A champion is dragged inward but can walk out: in the hole for 2s by default, or the step's seconds (E{5s} for all of it).",
         "E:center: one execute check after the pull (target in the center below the Stardust-scaled threshold).",
       ],
+      // Not the player's choice but the target's way out of the hole.
+      variableDuration: "target",
       components: [singularity],
       variants: {
         center: {

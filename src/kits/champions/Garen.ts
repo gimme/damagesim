@@ -42,11 +42,15 @@ const kit: ChampionKit = {
       notes: [
         "Spins 7 times plus 1 per 25% bonus attack speed; the nearest enemy (a single target always is) takes 25% more.",
         "Each spin can crit for +30% of bonus crit damage. 6 spins shred 25% armor for 6s.",
+        "Spins for all 3s by default; the step's seconds end it early (E{1.5s}), after 1s at the soonest.",
       ],
-      // Wiki: unable to declare attacks while spinning (the full 3s; ending it early isn't modeled).
-      // Decisive Strike and Courage can be cast, but only ready the next attack or shield him;
-      // Demacian Justice, which would end the spin, waits for it.
+      // Wiki: unable to declare attacks while spinning. Decisive Strike and Courage can be cast, but
+      // only ready the next attack or shield him; Demacian Justice, which would end the spin, waits
+      // for it.
       lockout: "dv.Duration",
+      // Wiki: can be recast after 1 second to end it early (E{1.5s}).
+      variableDuration: true,
+      minDuration: 1,
       debuff: { id: "garenE", label: "Judgment shred", duration: "dv.ShredDuration", armorReduction: "dv.ShredAmount", afterHits: 6 },
       components: [
         {
@@ -55,6 +59,7 @@ const kit: ChampionKit = {
           type: "physical",
           amount: "calc.TotalDamage * (1 + dv.NearestEnemyBonus)",
           hits: "dv.NumTicks + floor(bonusAs / dv.ASPerTick)",
+          maxHits: "dv.NumTicks + floor(bonusAs / dv.ASPerTick)",
           interval: "dv.Duration / (dv.NumTicks + floor(bonusAs / dv.ASPerTick))",
           canCrit: true,
           critMultiplier: "1 + dv.CritMod * (critDamage - 1)",

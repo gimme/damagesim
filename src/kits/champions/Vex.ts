@@ -11,7 +11,7 @@ const kit: ChampionKit = {
     'Doom is assumed ready at combo start (option "doom"): the first basic ability (Q/W/E) that hits fears; it then recharges on its data cooldown. Gloom refunds to Doom\'s cooldown are not modeled.',
     "Gloom from enemy dashes is not modeled; only Looming Darkness applies it.",
   ],
-  options: [{ key: "doom", label: "Doom ready at start", default: 1, toggle: true }],
+  options: [{ key: "doom", icon: "P", label: "Doom ready at start", default: 1, toggle: true }],
   abilities: {
     Q: {
       // Wiki: the wave flies 500 units at its 600 speed, then speeds up to 3200.

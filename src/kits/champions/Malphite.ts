@@ -11,6 +11,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "graniteShield",
+      icon: "P",
       label: "Granite Shield up",
       default: 1,
       toggle: true,

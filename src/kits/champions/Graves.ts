@@ -17,6 +17,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "bullets",
+      icon: "P",
       label: "Pellets hitting per attack",
       default: 4,
       min: 1,

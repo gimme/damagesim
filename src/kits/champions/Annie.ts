@@ -12,6 +12,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "pyromania",
+      icon: "P",
       label: "Pyromania stacks at start",
       default: 4,
       min: 0,

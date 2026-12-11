@@ -41,6 +41,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "rebuttal",
+      icon: "W",
       label: "Projectiles destroyed by Rebuttal",
       default: 0,
       min: 0,
@@ -150,9 +151,11 @@ const kit: ChampionKit = {
     },
     E: {
       notes: [
-        "The rooted target is assumed to take dv.DoTDuration seconds of the radiating area (dv.AreaTicksPerSecond ticks per second); raise with E{area:N}.",
+        "The field goes with the orb (dv.AreaTicksPerSecond ticks per second): a target rooted by the orb takes it as it passes over, dv.MaxAreaRadius ahead of the orb and behind it at the orb's speed, and the 0.25s it lingers (wiki): 0.75s by default (6 ticks). The step's seconds are how long the target is in it (E{0.5s}), at most the orb's whole flight for one that moves along with it.",
         "The root lasts dv.RootDurationMin to dv.RootDurationMax by how far the orb flew: assumed to grow evenly over its range.",
       ],
+      // Not the player's choice but where the target is as the orb flies on: E{1s} is 1s in its field.
+      variableDuration: "target",
       cc: [
         { kind: "immobilize", duration: "lerp(dv.RootDurationMin, dv.RootDurationMax, reach / castRange)" },
         { kind: "slow", duration: "dv.AreaSlowDuration" },
@@ -164,7 +167,8 @@ const kit: ChampionKit = {
           label: "Solar Snare (area)",
           type: "magic",
           amount: "calc.AreaDamagePerSecond / dv.AreaTicksPerSecond",
-          hits: "dv.AreaTicksPerSecond * dv.DoTDuration",
+          hits: "0.75 * dv.AreaTicksPerSecond",
+          maxHits: "floor(dv.AreaTicksPerSecond * (castRange / missileSpeed + dv.AreaSlowDuration))",
           interval: "1 / dv.AreaTicksPerSecond",
           // From the orb's arrival.
           delay: "1 / dv.AreaTicksPerSecond",

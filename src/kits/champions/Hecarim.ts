@@ -36,7 +36,10 @@ const kit: ChampionKit = {
       ],
     },
     W: {
+      notes: ["The target is assumed to stay within the aura, which goes with Hecarim, for all of it: the step's seconds are how long it does (W{2s})."],
       buff: { id: "hecarimW", label: "Spirit of Dread", duration: "dv.BuffDuration", stats: { armor: "dv.ResistAmount", mr: "dv.ResistAmount" } },
+      // How long the target is within the aura.
+      variableDuration: "target",
       components: [
         {
           id: "dread",
@@ -44,6 +47,7 @@ const kit: ChampionKit = {
           type: "magic",
           amount: "calc.TotalDamage * dv.TickTime / dv.BuffDuration",
           hits: "dv.BuffDuration / dv.TickTime",
+          maxHits: "dv.BuffDuration / dv.TickTime",
           interval: "dv.TickTime",
           delay: "dv.TickTime",
           aoe: true,

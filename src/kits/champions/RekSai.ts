@@ -31,8 +31,8 @@ const kit: ChampionKit = {
     "Void Rush: the leap lands ~1.1s after the cast (CastBuffDuration).",
   ],
   options: [
-    { key: "fury", label: "Starting Fury", default: 0, min: 0, max: 100, step: 25 },
-    { key: "burrowed", label: "Start burrowed", default: 1, toggle: true },
+    { key: "fury", icon: "P", label: "Starting Fury", default: 0, min: 0, max: 100, step: 25 },
+    { key: "burrowed", icon: "W", label: "Start burrowed", default: 1, toggle: true },
   ],
   marks: [
     {

@@ -41,9 +41,10 @@ const kit: ChampionKit = {
     "Malefic Visions is refreshed to its full duration whenever Call of the Void or Nether Grasp damages the target while it is active.",
   ],
   options: [
-    { key: "wStacks", label: "Void Swarm stacks at start", default: 2, min: 0, max: 2 },
+    { key: "wStacks", icon: "W", label: "Void Swarm stacks at start", default: 2, min: 0, max: 2 },
     {
       key: "voidlingUptime",
+      icon: "W",
       label: "Voidling uptime (s)",
       default: 4,
       min: 0,

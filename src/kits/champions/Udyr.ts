@@ -82,6 +82,7 @@ const storm: ComponentSpec = {
   type: "magic",
   amount: "calc.StormDamage / 2",
   hits: STORM_TICKS,
+  maxHits: STORM_TICKS,
   interval: 0.5,
   delay: 0.5,
   dot: true,
@@ -96,7 +97,7 @@ const kit: ChampionKit = {
     'Awakened casts: X:awakened (e.g. "Q Q:awakened"). Each stance allows one immediate recast so the awakened cast is not blocked by the stance cooldown; the Awaken cooldown itself is not enforced.',
     "Awakened Claw: the next two attacks each call 6 lightning strikes (0.2s apart) on an isolated target.",
     "Blazing Stampede: the next attack dashes and stuns. Iron Mantle shields/heals only; its two attacks are spell damage as well as basic damage.",
-    "Wingborne Storm ticks every 0.5s for 4s; the target is assumed to stay inside. R is a basic ability (no ultimate haste).",
+    "Wingborne Storm ticks every 0.5s for 4s; the target is assumed to stay inside for all of it: the step's seconds are how long it does (R{2s}). R is a basic ability (no ultimate haste).",
     "A Wingborne Storm attack's pulse counts as a hit of its own for what counts separate attacks and abilities (Electrocute, Eclipse): a bug in the game the wiki documents.",
   ],
   abilities: {
@@ -130,6 +131,8 @@ const kit: ChampionKit = {
       notUltimate: true,
       recasts: 2,
       recastDelay: AWAKEN_AFTER,
+      // How long the target is within the storm.
+      variableDuration: "target",
       buff: [stormAttacks, monkTraining],
       cc: [{ kind: "slow", duration: "dv.BuffDuration" }],
       components: [storm],
@@ -145,6 +148,7 @@ const kit: ChampionKit = {
               type: "magic",
               amount: `calc.PercentHPBlast * target.maxHp / (${STORM_TICKS})`,
               hits: STORM_TICKS,
+              maxHits: STORM_TICKS,
               interval: 0.5,
               delay: 0.5,
               dot: true,

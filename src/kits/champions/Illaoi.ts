@@ -18,6 +18,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "tentacles",
+      icon: "P",
       label: "Tentacles near the target",
       default: 1,
       min: 0,

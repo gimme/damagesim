@@ -99,11 +99,15 @@ function describeVariant(v: Variant, i: number): string {
 // -----------------------------------------------------------------------------
 // Item ranking: marginal value of adding one item to the current build.
 
-/** The candidates given, else the legendaries and boots, and every component with `components`. */
+/**
+ * The candidates given, else the legendaries and boots, and every component with `components`. `held`
+ * is a candidate the build has where the others would go (the item Item value ranks in place of, left
+ * out of `base`): ranked as it is in the build, at its price and beside the items it's built from.
+ */
 export function rankItems(
   data: GameData,
   base: Scenario,
-  opts: { candidates?: (number | string)[]; components?: boolean; metric?: Metric; limit?: number } = {},
+  opts: { candidates?: (number | string)[]; components?: boolean; metric?: Metric; limit?: number; held?: number } = {},
 ) {
   if (opts.candidates && opts.components)
     throw new Error("components adds every component to the default candidates: with candidates, list the components among them");
@@ -119,9 +123,10 @@ export function rankItems(
   const rows = [];
   for (const it of candidates) {
     // An item built from items of the build takes their place, for the difference in gold.
-    const used = builtFrom(data, baseIds, it.id);
+    const held = it.id === opts.held;
+    const used = held ? [] : builtFrom(data, baseIds, it.id);
     const kept = baseItems.filter((_, k) => !used.includes(k));
-    if (conflicts(kept, it)) continue;
+    if (!held && conflicts(kept, it)) continue;
     const gold = it.gold.total - used.reduce((sum, k) => sum + baseItems[k].gold.total, 0);
     // A free upgrade isn't bought: the mid lane role quest's tier 3 boots.
     if (used.length && gold <= 0) continue;

@@ -237,6 +237,9 @@ test("compared", async ({ ui }) => {
     },
     async () => {
       await expect(more).toHaveText("Show less");
+      // Each bar's line has its build's DPS, the table's.
+      const lines = await texts(card.locator(".compare-head .num"));
+      expect(lines.map((l) => num(/· ([\d,]+) DPS ·/.exec(l)![1]))).toEqual(await cells("DPS"));
       await expect(row("Gold").getByRole("cell").nth(1)).toContainText("+");
       await expect(table.getByRole("rowheader", { name: "Orb of Deception" })).toHaveCount(1);
       await expect(table.getByRole("rowheader", { name: "Luden's Echo" })).toHaveCount(1);

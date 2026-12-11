@@ -12,7 +12,7 @@ const kit: ChampionKit = {
     "Death Sentence: the leap recast (no damage) is not modeled. The Box: the target is assumed to walk into a wall right away.",
     "Death Sentence: Thresh can't attack while the scythe flies nor while the target is Shackled (1.5s after the hit), so an attack after Q waits ~2.2s (the target at his attack range); the leap that would end it on arrival isn't modeled.",
   ],
-  options: [{ key: "souls", label: "Damnation souls", default: 30, min: 0, max: 300, step: 1 }],
+  options: [{ key: "souls", icon: "P", label: "Damnation souls", default: 30, min: 0, max: 300, step: 1 }],
   buffStacks: { "{5fbfbf13}": "opt.souls" },
   stats: ({ opt, evalExpr }) => {
     const v = opt.souls * evalExpr("P.dv.StatValuePerSoul");

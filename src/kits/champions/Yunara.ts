@@ -1,4 +1,5 @@
 import type { ChampionKit } from "../../engine/kit-types.ts";
+import type { Sim } from "../../engine/sim.ts";
 
 // Yunara — patch 16.20.
 // Vow of the First Lands: critical strikes deal bonus magic damage equal to Calc_Damage_Amp of the
@@ -9,12 +10,21 @@ import type { ChampionKit } from "../../engine/kit-types.ts";
 // it once more (a bug the wiki notes), as it does the bonus of her attacks' crits.
 const VOW = "Vow of the First Lands";
 
+/** Entering and leaving Transcendent State: Arc of Ruin's remaining cooldown is cut by R.dv.RW_CDR, and
+ *  Untouchable Shadow's is reset (wiki). W and E share their cooldowns with those. */
+function refundBasics(sim: Sim) {
+  const left = sim.cooldownReadyAt("ability:W") - sim.time;
+  if (left > 0) sim.startCooldown("ability:W", left * (1 - sim.evalExpr("R.dv.RW_CDR", { slot: "R" })));
+  if (!sim.isReady("ability:E")) sim.startCooldown("ability:E", 0);
+}
+
 const kit: ChampionKit = {
   id: "Yunara",
   status: "curated",
   notes: [
     "Cultivation of Spirit: the passive on-hit always applies; the active (5s) adds attack speed and a second on-hit. Unleash stacks (4 champion attacks) are not tracked — cast Q when you would have them.",
     "Transcendent State (R) keeps the Q active for its duration (no need to cast Q); while it lasts, W casts Arc of Ruin and E Untouchable Shadow.",
+    "Entering Transcendent State resets the attack timer, as Q's cast does, unless Q was already active; and as it's entered and as it ends, W's remaining cooldown is cut by R.dv.RW_CDR and E's is reset.",
     "Vow of the First Lands amps Shadowflame's crits (below 40% health) of her magic damage, W and Q's on-hits included, and its own bonus damage again (a bug the wiki notes); the results show it as the passive's.",
     "Arc of Judgment: the impact, then 15% of it every 0.25s while the bead lingers on the target (wiki). On an enemy the bead slows to 150 units/s and keeps going to the end of its range, where it lingers 1s, so how long it stays on the target is up to how the target moves: the step's seconds (W{2s}), up to 8.5s. The default, 1.5s (6 ticks), is about a champion standing in its path. A second impact when the bead runs into the target again is not modeled.",
     "Arc of Judgment's 10s cooldown (wiki) is set in the kit — the data has none.",
@@ -25,6 +35,14 @@ const kit: ChampionKit = {
     onHit: [{ id: "cultivation", label: "Cultivation of Spirit", slot: "Q", type: "magic", amount: "Q.calc.Calc_Passive_Damage", proc: true }],
   },
   hooks: {
+    onCast(sim, cast) {
+      if (cast.slot !== "R") return;
+      // Cultivation of Spirit is cast alongside (wiki): with its attack reset, unless it was already
+      // active. The reset isn't R's own, which isn't tagged as one (Hail of Blades doesn't count it).
+      if (!sim.getBuff("yunaraQ")) sim.resetAttack();
+      refundBasics(sim);
+      sim.schedule(sim.evalExpr("R.dv.Buff_Duration", { slot: "R" }), () => refundBasics(sim));
+    },
     onAttack(sim, atk) {
       if (atk.fromAbility || atk.phantom) return;
       const share = atk.crit ? 1 : atk.critFactor > 1 ? sim.stats.critChance : 0;
@@ -83,7 +101,7 @@ const kit: ChampionKit = {
       // Cast time shrinks linearly from Cast_Time_Base to Cast_Time_Min at Cast_Time_Attack_Speed_Cap % bonus AS.
       castTime: "dv.Cast_Time_Base - (dv.Cast_Time_Base - dv.Cast_Time_Min) * min(1, bonusAs * 100 / dv.Cast_Time_Attack_Speed_Cap)",
       // Not the player's choice but the target's movement (see the notes): W{2s} stays 2s on it.
-      variableDuration: true,
+      variableDuration: "target",
       cc: [{ kind: "slow", duration: "dv.Slow_Duration" }],
       variants: {
         ruin: {

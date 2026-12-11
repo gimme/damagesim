@@ -2,7 +2,7 @@
 // another champion's page, Back returning.
 
 import { RESET_STATE } from "../../src/web/state.ts";
-import { test, expect, attrs, num, texts, type UI } from "./ui.ts";
+import { test, expect, attrs, num, texts, DATA, type UI } from "./ui.ts";
 
 const parts = (ui: UI) => {
   const card = ui.card("Champion");
@@ -310,6 +310,17 @@ test("ability cards and parameters", async ({ ui }) => {
     async () => expect((await ui.state()).options).toMatchObject({ distance: 500 }),
   );
   const sources = params.locator(".opt-sources [role=img]");
+  await step(
+    "hover Doom's source: her passive, by its icon and name; the distance's is Vex herself",
+    () => sources.first().hover(),
+    async () => {
+      const passive = DATA.champions.Vex.passive.name;
+      expect((await attrs(sources, "aria-label")).slice(0, 2)).toEqual([passive, "Vex"]);
+      await expect(sources.first().locator("img")).toHaveAttribute("src", new RegExp(DATA.champions.Vex.abilityIcons.P!.split("/").pop()!));
+      await expect(sources.nth(1).locator("img")).toHaveAttribute("src", /champion\/Vex/);
+      await expect(ui.hovercard).toContainText(passive);
+    },
+  );
   await step(
     "hover the last source: its card names it",
     () => sources.last().hover(),

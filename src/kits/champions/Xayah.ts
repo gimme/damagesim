@@ -21,7 +21,7 @@ const kit: ChampionKit = {
     "Feathers are assumed to lie in line with the target when recalled and are not expired (6s) in the simulation; ones still flying when Bladecaller is cast come back once they land.",
     'Option "feathers" = feathers already on the ground at combo start.',
   ],
-  options: [{ key: "feathers", label: "Feathers on the ground at start", default: 0, min: 0, max: 20, step: 1 }],
+  options: [{ key: "feathers", icon: "E", label: "Feathers on the ground at start", default: 0, min: 0, max: 20, step: 1 }],
   abilities: {
     Q: {
       notes: ["Both daggers hit a single target for full damage."],

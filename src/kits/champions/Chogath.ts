@@ -9,6 +9,7 @@ const kit: ChampionKit = {
   options: [
     {
       key: "feastStacks",
+      icon: "R",
       label: "Feast stacks",
       default: 0,
       min: 0,

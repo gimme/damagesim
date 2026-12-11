@@ -8,9 +8,9 @@ const kit: ChampionKit = {
   notes: [
     "Blunt Force Trauma passive bonus AD (E.calc.PassiveBonusAD) is computed from max health at combo start.",
     "Blunt Force Trauma's bonus damage grows linearly with Mundo's missing health, up to +40% at 70% missing (wiki); Mundo's health comes from the self.hpPercent option (default full).",
-    "Heart Zapper: ticks every 0.25s (wiki) for the full 3s, then detonates automatically (TotalDamage). Gray-health healing and Maximum Dosage are not modeled.",
+    "Heart Zapper: ticks every 0.25s (wiki) for the full 3s, then detonates automatically (TotalDamage), for a target that stays next to him: the step's seconds are how long it does (W{1.5s}), and one gone before the end isn't hit by the detonation. Detonating it early, gray-health healing and Maximum Dosage are not modeled.",
   ],
-  options: [SELF_HP],
+  options: [{ ...SELF_HP, icon: "E" }],
   stats: ({ ranks, evalExpr }) => (ranks.E > 0 ? { ad: evalExpr("E.calc.PassiveBonusAD", "E") } : {}),
   abilities: {
     Q: {
@@ -27,6 +27,8 @@ const kit: ChampionKit = {
       ],
     },
     W: {
+      // How long the target is within the defibrillator's range.
+      variableDuration: "target",
       components: [
         {
           id: "zap",

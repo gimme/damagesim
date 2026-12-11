@@ -58,7 +58,7 @@ const kit: ChampionKit = {
     "Darkin Daggers: the first dagger applies a bleed (Q.dv.BleedInterval ticks); a recast on the bleeding target deals the remaining bleed instantly plus the missing-health bonus (assumed linear from min at full health to max at 0 health) and ends the bleed.",
     "Hounds' Pursuit recast/shield and the takedown reveal are not modeled.",
   ],
-  options: [{ key: "missingPackmates", label: "Dead/missing packmates", default: 0, min: 0, max: 5 }],
+  options: [{ key: "missingPackmates", icon: "P", label: "Dead/missing packmates", default: 0, min: 0, max: 5 }],
   hooks: {
     onCast(sim, cast) {
       if (cast.slot === "P") return;

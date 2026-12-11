@@ -21,8 +21,8 @@ const kit: ChampionKit = {
     "Allies applying Plasma and Supercharge's cooldown refund are not modeled.",
   ],
   options: [
-    { key: "evolvedQ", label: "Icathian Rain evolved", default: 0, toggle: true },
-    { key: "evolvedW", label: "Void Seeker evolved", default: 0, toggle: true },
+    { key: "evolvedQ", icon: "KaisaQ#1", label: "Icathian Rain evolved", default: 0, toggle: true },
+    { key: "evolvedW", icon: "KaisaW#1", label: "Void Seeker evolved", default: 0, toggle: true },
   ],
   abilities: {
     Q: {

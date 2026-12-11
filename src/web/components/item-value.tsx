@@ -137,10 +137,17 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
     if (count > 1) return null;
     const base: Scenario = { ...scenario, items: buildItems(state.items.map((x, i) => (i === slot ? null : x))) };
     // An empty slot ranks what to buy next, as the shop places it: a pair of boots in the boots slot, an
-    // upgrade in place of what it's built from. In place of an item, what could go in its slot: with
-    // the boots slot, boots in it and the rest in the others; the item itself too, excluded or not.
+    // upgrade in place of what it's built from. In place of an item, what to buy without it: what could
+    // go in its slot (with the boots slot, boots in it and the rest in the others), an upgrade of
+    // another of the build's items in that one's place too; and the item itself, as it is in the build
+    // (held), excluded or not.
     const fit = [...pool, ...components].filter((id) => (current == null && !forBoots) || slotFits(state.items, slot, id));
-    return { kind: "items" as const, base, candidates: current != null && !fit.includes(current) ? [...fit, current] : fit };
+    return {
+      kind: "items" as const,
+      base,
+      candidates: current != null && !fit.includes(current) ? [...fit, current] : fit,
+      ...(current != null ? { held: current } : {}),
+    };
   }, [scenario, state.items, slot, current, pool, components, count]);
   // Sets fill the build's empty slots, a pair of boots the boots slot, and an item built from one of the
   // build's takes its place (Youmuu's Ghostblade, the Dirk's); of legendaries and boots, components or not.
@@ -159,11 +166,9 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
 
   const ranking = items.result;
   const rows = useMemo(() => {
-    // The items that add damage, in place of an item, not an upgrade of another; for the boots slot,
-    // every pair that could go there, whatever it adds, as it holds boots or nothing.
-    const useful = (ranking?.items ?? []).filter(
-      (r) => (forBoots || r.gain > 0.5 || r.id === current) && !(current != null && r.replaces) && (r.id === current || !state.excluded.includes(r.id)),
-    );
+    // The items that add damage; for the boots slot, every pair that could go there, whatever it adds,
+    // as it holds boots or nothing.
+    const useful = (ranking?.items ?? []).filter((r) => (forBoots || r.gain > 0.5 || r.id === current) && (r.id === current || !state.excluded.includes(r.id)));
     useful.sort((a, b) => (by === "perGold" ? b.gainPerGold - a.gainPerGold : b.gain - a.gain));
     return useful;
   }, [ranking, by, current, forBoots, state.excluded]);
@@ -175,7 +180,9 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   }, [sets.result, by, state.excluded]);
   const shown: Entry[] = count > 1 ? setRows : rows;
 
-  const pick = (id: number) => set((s) => withItems(s, buyItem(s.items, slot, id)));
+  // In place of an item, bought for the build without it, as it's ranked: an upgrade of another of the
+  // build's items takes that one's place, and the item's slot is left empty.
+  const pick = (id: number) => set((s) => withItems(s, buyItem(current != null ? s.items.map((x, k) => (k === slot ? null : x)) : s.items, slot, id)));
   const buySet = (s: ItemSet) =>
     set((st) =>
       withItems(
@@ -201,14 +208,11 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
     return { ...own, onPointerDown: (e: PointerEvent<HTMLElement>) => e.pointerType !== "touch" && own.onPointerDown(e) };
   };
 
-  const slotLabel = (r: Row) =>
-    r.replaces
-      ? `in place of ${r.replaces.map((x) => x.item).join(" and ")}`
-      : current != null
-        ? `in place of ${DATA.items[current]?.name}`
-        : bootsSlot && isBoots(r.id)
-          ? "in the boots slot"
-          : `in slot ${slot + 1}`;
+  const slotLabel = (r: Row) => {
+    // The item ranked in place of, and the build's items the row's is built from.
+    const gone = [...(current != null ? [DATA.items[current]?.name] : []), ...(r.replaces ?? []).map((x) => x.item)];
+    return gone.length ? `in place of ${gone.join(" and ")}` : bootsSlot && isBoots(r.id) ? "in the boots slot" : `in slot ${slot + 1}`;
+  };
   const buyLabel = (r: Entry) =>
     isSet(r) ? `Buy ${setList(r)}${r.replaces ? `, in place of ${r.replaces.map((x) => x.item).join(" and ")}` : ""}` : `Buy ${r.item} ${slotLabel(r)}`;
 

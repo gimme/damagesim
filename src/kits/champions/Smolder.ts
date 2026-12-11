@@ -15,7 +15,7 @@ const kit: ChampionKit = {
     'Dragon Practice stacks (option "stacks") add magic damage to Q/W/E; Flap, Flap, Flap gains a bolt per 100 stacks.',
     "Super Scorcher Breath tiers: 25 (area around the target) and 125 (explosions beyond the target) do not change single-target damage; at 225 the target burns for % max health true damage over 3s and is executed below 6.5% health by Smolder's next damage while burning.",
   ],
-  options: [{ key: "stacks", label: "Dragon Practice stacks", default: 125, min: 0, max: 1000, step: 5 }],
+  options: [{ key: "stacks", icon: "P", label: "Dragon Practice stacks", default: 125, min: 0, max: 1000, step: 5 }],
   buffStacks: { [STACKS]: "opt.stacks" },
   abilities: {
     Q: {

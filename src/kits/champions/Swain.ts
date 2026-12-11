@@ -21,9 +21,10 @@ const kit: ChampionKit = {
     'Demonic Ascension lasts as long as Swain drains a champion; its length is option "rDuration" (default 6s).',
   ],
   options: [
-    { key: "souls", label: "Soul Fragments collected", default: 10, min: 0, max: 200, step: 1 },
+    { key: "souls", icon: "P", label: "Soul Fragments collected", default: 10, min: 0, max: 200, step: 1 },
     {
       key: "rDuration",
+      icon: "R",
       label: "Demonic Ascension duration (s)",
       default: 6,
       min: 0.5,

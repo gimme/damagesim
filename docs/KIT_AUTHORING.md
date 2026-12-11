@@ -154,10 +154,21 @@ hits take; give hits that can go on longer a `maxHits`, and a channel that can a
 (Aurelion Sol Q). It lasts at least until its first hit is fired, or `minDuration` when it can only
 be ended later (a recast after 0.5s: Urgot W). Hits fired before it ends still land (a missile's
 `travel` comes after its firing, Xerath R), and a hit at the end of a full channel
-(Fiddlesticks W's last tick) doesn't. Don't mark what the player can't end (burns, fixed zones),
-unless it goes with the target as it moves, which nothing in the simulator does (Yunara W's bead
-follows a target running away): the step's seconds are then how long it stays on the target, the
-default a target standing still, the most what the target could make it.
+(Fiddlesticks W's last tick) doesn't. Don't mark what neither the player nor the target can end (a
+burn on the target, a poison).
+
+What the target can walk out of takes `variableDuration: 'target'`: a zone left on the ground (Miss
+Fortune's Make It Rain, Gangplank's Cannon Barrage), an aura around the champion or a cone it aims
+(Hecarim's Spirit of Dread, Rumble's Flamespitter), what follows the target as it moves (Yunara W's
+bead). The step's seconds are then how long the target is in it, from the cast time's end: its
+repeating hits land within them, a later hit of the cast doesn't (Dr. Mundo's detonation, for a
+target gone by then), and the cast's own lockouts stay as they are (Vladimir is in his pool for all
+of it). It lasts as long as its `hits` take by default and its `maxHits` at most, so `hits` is what
+a target usually takes of it, a number that seems fair rather than one worked out: a second or two
+of a zone it walks out of (1s of Shyvana's scorched field, of Make It Rain), longer where the kit
+holds it there (the field of Mel's orb as it passes over the target it roots, Morgana's pool under
+one she rooted), all of an aura that goes with the champion for a few seconds, 5s of one that lasts
+15 (Nasus R, Renekton R). Say which in the notes, with the step that sets it (`E{2s}`).
 
 When the player chooses how many hits it fires rather than for how long (Xerath R's and Jhin R's
 shots), mark it `variableCount: 'shots'` instead: a step sets the count (`R{3}`, at least 1), the
@@ -278,10 +289,15 @@ form the player can start in an option (Jayce's `cannon`, Elise's `spider`, Gnar
 **Stacking champion stats** (Nasus Q stacks, Veigar AP, Senna, Smolder, Cho'Gath R, Sion, Kindred,
 Thresh, Swain): declare an option and use it:
 ```ts
-options: [{ key: 'stacks', label: 'Siphoning Strike stacks', default: 100, min: 0, max: 2000 }],
+options: [{ key: 'stacks', icon: 'Q', label: 'Siphoning Strike stacks', default: 100, min: 0, max: 2000 }],
 abilities: { Q: { buff: { … amount: 'Q.calc.BaseDamage + opt.stacks' } } },
 stats: ({ opt }) => ({ ap: opt.stacks }),         // e.g. Veigar
 ```
+Give every option its `icon`, what the Champion card shows it by in place of the champion's face: the
+slot of the ability it's a parameter of (`'Q'` for Siphoning Strike's stacks, `'P'` for a passive's,
+`'R'` for the form an ultimate starts), or a spell's icon named as an ability's `icon` is
+(`'KaisaQ#1'`, the evolved Icathian Rain's; Aphelios's weapons by the option's value). One that
+stands for an item takes `item`, its id, instead (Gangplank's upgrades).
 The AD and AP a kit gives (in `stats`, hooks, buffs or conversions) don't count toward which stat adaptive force
 gives (wiki: champion passives don't). The sim marks them itself.
 Game formulas that read buff counters (`stacks({abcd1234})` in inspect output) can be fed with

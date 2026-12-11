@@ -23,7 +23,7 @@ const kit: ChampionKit = {
     "Q and E are assumed to be cast near a Seed (passive seeds or W), each growing one plant that attacks plantAttacks times (option, default 4; 0 disables plants).",
     "When both plant kinds are alive, the later one deals 50% damage. Stranglethorns enrages plants (+50% damage) for 10s (wiki); plant duration reset is not modeled.",
   ],
-  options: [{ key: "plantAttacks", label: "Attacks per plant on the target", default: 4, min: 0, max: 7, step: 1 }],
+  options: [{ key: "plantAttacks", icon: "P", label: "Attacks per plant on the target", default: 4, min: 0, max: 7, step: 1 }],
   abilities: {
     Q: {
       buff: { id: "zyraSpitter", label: "Thorn Spitter", duration: "P.dv.PlantDuration" },

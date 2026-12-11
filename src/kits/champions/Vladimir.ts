@@ -9,7 +9,7 @@ const kit: ChampionKit = {
     'Transfusion: every third cast is empowered (two casts fill Crimson Rush; assumes the empowered cast is used within its 2.5s window). Option "rush" = Crimson Rush points at combo start; "Q:empowered" forces it.',
     "Healing, Sanguine Pool's health cost and Tides of Blood's health cost are not modeled.",
   ],
-  options: [{ key: "rush", label: "Crimson Rush points at start", default: 0, min: 0, max: 2, step: 1 }],
+  options: [{ key: "rush", icon: "Q", label: "Crimson Rush points at start", default: 0, min: 0, max: 2, step: 1 }],
   stats: ({ evalExpr }) => ({
     conversions: [
       { from: "bonusHp", to: "ap", ratio: 1 / evalExpr("P.dv.HPforAP"), source: "Crimson Pact" },
@@ -29,11 +29,17 @@ const kit: ChampionKit = {
       },
     },
     W: {
-      notes: ["4 ticks of 1/4 of the damage every 0.5s, the first immediately (wiki). Vladimir cannot act while in the pool."],
-      // 2s in the pool (no cast time).
+      notes: [
+        "4 ticks of 1/4 of the damage every 0.5s, the first immediately (wiki), for a target that stays on the pool, by default all the while: the step's seconds are how long it does (W{1s}). Vladimir cannot act while in the pool.",
+      ],
+      // 2s in the pool (no cast time), which moves with him.
       lockout: 2,
+      // How long the target is on it.
+      variableDuration: "target",
       cc: [{ kind: "slow", duration: 2 }],
-      components: [{ id: "pool", label: "Sanguine Pool", type: "magic", amount: "calc.TotalDamage / 4", hits: 4, interval: 0.5, aoe: true, dot: true }],
+      components: [
+        { id: "pool", label: "Sanguine Pool", type: "magic", amount: "calc.TotalDamage / 4", hits: 4, maxHits: 4, interval: 0.5, aoe: true, dot: true },
+      ],
     },
     E: {
       // Charged for up to MaxChannelTime; the damage grows over the first TimetoRampMaxDamage (1s), which also slows.

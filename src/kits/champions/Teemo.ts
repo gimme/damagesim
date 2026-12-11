@@ -16,7 +16,7 @@ const kit: ChampionKit = {
     "Noxious Trap: the target is assumed to step on the mushroom as soon as it is armed (1s); damage ticks every second for 4s. Several traps refresh rather than stack.",
     "Option fromStealth: the combo starts by leaving Guerrilla Warfare camouflage (bonus attack speed for 5s).",
   ],
-  options: [{ key: "fromStealth", label: "Start from Guerrilla Warfare camouflage", default: 0, toggle: true, min: 0, max: 1 }],
+  options: [{ key: "fromStealth", icon: "P", label: "Start from Guerrilla Warfare camouflage", default: 0, toggle: true, min: 0, max: 1 }],
   hooks: {
     onStart(sim) {
       if (sim.opt.fromStealth) sim.applyBuff(guerrilla, "P", sim.spellFor("P"), 1);
