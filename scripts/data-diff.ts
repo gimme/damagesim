@@ -7,6 +7,10 @@
 //     that came may be a mechanic to model);
 //   * cast times, ranges and missile speeds that changed: the wiki's where it gives one, so an edit
 //     there shows here;
+//   * values and calculations of a champion's that changed and that its kit doesn't read, by name or
+//     through a calculation it names: a shield or a heal the kit leaves out, or a number the kit
+//     wrote by hand, which is the old one now (marked where the kit writes the old number). A name
+//     two of its spells share counts as read for both;
 //   * the patch notes, for every champion, item and rune they list, marking those whose data
 //     didn't change: a mechanic or a bug fix isn't in the game files, and a number that changed in
 //     the notes and not in the data is one the build doesn't read;
@@ -22,6 +26,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ChampionData, DataMeta, ItemData, RuneData, SpellData } from "../src/engine/data-types.ts";
+import { COMMON, among, numbersIn, withoutComments, written } from "./kit-numbers.ts";
 import { noteHash, patchNotes, wikiNotes } from "./wiki-notes.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -79,6 +84,43 @@ const perRank = (v: number | number[] | undefined) => (v === undefined ? "none" 
 
 const spellsOf = (c: ChampionData) => new Map(c.abilities.flatMap((a) => a.spells.map((s): [string, SpellData] => [s.scriptName, s])));
 
+/** Every number in a value's JSON, and every string. */
+function partsOf(value: unknown): { numbers: number[]; strings: string[] } {
+  const [numbers, strings] = [new Set<number>(), new Set<string>()];
+  JSON.stringify(value, (_, v) => (typeof v === "number" ? numbers.add(v) : typeof v === "string" ? strings.add(v) : 0, v));
+  return { numbers: [...numbers], strings: [...strings] };
+}
+const round = (n: number) => Number(n.toFixed(4));
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+
+/**
+ * What changed in a spell that the champion's kit doesn't read: not a name the kit writes, nor one
+ * that a calculation the kit writes reads. Each as a line, with the kit's text for one whose old
+ * number the kit writes.
+ */
+function unread(x: SpellData, y: SpellData, words: Set<string>, texts: string[]): string[] {
+  const all: Record<string, unknown> = { ...y.dataValues, ...y.calcs };
+  const read = new Set(Object.keys(all).filter((k) => words.has(k)));
+  for (const k of read) for (const s of partsOf(y.calcs?.[k]).strings) if (s in all) read.add(s);
+  const before: Record<string, unknown> = { ...x.dataValues, ...x.calcs };
+  const out: string[] = [];
+  for (const k of Object.keys(all)) {
+    if (read.has(k) || !(k in before) || same(before[k], all[k])) continue;
+    const [was, is] = [partsOf(before[k]).numbers, partsOf(all[k]).numbers];
+    const went = was.filter((n) => !is.some((m) => near(n, m)));
+    const came = is.filter((n) => !was.some((m) => near(n, m)));
+    // Each old number the kit writes, with the first of its texts that has it.
+    const hand = new Map<string, string>();
+    for (const text of texts)
+      for (const n of numbersIn(text))
+        if (!COMMON.has(Number(n)) && among(Number(n), went) && !hand.has(n)) hand.set(n, text.length > 100 ? `${text.slice(0, 100)}…` : text);
+    out.push(
+      `${y.scriptName} ${k}: ${went.map(round).join("/") || "—"} → ${came.map(round).join("/") || "—"}${[...hand].map(([n, text]) => `\n        the kit writes ${n}: ${text}`).join("")}`,
+    );
+  }
+  return out;
+}
+
 const ref = process.argv[2] ?? "HEAD";
 const before = committed(ref);
 const after = load(join(ROOT, GENERATED));
@@ -106,9 +148,18 @@ out += list(
 
 let renamed = "";
 let timing = "";
+let passed = "";
 for (const [a, b] of changed) {
   const [sa, sb] = [spellsOf(a), spellsOf(b)];
   const lines: string[] = [];
+  const kit = join(ROOT, `src/kits/champions/${b.id}.ts`);
+  if (existsSync(kit)) {
+    const source = readFileSync(kit, "utf8");
+    const words = new Set(withoutComments(source).match(/[A-Za-z_{][\w{}]*/g) ?? []);
+    const texts = written(source);
+    const its = both(sa, sb).flatMap(([x, y]) => unread(x, y, words, texts));
+    if (its.length) passed += `  ${b.name}\n${its.map((l) => `    ${l}\n`).join("")}`;
+  }
   const spells = names(Object.fromEntries(sa), Object.fromEntries(sb));
   if (spells) lines.push(`spells  ${spells}`);
   for (const [x, y] of both(sa, sb)) {
@@ -177,6 +228,7 @@ for (const [a, b] of runes) {
 
 if (renamed) out += `\nnames that came (+) or went (−):\n${renamed}`;
 if (timing) out += `\ncast times, ranges and missile speeds:\n${timing}`;
+if (passed) out += `\nchanged, and not read by the champion's kit (left out of it, or written in it by hand):\n${passed}`;
 
 // What the wiki has that the game files haven't, from the pages as downloaded.
 const cache = join(ROOT, "data/raw/wiki/pages.json");

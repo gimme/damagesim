@@ -296,18 +296,20 @@ npm run data               # the latest live patch (npm run data -- 16.21 for a 
 them, and reports:
 
 - **What changed** from the data last committed: which champions, items and runes changed, which
-  formula and value names came or went, and which cast times, ranges and missile speeds changed. Two
-  lists to read follow it. The first is the patch notes for every champion, item and rune, marking
-  those whose data didn't change: the numbers follow by themselves, but a mechanic or a bug fix isn't
-  in the game files. The second is the notes that are new on the wiki's ability, item
-  and rune pages, such as an interaction or a bug it documents.
+  formula and value names came or went, and which cast times, ranges and missile speeds changed.
+  Three lists to read follow it. The first is each champion's values that changed and that its kit
+  doesn't read: a shield or a heal the kit leaves out, or a number the kit wrote by hand that the
+  patch has now changed (marked where the kit writes the old number). The second is the patch notes
+  for every champion, item and rune, marking those whose data didn't change: the numbers follow by
+  themselves, but a mechanic or a bug fix isn't in the game files. The third is the notes that are
+  new on the wiki's ability, item and rune pages, such as an interaction or a bug it documents.
 - **Kits, items and runes against the data.** A kit, item effect or rune effect that refers to a
   formula or value the patch renamed or removed fails here (`node scripts/check-kits.ts`).
 - **Kits, items and runes against the wiki.** Behaviour the wiki now describes differently, such as an
   ability that started applying on-hit effects, is listed here (`npm run audit`,
   `npm run audit:items`).
-- **Numbers written by hand.** A kit writes some numbers out: in its notes, and for timings the game
-  files don't have, which come from the wiki. Each should still be among the champion's data or on its
+- **Numbers written by hand.** A kit writes some numbers out: in its notes, and for timings and
+  shares the game files don't have, which come from the wiki. Each should still be among the champion's data or on its
   wiki pages; one that isn't has gone stale or is the kit's own (`npm run audit:numbers`). The audit
   also lists the written numbers that went from one of their wiki pages since the last update.
 

@@ -2,9 +2,10 @@
 //
 // The numbers the simulator calculates with are read from the patch's data by name. But a kit also
 // writes numbers out: in its notes ("at 25% effectiveness"), and where the game files have no value
-// to read, in its expressions (a tick every 0.25s, a missile at 1450, a hit 0.5s after the cast), from
-// the wiki. So does an item's or rune's description ("+12 AD plus 3 per statue"). A patch or a wiki
-// edit that changes such a number changes nothing here, and nothing said so.
+// to read, in its expressions and properties (a tick every 0.25s, a missile at 1450, a hit 0.5s after
+// the cast, on-hit effects at 25%), from the wiki. So does an item's or rune's description ("+12 AD
+// plus 3 per statue"). A patch or a wiki edit that changes such a number changes nothing here, and
+// nothing said so.
 //
 // This looks each of them up: a number written in a kit should be among its champion's data or on
 // its ability pages on the wiki, one in an item's or rune's description among its data or on its
@@ -33,10 +34,13 @@ import { hasItemModel } from "../src/engine/items.ts";
 import { hasRuneModel } from "../src/engine/runes.ts";
 import { WIKI_CACHE } from "./fetch-wiki.ts";
 import { wikiNumbers } from "./wiki-notes.ts";
+import { COMMON, among, numbersIn, written } from "./kit-numbers.ts";
 
 /** Numbers that are the kit's own, checked by hand. Key: "<champion id, or item or rune name> <number>". */
 const REVIEWED: Record<string, string> = {
   "Annie 180": "a bound: the most aura ticks a step can ask for",
+  "Ashe 99": "every attack while Ranger's Focus lasts",
+  "Azir 99": "every attack while a soldier stands",
   "Caitlyn 1.375": "the wiki's 0.375s cast and 1s channel",
   "Elise 3600": "a form she's in until she leaves it",
   "Galio 2.25": "the wiki's 1.25s channel, ~0.8s leap and ~0.2s dash",
@@ -49,6 +53,7 @@ const REVIEWED: Record<string, string> = {
   "Malzahar 17": "levels 1 to 18",
   "MasterYi 18.75": "the data's 75% of the wiki's 25%",
   "MasterYi 131.25": "75% and three repeats of 18.75%",
+  "Mel 999": "a mark with no cap on its stacks",
   "Pantheon 4.35": "the wiki's 0.1s cast, 2s channel and 2.25s leap",
   "Pantheon 4.25": "a moment before he lands at 4.35s",
   "Rell 1.125": "the wiki's 0.625s leap and ~0.5s slide",
@@ -97,10 +102,8 @@ const UNVERIFIED = new Set([
   "Ivern 0.5",
   "KSante 0.8",
   "Kaisa 0.4",
-  "Locke 0.5",
   "Maokai 300",
   "Nidalee 30",
-  "Taliyah 25",
   "Varus 0.5",
   "Velkoz 7",
   "Velkoz 0.2",
@@ -109,8 +112,6 @@ const UNVERIFIED = new Set([
   "Zoe 6",
   "Briar 25",
   "Briar 0.25",
-  "Locke 20",
-  "Locke 40",
   "Maokai 0.25",
   "Shaco 0.5",
   "Velkoz 2.6",
@@ -147,20 +148,11 @@ const wanted = process.argv
   .filter((a) => !a.startsWith("--"))
   .map((a) => a.toLowerCase());
 
-const NUMBER = /\d+(?:\.\d+)?/g;
-const COMMON = new Set([0, 1, 2, 3, 4, 5, 100]);
-
 /** Every number in a value's JSON. */
 function numbersOf(value: unknown): number[] {
   const out = new Set<number>();
   JSON.stringify(value, (_, v) => (typeof v === "number" ? (out.add(v), v) : v));
   return [...out];
-}
-
-/** Whether a written number is one of them: as it is, as a percentage of one or the fraction a percentage is. */
-function among(n: number, have: number[]): boolean {
-  const near = (a: number, b: number) => Math.abs(a - b) <= 1e-3 * Math.max(1e-3, Math.abs(b));
-  return have.some((v) => near(v, n) || near(v * 100, n) || near(v, n * 100));
 }
 
 let checked = 0;
@@ -182,23 +174,21 @@ function audit(owner: string, heading: string, texts: string[], data: unknown, o
   const lines: string[] = [];
   const seen = new Set<number>();
   for (const text of texts) {
-    // Without the names it refers to (dv.Effect5Amount, spell['SylasE2'], Q{1300u}) and what a template fills in.
-    const bare = text.replace(/\$\{[^}]*\}/g, " ").replace(/[A-Za-z_{][\w.'[\]{}]*/g, " ");
-    for (const m of bare.matchAll(NUMBER)) {
-      const n = Number(m[0]);
+    for (const num of numbersIn(text)) {
+      const n = Number(num);
       if (COMMON.has(n)) continue;
       checked++;
       if (seen.has(n)) continue;
       seen.add(n);
       const from = went.filter(([, ns]) => among(n, ns)).map(([page]) => page);
-      if (from.length) left.push(`  ${m[0].padEnd(8)} fewer on ${from.join(", ")}: ${text.length > 90 ? `${text.slice(0, 90)}…` : text}`);
-      const pending = UNVERIFIED.has(`${owner} ${m[0]}`);
+      if (from.length) left.push(`  ${num.padEnd(8)} fewer on ${from.join(", ")}: ${text.length > 90 ? `${text.slice(0, 90)}…` : text}`);
+      const pending = UNVERIFIED.has(`${owner} ${num}`);
       if (!pending && among(n, have)) continue;
-      const why = pending ? "unverified" : REVIEWED[`${owner} ${m[0]}`];
+      const why = pending ? "unverified" : REVIEWED[`${owner} ${num}`];
       if (pending) unverified++;
       else if (why) reviewed++;
       else findings++;
-      if (!why || showAll) lines.push(`  ${m[0].padEnd(8)} ${why ? `(${why}) ` : ""}${text.length > 110 ? `${text.slice(0, 110)}…` : text}`);
+      if (!why || showAll) lines.push(`  ${num.padEnd(8)} ${why ? `(${why}) ` : ""}${text.length > 110 ? `${text.slice(0, 110)}…` : text}`);
     }
   }
   if (lines.length) console.log(`${heading}\n${lines.join("\n")}`);
@@ -209,17 +199,6 @@ function audit(owner: string, heading: string, texts: string[], data: unknown, o
 const pagesOf = (match: (page: string) => boolean) => [...new Set([...wiki.keys(), ...Object.keys(before ?? {})])].filter(match);
 
 // ---------------------------------------------------------------- kits
-
-/** A kit's strings (notes, expressions) and the numbers it gives its timings and counts directly; not its options' bounds or its comments. */
-function written(source: string): string[] {
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  const out: string[] = [];
-  for (const m of code.matchAll(
-    /(`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(?:delay|interval|travel|duration|hits|maxHits|castTime|lockout|attackLockout|cooldown|recastDelay|n):\s*(-?\d+(?:\.\d+)?)/g,
-  ))
-    out.push(m[1] ? m[1].slice(1, -1) : m[2]);
-  return out;
-}
 
 for (const c of data.championIndex) {
   if (wanted.length && !wanted.includes(c.id.toLowerCase()) && !wanted.includes(c.name.toLowerCase())) continue;

@@ -26,7 +26,7 @@ const kit: ChampionKit = {
   notes: [
     'Echoing Flames: one leg cannon per attack/Purge shot when the leg facing the target is off cooldown (per-leg cooldown from data). Option "legs" = how many different legs face the target during the fight (1 = stationary); each landed Disdain flips the target to a fresh leg.',
     "Leg cannon damage counts as ability damage (applies spell effects, wiki) and is not an on-hit effect.",
-    "Purge shots are attacks at a fixed 3/s that apply on-hit effects at 50% effectiveness and cannot crit.",
+    "Purge shots are attacks at a fixed 3/s that apply on-hit effects at reduced effectiveness (W.dv.OnHitDamageReduction) and cannot crit.",
     "Urgot cannot use normal basic attacks while Purge is firing — do not put AA steps inside the Purge window.",
   ],
   options: [
@@ -72,7 +72,8 @@ const kit: ChampionKit = {
           attack: true,
           onAttack: true,
           canCrit: false,
-          onHitEffectiveness: 0.5,
+          // The share of on-hit damage, despite its name (Akshan's was his 25%).
+          onHitEffectiveness: "dv.OnHitDamageReduction",
           hits: "floor(min(dv.Duration, 4) * dv.WAttacksPerSecond) + 1",
           maxHits: "floor(min(dv.Duration, 30) * dv.WAttacksPerSecond) + 1",
           interval: "1 / dv.WAttacksPerSecond",
