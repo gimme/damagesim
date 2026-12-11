@@ -30,6 +30,7 @@ passives or actives, the rest stats only), as are all live runes and Ignite. See
 - [Limitations](#limitations)
 - [Development](#development)
 - [Updating to a new patch](#updating-to-a-new-patch)
+  - [Without anyone at it](#without-anyone-at-it)
 - [Project structure](#project-structure)
 - [Legal](#legal)
 
@@ -287,6 +288,7 @@ and deploys the build to GitHub Pages.
 | `npm run audit`, `npm run audit:items`      | Compare the kits, and the item and rune effects, with the wiki |
 | `npm run audit:numbers`                     | Check that the numbers written by hand in kits and descriptions are still in the data or on the wiki |
 | `node scripts/data-diff.ts [commit]`        | List what the data in `data/generated/` changes from the last commit, with the lists to go through by hand |
+| `node scripts/live-patch.ts`                | Say whether the game's live files are newer than the data: a new patch, or a hotfix |
 | `node scripts/wiki-page.ts <page>`          | Print a downloaded wiki page: `"Azir/Arise!"`, an item or rune, or a patch (`16.24`) |
 
 ## Updating to a new patch
@@ -358,6 +360,37 @@ what the lists held: what was changed for which line, and what was left unmodell
 
 The download cache in `data/raw/`, which includes the wiki's pages, isn't committed.
 
+### Without anyone at it
+
+`scripts/auto-update.sh` is the update for a cron job. A run asks whether the game has files the data
+isn't built from, a new patch or a hotfix of this one (`node scripts/live-patch.ts`), and on most days
+ends there. When it has, the run starts [Claude Code](https://code.claude.com/docs/en/headless), which
+does all of the above and pushes the finished update to `main`. CI publishes the page from there, and
+the patch next to the page's title is the new one. An update that a run doesn't finish, for one because
+the wiki has no notes for the patch yet, stays in the clone, and the next run takes it up.
+
+The update works in a clone of its own, so that it isn't in the way of work in another checkout:
+
+```bash
+git clone https://github.com/gimme/damagesim.git ~/damagesim-auto
+git -C ~/damagesim-auto config autoupdate.clone true   # the script runs only where this says so
+crontab -e
+```
+
+```
+SHELL=/bin/bash
+PATH=/home/you/.local/bin:/usr/local/bin:/usr/bin:/bin
+17 4 * * * . ~/.nvm/nvm.sh; ~/damagesim-auto/scripts/auto-update.sh
+```
+
+The crontab's lines put `claude` and `node` on the `PATH`, here from `~/.local/bin` and nvm. Claude
+Code has to be logged in, and `git push` has to work in the clone without asking for anything. The
+script installs the packages itself.
+
+Each run adds to `auto-update.log` in the clone: a line on a day without a patch, and for an update what
+Claude said at its end and whether `main` has it. `scripts/auto-update.sh --dry-run` does everything
+but start Claude.
+
 ## Project structure
 
 ```
@@ -365,7 +398,7 @@ src/engine/       simulation engine: formulas, stats, damage, timeline, items, r
 src/kits/         champion kits
 src/cli/          command-line interface
 src/web/          web UI (React, Vite)
-scripts/          data pipeline, kit checks, wiki audits, benchmarks
+scripts/          data pipeline, kit checks, wiki audits, benchmarks, the unattended patch update
 data/generated/   processed game data of the current patch (data/raw/ is the download cache, not committed)
 test/             engine, snapshot and golden tests; test/ui/ holds the Playwright UI tests
 docs/             coverage, kit authoring guide and mechanics research

@@ -61,8 +61,8 @@ async function pool<T>(items: T[], size: number, fn: (item: T) => Promise<void>)
   );
 }
 
-/** Download a patch's files (the latest live patch's when none is asked for); returns the patch. */
-export async function fetchData(requested?: string): Promise<string> {
+/** The versions both sources serve of a patch (of the latest live patch when none is asked for). */
+export async function sourceVersions(requested?: string) {
   const versions: string[] = await getJson("https://ddragon.leagueoflegends.com/api/versions.json");
   const ddVersion = requested ? versions.find((v) => v.startsWith(requested + ".")) : versions[0];
   if (!ddVersion) throw new Error(`Unknown patch ${requested}`);
@@ -78,12 +78,18 @@ export async function fetchData(requested?: string): Promise<string> {
   }
   const meta = await getJson(`${cdBase}/content-metadata.json`);
   if (!String(meta.version).startsWith(`${patch}.`)) throw new Error(`CommunityDragon has no files for patch ${patch}: ${cdBase} is ${meta.version}`);
+  return { patch, ddragonVersion: ddVersion, cdragonVersion: String(meta.version), cdragonBase: cdBase };
+}
+
+/** Download a patch's files (the latest live patch's when none is asked for); returns the patch. */
+export async function fetchData(requested?: string): Promise<string> {
+  const { patch, ddragonVersion: ddVersion, cdragonVersion, cdragonBase: cdBase } = await sourceVersions(requested);
 
   const dir = join(ROOT, "data/raw", patch);
   await mkdir(join(dir, "champions"), { recursive: true });
   const had = await readFile(join(dir, "meta.json"), "utf8").then(JSON.parse, () => null);
-  const stale = had?.ddragonVersion !== ddVersion || had?.cdragonVersion !== meta.version;
-  console.log(`patch ${patch} (ddragon ${ddVersion}, cdragon ${meta.version}) -> ${dir}${stale ? "" : " (already downloaded)"}`);
+  const stale = had?.ddragonVersion !== ddVersion || had?.cdragonVersion !== cdragonVersion;
+  console.log(`patch ${patch} (ddragon ${ddVersion}, cdragon ${cdragonVersion}) -> ${dir}${stale ? "" : " (already downloaded)"}`);
 
   const dd = `https://ddragon.leagueoflegends.com/cdn/${ddVersion}/data/en_US`;
   await save(join(dir, "dd_champion.json"), `${dd}/champion.json`, stale);
@@ -104,7 +110,7 @@ export async function fetchData(requested?: string): Promise<string> {
   // Written last: a download that stopped halfway starts over.
   await writeFile(
     join(dir, "meta.json"),
-    JSON.stringify({ patch, ddragonVersion: ddVersion, cdragonVersion: meta.version, cdragonBase: cdBase, fetchedAt: new Date().toISOString() }, null, 2),
+    JSON.stringify({ patch, ddragonVersion: ddVersion, cdragonVersion, cdragonBase: cdBase, fetchedAt: new Date().toISOString() }, null, 2),
   );
   console.log(`done: ${champs.length} champions`);
   return patch;
