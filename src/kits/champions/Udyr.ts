@@ -134,7 +134,7 @@ const kit: ChampionKit = {
       // How long the target is within the storm.
       variableDuration: "target",
       buff: [stormAttacks, monkTraining],
-      cc: [{ kind: "slow", duration: "dv.BuffDuration" }],
+      cc: [{ kind: "slow", duration: "seconds" }],
       components: [storm],
       variants: {
         awakened: {

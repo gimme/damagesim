@@ -73,7 +73,7 @@ const kit: ChampionKit = {
       buff: { id: "astralFlight", label: "Astral Flight", duration: "castTime + castRange / (2 * ms - bonusMs)" },
     },
     E: {
-      cc: [{ kind: "slow", duration: "dv.Duration" }],
+      cc: [{ kind: "slow", duration: "seconds" }],
       notes: [
         "Ticks every 0.25s for 5s from 0.5s after the cast starts (per-second damage / 4). A champion is dragged inward but can walk out: in the hole for 2s by default, or the step's seconds (E{5s} for all of it).",
         "E:center: one execute check after the pull (target in the center below the Stardust-scaled threshold).",

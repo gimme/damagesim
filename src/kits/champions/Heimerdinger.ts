@@ -9,33 +9,25 @@ const TURRET_AS = 1.75; // wiki: H-28G turret attack speed (not in the data)
 const APEX_AS = 1.05; // wiki: H-28Q Apex turret attack speed
 const APEX_DURATION = 8; // tooltip: "Place an upgraded Turret for 8 seconds"
 // wiki: the Apex turret's beam charges 12.5% per second plus 20% per attack.
-const APEX_BEAMS = `floor(min(opt.turretTime, ${APEX_DURATION}) * (0.125 + 0.2 * ${APEX_AS}))`;
+const apexBeams = (seconds: number) => `floor(${seconds} * (0.125 + 0.2 * ${APEX_AS}))`;
+const TURRET_TIME = 5; // the kit's own: seconds a turret shoots the target by default
+const TURRET_MOST = 30; // a bound: the most a step can ask for
 const ROCKET_CHARGE = 0.2; // tooltip: "Turrets gain 20% charge per rocket that hits a champion"
 const MAX_TURRETS = 3;
 
 const kit: ChampionKit = {
   id: "Heimerdinger",
   status: "curated",
-  options: [
-    {
-      key: "turretTime",
-      icon: "Q",
-      label: "Turret uptime on target (s)",
-      default: 5,
-      min: 0,
-      max: 30,
-      step: 0.5,
-      description: "Seconds each placed turret keeps shooting the target.",
-    },
-  ],
   notes: [
-    'Each Q places one turret that shoots the target for opt.turretTime seconds (1.75 attacks/s). Up to 3 turrets ("Q Q Q").',
+    'Each Q places one turret that shoots the target (1.75 attacks/s) for 5s by default, or the step\'s seconds, how long the target stays in its range (Q{10s}). Up to 3 turrets ("Q Q Q").',
     "Turret beams: Electron Storm Grenade hitting fully charges every active turret; each Micro-Rocket hit adds 20% (all 5 = one beam). Rocket Swarm is assumed not to charge turrets; natural beam charge is ignored.",
     "Micro-Rockets: all 5 rockets assumed to hit (point blank); use W{extra:0} for a single rocket.",
     "UPGRADE!!!: R = Hextech Rocket Swarm (4 waves of 5 rockets: first full, next 4 reduced, the rest halved); R:turret = Apex Turret; R:grenade = Lightning Grenade (a champion is damaged once).",
   ],
   abilities: {
     Q: {
+      // How long the target is in the turret's range.
+      variableDuration: "target",
       // Turret kits are ammo charges in the data (3 charges, recharge from the spell data).
       components: [
         {
@@ -43,7 +35,8 @@ const kit: ChampionKit = {
           label: "Turret shot",
           type: "magic",
           amount: "calc.Damage",
-          hits: `floor(opt.turretTime * ${TURRET_AS})`,
+          hits: `floor(${TURRET_TIME} * ${TURRET_AS})`,
+          maxHits: `floor(${TURRET_MOST} * ${TURRET_AS})`,
           interval: 1 / TURRET_AS,
           delay: 0.5,
           pet: true,
@@ -78,14 +71,16 @@ const kit: ChampionKit = {
       variants: {
         turret: {
           label: "turret",
-          note: "H-28Q Apex Turret: shoots for min(opt.turretTime, 8) s; beam count from its charge rate.",
+          note: "H-28Q Apex Turret: shoots the target for 5 of its 8s by default, or the step's seconds (R:turret{8s}); beam count from its charge rate.",
+          variableDuration: "target",
           components: [
             {
               id: "apex",
               label: "Apex Turret shot",
               type: "magic",
               amount: "calc.QUltDamage",
-              hits: `floor(min(opt.turretTime, ${APEX_DURATION}) * ${APEX_AS})`,
+              hits: `floor(${TURRET_TIME} * ${APEX_AS})`,
+              maxHits: `floor(${APEX_DURATION} * ${APEX_AS})`,
               interval: 1 / APEX_AS,
               delay: 0.5,
               aoe: true,
@@ -96,7 +91,8 @@ const kit: ChampionKit = {
               label: "Apex Turret beam",
               type: "magic",
               amount: "calc.QUltDamageBeam",
-              hits: APEX_BEAMS,
+              hits: apexBeams(TURRET_TIME),
+              maxHits: apexBeams(APEX_DURATION),
               interval: 3,
               delay: 3,
               aoe: true,
@@ -123,6 +119,8 @@ const kit: ChampionKit = {
       const n = sim.counter("heimerTurret.n");
       // Stored as time + 1 so 0 means "no turret".
       sim.setCounter(`heimerTurret.t${n % MAX_TURRETS}`, sim.time + 1);
+      // On the target for the step's seconds, after the cast time.
+      sim.setCounter(`heimerTurret.u${n % MAX_TURRETS}`, (cast.castTime ?? 0) + (cast.seconds ?? 0));
       sim.setCounter(`heimerTurret.c${n % MAX_TURRETS}`, 0);
       sim.setCounter("heimerTurret.n", n + 1);
     },
@@ -134,10 +132,9 @@ const kit: ChampionKit = {
       if (slot === "W") charge = ROCKET_CHARGE;
       else if (slot === "E" || (slot === "R" && inst.label === "Lightning Grenade")) charge = 1;
       if (!charge) return;
-      const uptime = sim.opt.turretTime ?? 0;
       for (let i = 0; i < MAX_TURRETS; i++) {
         const placed = sim.counter(`heimerTurret.t${i}`) - 1;
-        if (placed < 0 || sim.time - placed > uptime) continue;
+        if (placed < 0 || sim.time - placed > sim.counter(`heimerTurret.u${i}`)) continue;
         const c = sim.counter(`heimerTurret.c${i}`) + charge;
         if (c < 1 - 1e-9) {
           sim.setCounter(`heimerTurret.c${i}`, c);

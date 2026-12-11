@@ -8,7 +8,7 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     "Noxious Blast explodes 0.4s after the cast (wiki) and poisons for Q.dv.PoisonDuration s in Q.dv.NumDamageTicks equal ticks.",
-    "Miasma ticks 19 times over W.dv.CloudDuration s for a quarter of the per-second damage each (wiki: 19 ticks, not 20). The target is assumed to stay in the clouds, grounded and slowed, for 2s (7 ticks): the step's seconds are how long it does (W{5s} for all of them). Poison is assumed to last 1s (W.dv.PoisonDuration) after the 2s.",
+    "Miasma ticks 19 times over W.dv.CloudDuration s for a quarter of the per-second damage each (wiki: 19 ticks, not 20). The target is assumed to stay in the clouds, grounded and slowed, for 2s (7 ticks): the step's seconds are how long it does (W{5s} for all of them). Poison is assumed to last 1s (W.dv.PoisonDuration) after it's out of them.",
     "Twin Fang adds its poisoned bonus when the target is Poisoned (Q or W) at impact; like in game it waits for a pending Noxious Blast to explode first.",
     "Petrifying Gaze assumes the target faces Cassiopeia (stun rather than slow).",
   ],
@@ -37,12 +37,12 @@ const kit: ChampionKit = {
       ],
     },
     W: {
-      // Grounded + slowed while in the clouds (same 2s assumption as the ticks).
+      // Grounded + slowed while in the clouds, and poisoned a while longer.
       cc: [
-        { kind: "impair", duration: 2 },
-        { kind: "slow", duration: 2 },
+        { kind: "impair", duration: "seconds" },
+        { kind: "slow", duration: "seconds" },
       ],
-      debuff: { id: "cassPoison", label: "Poisoned", duration: "2 + dv.PoisonDuration", applyBeforeHit: true },
+      debuff: { id: "cassPoison", label: "Poisoned", duration: "seconds + dv.PoisonDuration", applyBeforeHit: true },
       // Not the player's choice but the target's way out of the clouds.
       variableDuration: "target",
       components: [

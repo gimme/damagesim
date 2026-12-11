@@ -6,7 +6,9 @@ const drain: ComponentSpec = {
   label: "Demonic Ascension",
   type: "magic",
   amount: "calc.DamageCalc * dv.TimeBetweenTicks",
-  hits: "round(opt.rDuration / dv.TimeBetweenTicks)",
+  // 6s by default; as long as he drains a champion, the form goes on.
+  hits: "6 / dv.TimeBetweenTicks",
+  maxHits: "30 / dv.TimeBetweenTicks",
   interval: "dv.TimeBetweenTicks",
   delay: "dv.TimeBetweenTicks",
   dot: true,
@@ -18,21 +20,9 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     'Soul Fragments (option "souls") only add max health; their healing is not modeled.',
-    'Demonic Ascension lasts as long as Swain drains a champion; its length is option "rDuration" (default 6s).',
+    "Demonic Ascension lasts as long as Swain drains a champion: 6s by default, or the step's seconds, how long the target stays within it (R{10s}).",
   ],
-  options: [
-    { key: "souls", icon: "P", label: "Soul Fragments collected", default: 10, min: 0, max: 200, step: 1 },
-    {
-      key: "rDuration",
-      icon: "R",
-      label: "Demonic Ascension duration (s)",
-      default: 6,
-      min: 0.5,
-      max: 30,
-      step: 0.5,
-      description: "Seconds the demon drains the target.",
-    },
-  ],
+  options: [{ key: "souls", icon: "P", label: "Soul Fragments collected", default: 10, min: 0, max: 200, step: 1 }],
   buffStacks: { "{0dc6979e}": "opt.souls" },
   stats: ({ opt, evalExpr }) => ({ hp: opt.souls * evalExpr("P.dv.HealthIncrement") }),
   abilities: {
@@ -80,9 +70,11 @@ const kit: ChampionKit = {
       recasts: 2,
       recastDelay: "dv.DemonflareCastDelay",
       notes: [
-        'Drains every TimeBetweenTicks (0.5s) for option rDuration seconds. Recast "R:demonflare" (available after 2s) for Demonflare; one Demonflare per cast is modeled.',
+        'Drains every TimeBetweenTicks (0.5s) for the step\'s seconds (6 by default). Recast "R:demonflare" (available after 2s) for Demonflare; one Demonflare per cast is modeled.',
         "Demonflare also auto-casts when the form ends if it is off cooldown: R:endflare when it was not recast.",
       ],
+      // How long the target is within the drain, which keeps the form going.
+      variableDuration: "target",
       components: [drain],
       variants: {
         endflare: {
@@ -96,7 +88,7 @@ const kit: ChampionKit = {
               type: "magic",
               amount: "calc.DemonflareDamageTotal",
               aoe: true,
-              delay: "opt.rDuration",
+              delay: "seconds",
               travel: "spell['SwainRSoulFlare'].reach / spell['SwainRSoulFlare'].missileSpeed",
             },
           ],

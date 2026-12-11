@@ -84,7 +84,7 @@ const kit: ChampionKit = {
       ],
       // Not the player's choice but the target's way out of the area.
       variableDuration: "target",
-      cc: [{ kind: "slow", duration: "dv.BaseDuration" }],
+      cc: [{ kind: "slow", duration: "seconds" }],
       components: [
         {
           id: "rain",

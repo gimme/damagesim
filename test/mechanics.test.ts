@@ -327,7 +327,7 @@ test("A zone or an aura is on the target for the step's seconds: by default what
   // The field of Mel's orb as it passes over the target it roots; a pool under one Morgana rooted.
   assert.equal(hits("Mel", "E", "Solar Snare (area)"), 6);
   assert.equal(hits("Mel", "E{0s}", "Solar Snare (area)"), 0);
-  assert.equal(hits("Morgana", "W", "Tormented Shadow"), 5);
+  assert.equal(hits("Morgana", "W", "Tormented Shadow"), 6);
   // An aura that goes with the champion: all of it by default; 5s of one that lasts 15.
   assert.equal(hits("Hecarim", "W", "Spirit of Dread"), hits("Hecarim", "W{4s}", "Spirit of Dread"));
   assert.ok(hits("Hecarim", "W{2s}", "Spirit of Dread") < hits("Hecarim", "W", "Spirit of Dread"));
@@ -342,6 +342,70 @@ test("A zone or an aura is on the target for the step's seconds: by default what
   // A spin the player ends is the cast's: Garen attacks again as it ends, after a second at the soonest.
   assert.deepEqual(setting("Garen", "E"), { kind: "lasts", value: 3, min: 1, max: 3, unit: "s" });
   assert.ok(run("Garen", "E{1.5s} AA").timeline[1].start < run("Garen", "E AA").timeline[1].start);
+});
+
+test("What a pet or a tether is on the target for is the step's seconds too, and what ends with them follows: a fear, a shred, a lockout", () => {
+  const run = (champion: string, combo: string, options: Record<string, number> = {}) => simulate(data, { champion, level: 11, combo, options, target: dummy });
+  const hits = (champion: string, combo: string, label: string) => run(champion, combo).events.filter((e) => e.label === label).length;
+  const setting = (champion: string, step: { slot: "Q" | "W" | "E" | "R"; variant?: string }) =>
+    new Sim(data, { champion, level: 11, combo: [] }).castSetting(step);
+  // Swain's form for as long as he drains the target; left to end by itself, its Demonflare comes then.
+  assert.equal(hits("Swain", "R", "Demonic Ascension"), 12);
+  assert.equal(hits("Swain", "R{4s}", "Demonic Ascension"), 8);
+  const flare = (combo: string) => run("Swain", combo).events.find((e) => e.label === "Demonflare (end of form)")!.time;
+  near2(flare("R:endflare{10s}") - flare("R:endflare{4s}"), 6);
+  // Heimerdinger's turret shoots, and fires its beam, while the target is in its range.
+  assert.equal(hits("Heimerdinger", "Q", "Turret shot"), 8);
+  assert.equal(hits("Heimerdinger", "Q{2s}", "Turret shot"), 3);
+  assert.equal(hits("Heimerdinger", "Q wait{6s} E", "Turret beam"), 0);
+  assert.equal(hits("Heimerdinger", "Q{10s} wait{6s} E", "Turret beam"), 1);
+  // Of his R's casts the Apex Turret alone takes seconds.
+  assert.equal(setting("Heimerdinger", { slot: "R" }), null);
+  assert.equal(setting("Heimerdinger", { slot: "R", variant: "turret" })?.kind, "stays");
+  // Wolf's bites, Voidlings' and plants' attacks, the Maiden's and her walkers'.
+  assert.equal(hits("Kindred", "W", "Wolf's Frenzy"), 4);
+  assert.ok(hits("Kindred", "W{7s}", "Wolf's Frenzy") > 6);
+  assert.ok(hits("Malzahar", "W{8s}", "Voidling") > hits("Malzahar", "W", "Voidling"));
+  assert.deepEqual([hits("Zyra", "Q", "Thorn Spitter"), hits("Zyra", "Q{8.25s}", "Thorn Spitter"), hits("Zyra", "Q{0.63s}", "Thorn Spitter")], [4, 7, 0]);
+  assert.deepEqual([hits("Zyra", "Q E", "Vine Lasher"), hits("Zyra", "Q E", "Vine Lasher (second plant)")], [0, 4]);
+  assert.equal(hits("Yorick", "R", "Maiden of the Mist"), 5);
+  assert.equal(hits("Yorick", "R{12s}", "Maiden of the Mist"), 12);
+  // Her walkers for the same seconds: the default typed back is the default.
+  assert.equal(setting("Yorick", { slot: "R" })?.value, 5);
+  assert.equal(hits("Yorick", "R{5s}", "Mist Walkers (R)"), hits("Yorick", "R", "Mist Walkers (R)"));
+  assert.equal(hits("Yorick", "E", "Mist Walkers"), 6, "two walkers for the mark's 4s, at their level 11 attack speed");
+  assert.ok(hits("Yorick", "E{8s}", "Mist Walkers") > 10);
+  // Tibbers: his aura and his attacks for the same seconds, which typed back are the default.
+  const tibbers = (combo: string) => [hits("Annie", combo, "Tibbers (aura)"), hits("Annie", combo, "Tibbers (attack)")];
+  assert.deepEqual(tibbers("R"), [16, 5]);
+  assert.deepEqual(tibbers("R{4s}"), tibbers("R"));
+  assert.deepEqual(tibbers("R{1s}"), [4, 2]);
+  // Nocturne's tether: a target gone before its end takes the ticks until then, and isn't feared.
+  const feared = (combo: string) => {
+    const sim = new Sim(data, { champion: "Nocturne", level: 11, combo, target: dummy });
+    const cc: string[] = [];
+    const applyCC = sim.applyCC.bind(sim);
+    sim.applyCC = (kind, duration, ...rest) => {
+      if (duration > 0) cc.push(kind);
+      applyCC(kind, duration, ...rest);
+    };
+    return [sim.run(parseCombo(combo)).events.filter((e) => e.label === "Unspeakable Horror").length, cc.includes("immobilize")];
+  };
+  assert.deepEqual(feared("E"), [4, true]);
+  assert.deepEqual(feared("E{1s}"), [2, false]);
+  // Akshan swings for the step's seconds, and can't attack until he's done.
+  assert.equal(hits("Akshan", "E", "Heroic Swing"), 6);
+  assert.ok(hits("Akshan", "E{2s}", "Heroic Swing") > 6);
+  assert.ok(run("Akshan", "E{2s} AA").timeline[1].start > run("Akshan", "E AA").timeline[1].start + 0.5);
+  // Nasus's Spirit Fire shreds armor while the target is in it and a second more: an attack 4s in
+  // finds it gone from one that left at once, not from one that stayed.
+  const attack = (combo: string) =>
+    simulate(data, { champion: "Nasus", level: 11, combo, target: { maxHp: 5000, armor: 100, mr: 0 } }).events.find((e) => e.source === "AA")!;
+  assert.ok(attack("E{0.27s} wait{4s} AA").effectiveResist! > attack("E{5.27s} wait{4s} AA").effectiveResist!);
+  // Corki's every third missile is the Big One, cast by itself; the option says where the count starts.
+  const missiles = (options?: Record<string, number>) => run("Corki", "R R R R", options).timeline.map((t) => t.step);
+  assert.deepEqual(missiles(), ["R", "R", "R:big", "R"]);
+  assert.deepEqual(missiles({ rCycle: 2 }), ["R:big", "R", "R", "R:big"]);
 });
 
 test("Yunara's R resets her attack unless Q is active, cuts W's cooldown and resets E's, as it starts and as it ends", () => {

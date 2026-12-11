@@ -13,7 +13,7 @@ const kit: ChampionKit = {
     },
     W: {
       notes: [
-        "Ticks every dv.TickRate (0.5s) for dv.WDuration (10 ticks). By default the target is in the pool for 2.5s (5 ticks), about one rooted by Dark Binding: the step's seconds are how long it stays (W{5s} for all of it, W{1s} for one that walks out).",
+        "Ticks every dv.TickRate (0.5s) for dv.WDuration (10 ticks). By default the target is in the pool for 3s (6 ticks), about one rooted by Dark Binding: the step's seconds are how long it stays (W{5s} for all of it, W{1s} for one that walks out).",
         "Each tick is increased by up to 100% (dv.MissingHealthAmpPercent) linearly with the target's missing health, evaluated at the tick.",
       ],
       // Not the player's choice but the target's way out of the pool.
@@ -24,7 +24,7 @@ const kit: ChampionKit = {
           label: "Tormented Shadow",
           type: "magic",
           amount: "calc.TotalMinDamage * dv.TickRate * (1 + dv.MissingHealthAmpPercent * target.missingHpPct)",
-          hits: "2.5 / dv.TickRate",
+          hits: "3 / dv.TickRate",
           maxHits: "dv.WDuration / dv.TickRate",
           interval: "dv.TickRate",
           delay: "dv.TickRate",

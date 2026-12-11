@@ -38,11 +38,12 @@ const kit: ChampionKit = {
     },
     E: {
       notes: [
-        "Initial hit after 0.264 s (wiki), then a tick a second while the target stays in the area, up to dv.Duration: 2 by default, a target walking out of it; the step's seconds are how long it stays (E{4.5s} for 4 of them). The armor shred is assumed for the full duration.",
+        "Initial hit after 0.264 s (wiki), then a tick a second while the target stays in the area, up to dv.Duration: 2 by default, a target walking out of it; the step's seconds are how long it stays (E{4.5s} for 4 of them). The armor shred lasts while it's in the area and a second more (wiki).",
       ],
       // Not the player's choice but the target's way out of the fire.
       variableDuration: "target",
-      debuff: { id: "nasusE", label: "Spirit Fire shred", duration: "dv.Duration", armorReduction: "-dv.ArmorShredPercent" },
+      // From the initial hit, while the target is in the area, lingering for 1 second (wiki).
+      debuff: { id: "nasusE", label: "Spirit Fire shred", duration: "seconds - 0.264 + 1", armorReduction: "-dv.ArmorShredPercent" },
       components: [
         { id: "initial", label: "Spirit Fire", type: "magic", amount: "calc.InitialDamage", aoe: true, delay: 0.264 },
         {

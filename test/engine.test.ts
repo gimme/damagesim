@@ -536,8 +536,8 @@ test("rank items: a hit that lands only with the item is a proc with all its par
   assert.deepEqual(
     [tibbers(annie.items), tibbers([...annie.items, "Terminus"])],
     [
-      [20, 21],
-      [21, 21],
+      [21, 22],
+      [22, 22],
     ],
   );
   assert.deepEqual(rankItems(data, annie, { candidates: ["Terminus"] }).items[0].procs, []);

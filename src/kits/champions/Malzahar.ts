@@ -37,22 +37,10 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     "Void Swarm stacks: casting Q/E/R adds a stack (max W.dv.StackCap); W summons 1 Voidling + 1 per stack. Starting stacks are an option (stacks never expire, so Malzahar usually enters a fight with 2).",
-    'Voidlings attack the target for the "Voidling uptime" option (default 4s) at 0.665–0.891 attacks/s by level (wiki).',
+    "Voidlings attack the target at 0.665–0.891 attacks/s by level (wiki) for 4s by default, or the step's seconds, how long they're on it (W{8s}), at most W.dv.VoidlingDuration.",
     "Malefic Visions is refreshed to its full duration whenever Call of the Void or Nether Grasp damages the target while it is active.",
   ],
-  options: [
-    { key: "wStacks", icon: "W", label: "Void Swarm stacks at start", default: 2, min: 0, max: 2 },
-    {
-      key: "voidlingUptime",
-      icon: "W",
-      label: "Voidling uptime (s)",
-      default: 4,
-      min: 0,
-      max: 10,
-      step: 0.5,
-      description: "Seconds each Voidling spends attacking the target.",
-    },
-  ],
+  options: [{ key: "wStacks", icon: "W", label: "Void Swarm stacks at start", default: 2, min: 0, max: 2 }],
   hooks: {
     onStart(sim) {
       sim.setCounter("malzW:stacks", sim.opt.wStacks ?? 2);
@@ -84,13 +72,16 @@ const kit: ChampionKit = {
     },
     W: {
       notes: ["Voidlings spawn dv.SummonDelay apart; modeled as all of them attacking in parallel after dv.SummonDelay."],
+      // How long the Voidlings are on the target.
+      variableDuration: "target",
       components: [
         {
           id: "voidling",
           label: "Voidling",
           type: "magic",
           amount: "calc.VoidlingBonusDamageTooltip",
-          hits: `max(1, stacks.malzVoidlings) * floor(min(opt.voidlingUptime, dv.VoidlingDuration) * ${VOIDLING_AS})`,
+          hits: `max(1, stacks.malzVoidlings) * floor(4 * ${VOIDLING_AS})`,
+          maxHits: `max(1, stacks.malzVoidlings) * floor(dv.VoidlingDuration * ${VOIDLING_AS})`,
           interval: `1 / (${VOIDLING_AS} * max(1, stacks.malzVoidlings))`,
           delay: "dv.SummonDelay",
           pet: true,

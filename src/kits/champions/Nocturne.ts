@@ -38,9 +38,14 @@ const kit: ChampionKit = {
       components: [],
     },
     E: {
-      // Fear when the tether completes (LeashDuration after the cast; the first tick is at 0.5 s).
-      cc: [{ kind: "immobilize", duration: "dv.CCDuration", delay: "dv.LeashDuration - 0.5" }],
-      notes: ["4 ticks over the 2 s tether (every 0.5 s); the fear lands when the tether completes (assumed unbroken)."],
+      // Fear when the tether completes (LeashDuration after the cast; the first tick is at 0.5 s),
+      // unless the target broke it by then.
+      cc: [{ kind: "immobilize", duration: "seconds >= dv.LeashDuration ? dv.CCDuration : 0", delay: "dv.LeashDuration - 0.5" }],
+      notes: [
+        "4 ticks over the 2 s tether (every 0.5 s); the fear lands when the tether completes, unbroken by default. The step's seconds are how long the target stays within its range (E{1s}): one gone sooner takes the ticks until then and isn't feared.",
+      ],
+      // Not the player's choice but the target's way out of the tether's range.
+      variableDuration: "target",
       components: [
         { id: "tether", label: "Unspeakable Horror", type: "magic", amount: "calc.TotalDamage / 4", hits: 4, maxHits: 4, interval: 0.5, delay: 0.5, dot: true },
       ],

@@ -17,6 +17,8 @@
 //   hit             0-based index of the hit within a multi-hit component; hits = total
 //   recast          1-based index of the cast within a recast chain (Riven Q1/Q2/Q3)
 //   charge          seconds the slot's cast was held to charge (AbilitySpec.charge; its default before a cast)
+//   seconds         seconds the slot's cast lasts, or the target stays in it (AbilitySpec.variableDuration):
+//                   the step's, else its default; 0 for a cast without them
 
 import type { DamageType } from "./damage.ts";
 import type { StatMods } from "./stats.ts";
@@ -283,6 +285,8 @@ export interface VariantSpec {
   castTime?: Expr;
   /** Not the ability's variableDistance (another form's spell: Takedown). */
   variableDistance?: boolean;
+  /** Its own variableDuration, where not the ability's (Heimerdinger's Apex Turret, of his R's casts). */
+  variableDuration?: boolean | "target";
   note?: string;
 }
 
@@ -337,6 +341,10 @@ export interface AbilitySpec {
    * target is in it, from the cast time's end: its repeating hits land within them, up to their
    * maxHits, and a later hit doesn't. The cast itself goes on: its lockouts are as they are. By
    * default as long as its hits take, so `hits` is what a target usually takes of it.
+   *
+   * Either way expressions read the seconds, the step's or the default, as `seconds`: what ends with
+   * them (a slow while in the zone, a shred that lingers a second after it, a lockout for as long as
+   * a swing lasts), though not the hits and timing the default is worked out from.
    */
   variableDuration?: boolean | "target";
   /** The most seconds a variableDuration cast lasts after its cast time (default: its lockout, else as long as its hits' maxHits take). */

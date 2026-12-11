@@ -111,8 +111,9 @@ const hitsWithin = (first: number, interval: number, maxHits: number, seconds: n
   seconds + 1e-6 < first ? 0 : Math.min(maxHits, Math.floor((seconds - first) / interval + 1e-6) + 1);
 
 /** castTime: the cast's own cast time, where it differs from its spell's (a kit's castTime);
- *  distance: how far the target stands for it, where its step says (variableDistance). */
-type CastCtx = { slot: Slot; spell: SpellData; rank: number; recast?: number; castTime?: number; distance?: number };
+ *  distance: how far the target stands for it, where its step says (variableDistance);
+ *  seconds: how long it lasts or the target stays in it (variableDuration), the step's or its default. */
+type CastCtx = { slot: Slot; spell: SpellData; rank: number; recast?: number; castTime?: number; distance?: number; seconds?: number };
 /** An execute as dealt, and as the results show it (DamageRequest.normalAttack can split it). */
 type Execution = { inst: DamageInstance; records: DamageInstance[] };
 
@@ -744,7 +745,7 @@ export class Sim {
   /** Evaluate a kit expression in the context of an ability slot. */
   evalExpr(
     e: Expr,
-    ctx: { slot: Slot; spell?: SpellData; rank?: number; hit?: number; hits?: number; recast?: number; castTime?: number; distance?: number },
+    ctx: { slot: Slot; spell?: SpellData; rank?: number; hit?: number; hits?: number; recast?: number; castTime?: number; distance?: number; seconds?: number },
   ): number {
     if (typeof e === "number") return e;
     const spell = ctx.spell ?? this.spellFor(ctx.slot);
@@ -770,7 +771,7 @@ export class Sim {
 
   private resolvePath(
     path: string[],
-    ctx: { slot: Slot; spell: SpellData; rank: number; hit?: number; hits?: number; recast?: number; castTime?: number; distance?: number },
+    ctx: { slot: Slot; spell: SpellData; rank: number; hit?: number; hits?: number; recast?: number; castTime?: number; distance?: number; seconds?: number },
   ): number {
     const h = path[0];
     const distance = ctx.distance ?? this.distance;
@@ -858,6 +859,8 @@ export class Sim {
         return ctx.recast ?? 1;
       case "charge":
         return this.chargeHeld.get(ctx.slot) ?? this.defaultCharge(ctx.slot);
+      case "seconds":
+        return ctx.seconds ?? this.castSeconds.get(ctx.slot) ?? this.defaultSeconds(ctx.slot);
       case "hit":
         return ctx.hit ?? 0;
       case "hits":
@@ -1579,6 +1582,7 @@ export class Sim {
       recast?: number;
       castTime?: number;
       distance?: number;
+      seconds?: number;
     },
   ) {
     const ectx = {
@@ -1590,6 +1594,7 @@ export class Sim {
       recast: ctx.recast,
       castTime: ctx.castTime,
       distance: ctx.distance,
+      seconds: ctx.seconds,
     };
     let amount = this.evalExpr(comp.amount, ectx);
     if (comp.min !== undefined) amount = Math.max(amount, this.evalExpr(comp.min, ectx));
@@ -2016,6 +2021,23 @@ export class Sim {
   /** Seconds the slot's last cast was held to charge (expressions' `charge`). */
   private chargeHeld = new Map<Slot, number>();
 
+  /** Seconds the slot's last cast lasts, or the target stays in it (expressions' `seconds`). */
+  private castSeconds = new Map<Slot, number>();
+  private askingSeconds = false;
+
+  /** A slot's `seconds` before it's cast: its default (none, 0, for a cast without them). What the
+   *  default is worked out from (its hits and their timing) reads 0. */
+  private defaultSeconds(slot: Slot): number {
+    if (slot === "P" || this.askingSeconds) return 0;
+    this.askingSeconds = true;
+    try {
+      const s = this.castSetting({ slot });
+      return s && (s.kind === "lasts" || s.kind === "stays") ? s.value : 0;
+    } finally {
+      this.askingSeconds = false;
+    }
+  }
+
   private defaultCharge(slot: Slot): number {
     const c = this.abilitySpec(slot).charge;
     return c ? this.evalExpr(c.default, { slot }) : 0;
@@ -2127,10 +2149,11 @@ export class Sim {
       const { times, byDefault } = this.firedTimes(comps, ctx);
       return times.length ? { kind: "count", value: byDefault, min: 1, max: times.length, unit: spec.variableCount } : null;
     }
-    if (!spec.variableDuration) return null;
+    const lasting = variant?.variableDuration ?? spec.variableDuration;
+    if (!lasting) return null;
     const repeating = this.repeating(comps, ctx);
     // The target's stay in what the cast leaves isn't the cast's own length: its lockout aside.
-    const stays = spec.variableDuration === "target";
+    const stays = lasting === "target";
     const lockout = stays ? undefined : (variant?.lockout ?? spec.lockout);
     // Nothing for its seconds to end: a variant without the repeating hits (Yunara's Arc of Ruin).
     if (!repeating.length && lockout === undefined) return null;
@@ -2334,6 +2357,11 @@ export class Sim {
     if (step.distance !== undefined && setting?.kind !== "distance")
       this.warn(`${label} doesn't depend on how far the target is: ${formatCombo([step])} is cast at its distance`);
     if (setting?.kind === "held") this.chargeHeld.set(slot, set ?? setting.value);
+    // How long it lasts, or the target stays in it: the step's seconds, else as long by default.
+    if (setting?.kind === "lasts" || setting?.kind === "stays") {
+      ectx.seconds = set ?? setting.value;
+      this.castSeconds.set(slot, ectx.seconds);
+    } else this.castSeconds.delete(slot);
     // The target stands that far for the cast: its travel and damage go by it.
     if (setting?.kind === "distance") ectx.distance = set ?? setting.value;
     const comps = variant?.components ?? spec.components ?? [];
@@ -2343,7 +2371,6 @@ export class Sim {
         : setting?.kind === "count"
           ? this.firedTimes(comps, ectx).times[set - 1]
           : set;
-    const repeating = span !== undefined ? this.repeating(comps, ectx) : [];
     // Hit counts the cast doesn't have (another champion's, a typo).
     const ids = comps.map((c) => c.id);
     for (const id of Object.keys(step.hits ?? {})) if (!ids.includes(id)) this.warn(`${label} has no hit "${id}" (available: ${ids.join(", ") || "none"})`);
@@ -2368,6 +2395,7 @@ export class Sim {
       recast,
       ...(spec.noSpellblade ? { noSpellblade: true } : {}),
       ...(ectx.distance !== undefined ? { distance: ectx.distance } : {}),
+      ...(ectx.seconds !== undefined ? { seconds: ectx.seconds } : {}),
     };
     // A P step is a passive proc, not an ability cast: only the kit's own hooks see it.
     for (const e of this.effects) if (slot !== "P" || e.source === "kit") e.onCast?.(this, cast);
@@ -2397,7 +2425,7 @@ export class Sim {
 
     // Self buff(s) apply on cast.
     const buffs = variant?.buff ?? spec.buff;
-    for (const b of Array.isArray(buffs) ? buffs : buffs ? [buffs] : []) this.applyBuff(b, slot, spell, rank, recast, castTime, ectx.distance);
+    for (const b of Array.isArray(buffs) ? buffs : buffs ? [buffs] : []) this.applyBuff(b, slot, spell, rank, recast, castTime, ectx.distance, ectx.seconds);
 
     const end = start + castTime;
     const lockExpr = variant?.lockout ?? spec.lockout;
@@ -2437,7 +2465,8 @@ export class Sim {
     // the debuff says otherwise), or after `afterHits` hits.
     const debuffAt = debuff?.afterHits ?? 1;
     const onHitN = (n: number, phase: "before" | "after") => {
-      if (debuff && n === debuffAt && !!debuff.applyBeforeHit === (phase === "before")) this.applyDebuff(debuff, slot, spell, rank, castId, castTime);
+      if (debuff && n === debuffAt && !!debuff.applyBeforeHit === (phase === "before"))
+        this.applyDebuff(debuff, slot, spell, rank, castId, castTime, ectx.seconds);
       if (phase === "after" && n === 1)
         for (const cc of ccs) {
           const apply = () => this.applyCC(cc.kind, this.evalExpr(cc.duration, ectx), castId, slot);
@@ -2448,6 +2477,8 @@ export class Sim {
     };
     const landing = new Map<number, (() => void)[]>();
     const hitAt = this.hitsLandingTogether();
+    // As the cast's hooks left things: how many Voidlings Malzahar's W summons is theirs to say.
+    const repeating = span !== undefined ? this.repeating(comps, ectx) : [];
     for (const comp of comps) {
       // An execute's line shows whether it hits or not (Pyke's R deals its other hit instead).
       if (comp.execute) this.noteExecuteLine(slot, label, comp.label, this.evalExpr(comp.amount, ectx));
@@ -2481,6 +2512,7 @@ export class Sim {
             recast,
             castTime,
             distance: ectx.distance,
+            seconds: ectx.seconds,
           });
           onHitN(n, "after");
         });
@@ -2565,8 +2597,8 @@ export class Sim {
     }
   }
 
-  applyBuff(buff: BuffSpec, slot: Slot, spell: SpellData, rank: number, recast?: number, castTime?: number, distance?: number) {
-    const ctx = { slot, spell, rank, recast, castTime, distance };
+  applyBuff(buff: BuffSpec, slot: Slot, spell: SpellData, rank: number, recast?: number, castTime?: number, distance?: number, seconds?: number) {
+    const ctx = { slot, spell, rank, recast, castTime, distance, seconds };
     const mods: Partial<StatMods> = {};
     for (const [k, v] of Object.entries(buff.stats ?? {})) (mods as any)[k] = this.evalExpr(v as Expr, ctx);
     if (buff.armorPenPercent !== undefined) mods.armorPenPercent = [this.evalExpr(buff.armorPenPercent, ctx)];
@@ -2611,8 +2643,8 @@ export class Sim {
     for (const s of slots) this.castLockedUntil.set(s, Math.max(this.castLockedUntil.get(s) ?? 0, until));
   }
 
-  applyDebuff(d: DebuffSpec, slot: Slot, spell: SpellData, rank: number, castId?: number, castTime?: number) {
-    const ctx = { slot, spell, rank, castTime };
+  applyDebuff(d: DebuffSpec, slot: Slot, spell: SpellData, rank: number, castId?: number, castTime?: number, seconds?: number) {
+    const ctx = { slot, spell, rank, castTime, seconds };
     const prev = this.getDebuff(d.id);
     const max = d.maxStacks !== undefined ? this.evalExpr(d.maxStacks, ctx) : 1;
     const stacks = Math.min(max, (prev?.stacks ?? 0) + 1);

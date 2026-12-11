@@ -2,7 +2,7 @@
 // a step's numbers, the combo refitted when the champion changes and back as it was when they return,
 // steps that do nothing for now kept, muted, and forms.
 
-import { test, expect, type UI } from "./ui.ts";
+import { test, expect, attrs, type UI } from "./ui.ts";
 
 const parts = (ui: UI) => {
   const card = ui.card("Combo");
@@ -586,6 +586,29 @@ test("variants, numbers and refits", async ({ ui }) => {
     async () => {
       expect(await steps()).toEqual(["Q", "E{2s}"]);
       expect(await ui.total()).toBeGreaterThan(rained);
+    },
+  );
+  await step(
+    "Heimerdinger, R R:turret typed: of his R's casts the Apex Turret alone has seconds, the turret's on the target",
+    async () => {
+      await pickChampion(ui, "heimerdinger");
+      await type("R R:turret");
+    },
+    async () => {
+      await expect(number("R seconds")).toHaveCount(1);
+      await expect(chips.nth(1).getByRole("spinbutton", { name: "R seconds" })).toHaveAttribute("placeholder", /^4/);
+    },
+  );
+  await step(
+    "Corki, R R R typed: the third is the Big One, cast by itself and shown by its icon",
+    async () => {
+      await pickChampion(ui, "corki");
+      await type("R R R");
+    },
+    async () => {
+      const icons = await attrs(chips.locator("img"), "src");
+      expect(icons.map((src) => /bigone/.test(src!))).toEqual([false, false, true]);
+      expect(await steps()).toEqual(["R", "R", "R"]);
     },
   );
   await step("on to Zed", () => pickChampion(ui, "zed"));

@@ -88,7 +88,7 @@ const kit: ChampionKit = {
     },
     R: {
       notes: ["The rocket line is assumed drawn from Rumble through the target; the trail burns every 0.25s."],
-      cc: [{ kind: "slow", duration: "dv.TrailDuration" }],
+      cc: [{ kind: "slow", duration: "seconds" }],
       // Not the player's choice but the target's way out of the fire.
       variableDuration: "target",
       components: [

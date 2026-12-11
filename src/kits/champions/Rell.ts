@@ -86,7 +86,11 @@ const kit: ChampionKit = {
       components: [],
     },
     R: {
-      notes: ["Pull, then damage every 0.25s for 2s (wiki tick rate)."],
+      notes: [
+        "Pull, then damage every 0.25s for 2s (wiki tick rate), for a target dragged along all the while by default: the step's seconds are how long it stays within the field (R{1s}), for one that dashes out or can't be displaced.",
+      ],
+      // How long the target is within the field.
+      variableDuration: "target",
       cc: [{ kind: "immobilize", duration: 0.25 }],
       components: [
         {
@@ -95,6 +99,7 @@ const kit: ChampionKit = {
           type: "magic",
           amount: "calc.TotalDamage / (dv.Duration / 0.25)",
           hits: "dv.Duration / 0.25",
+          maxHits: "dv.Duration / 0.25",
           interval: 0.25,
           delay: 0.25,
           aoe: true,

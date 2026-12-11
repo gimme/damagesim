@@ -11,7 +11,7 @@ const kit: ChampionKit = {
     "Hextech Munitions: attacks deal P.calc.BasicAttackTOOLTIP bonus true damage (affected by crits). The Spellblade part is not modeled.",
     'Valkyrie: the target is assumed to burn for 3 of the 5 half-second ticks, a patch crossed and the second its burn lingers; the step\'s seconds are how long it does, from the cast (W{2s}), at most all 5 for the full "up to" damage. Special Delivery (the Package) is not modeled.',
     "Gatling Gun: 16 ticks over 4s, for a target kept in the cone all the while by default: the step's seconds are how long it is (E{2s}). The full armor/MR shred (4 stacks) is applied from the 4th tick and lasts 2s after the spray.",
-    "Missile Barrage: every third cast is a Big One (counts casts; option rCycle sets the starting point). Ammo recharge is not modeled.",
+    "Missile Barrage: every third cast is a Big One, cast by itself (R:big; counts casts, option rCycle sets the starting point). Ammo recharge is not modeled.",
   ],
   attack: {
     onHit: [{ id: "munitions", label: "Hextech Munitions", type: "true", amount: "P.calc.BasicAttackTOOLTIP", canCrit: true }],
@@ -57,7 +57,8 @@ const kit: ChampionKit = {
         id: "corkiShred",
         label: "Gatling Gun shred",
         afterHits: 4, // = E.dv.ShredCap stacks at one stack per tick
-        duration: "dv.SprayDuration - dv.ShredCap / dv.TicksPerSecond + dv.ShredDuration",
+        // From the 4th tick, for as long as the target is in the cone and dv.ShredDuration more.
+        duration: "seconds - (dv.ShredCap - 1) / dv.TicksPerSecond + dv.ShredDuration",
         armorReductionFlat: "-dv.ShredMax",
         mrReductionFlat: "-dv.ShredMax",
       },
@@ -77,18 +78,30 @@ const kit: ChampionKit = {
       ],
     },
     R: {
+      // Fired at the target as the cast time starts (wiki: {{Effect at cast time start}}).
       components: [
-        {
-          id: "missile",
-          label: "Missile Barrage",
-          type: "physical",
-          amount: "stacks.corkiMissile % 3 == 0 ? calc.RBigMissileDamage : calc.RSmallMissileDamage",
-          aoe: true,
-          // Fired at the target as the cast time starts (wiki: {{Effect at cast time start}}); the Big
-          // One's range is 1500.
-          travel: "(stacks.corkiMissile % 3 == 0 ? min(distance, 1500) : reach) / missileSpeed - castTime",
-        },
+        { id: "missile", label: "Missile Barrage", type: "physical", amount: "calc.RSmallMissileDamage", aoe: true, travel: "reach / missileSpeed - castTime" },
       ],
+      variants: {
+        big: {
+          label: "Big One",
+          icon: "MissileBarrage#1",
+          // The third missile, counted before the cast is.
+          when: "stacks.corkiMissile % 3 == 2",
+          note: "Every third missile, cast by itself.",
+          // Its range is 1500 (wiki).
+          components: [
+            {
+              id: "missile",
+              label: "Missile Barrage (Big One)",
+              type: "physical",
+              amount: "calc.RBigMissileDamage",
+              aoe: true,
+              travel: "min(distance, 1500) / missileSpeed - castTime",
+            },
+          ],
+        },
+      },
     },
   },
 };

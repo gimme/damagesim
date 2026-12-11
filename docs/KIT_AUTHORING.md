@@ -82,6 +82,7 @@ Amounts, hit counts, durations etc. are expression strings (or plain numbers):
 | `target.immobilized target.slowed target.impaired target.cced` | 1 if the target currently has that crowd control from you |
 | `recast` | 1-based index of the cast within a recast chain |
 | `charge` | Seconds the slot's cast was held to charge (`charge` abilities; their default before a cast) |
+| `seconds` | Seconds the slot's cast lasts, or the target stays in it (`variableDuration`): the step's, else its default; 0 for a cast without them |
 | `stacks.markId` | Current stacks of a kit mark; `buff.id` / `debuff.id` are 1 while active (or the stack count) |
 | `hit`, `hits` | Index (0-based) and count of the current hit in a multi-hit component |
 | `time`, `combatTime` | Seconds since combo start / since entering combat |
@@ -168,7 +169,20 @@ a target usually takes of it, a number that seems fair rather than one worked ou
 of a zone it walks out of (1s of Shyvana's scorched field, of Make It Rain), longer where the kit
 holds it there (the field of Mel's orb as it passes over the target it roots, Morgana's pool under
 one she rooted), all of an aura that goes with the champion for a few seconds, 5s of one that lasts
-15 (Nasus R, Renekton R). Say which in the notes, with the step that sets it (`E{2s}`).
+15 (Nasus R, Renekton R). Say which in the notes, with the step that sets it (`E{2s}`). A pet's time
+on the target is the same (Heimerdinger's turret, Tibbers, Zyra's plants), not an option. Hits with
+defaults of different lengths would make the default typed back another cast: give a cast's
+repeating hits the same seconds by default (Tibbers's aura and his attacks, the Maiden and her
+walkers). A variant sets its own `variableDuration` where the ability's other casts take none
+(Heimerdinger's Apex Turret).
+
+What ends with the seconds reads them, the step's or the default, as `seconds`: a slow or a ground
+that lasts while the target is in the zone (`cc: [{ kind: 'slow', duration: 'seconds' }]`), a shred
+that lingers a second after it (Nasus E: `'seconds - 0.264 + 1'`, from the hit that applies it), a
+fear only for a tether that wasn't broken (Nocturne E: `'seconds >= dv.LeashDuration ? dv.CCDuration
+: 0'`), a hit as the form ends (Swain's Demonflare: `delay: 'seconds'`), a lockout for as long as a
+swing lasts (Akshan E: `'castTime + seconds'`). Hooks get them as `cast.seconds`. The hits and timing
+the default is worked out from can't read it.
 
 When the player chooses how many hits it fires rather than for how long (Xerath R's and Jhin R's
 shots), mark it `variableCount: 'shots'` instead: a step sets the count (`R{3}`, at least 1), the
@@ -344,7 +358,9 @@ other on-hit effects apply, but Guinsoo's and Lethal Tempo don't stack.
 `npm run audit` compares every kit with the wiki's ability descriptions (its pages are downloaded by
 `npm run data`).
 
-**Pets**: `pet: true` components with `hits`/`interval` for the typical uptime in a trade; document it.
+**Pets**: `pet: true` components with `hits`/`interval` for the typical uptime in a trade and
+`maxHits` for the longest, on an ability with `variableDuration: 'target'`: the step's seconds are how
+long the pet is on the target (`Q{10s}`). Document the default.
 
 ### More building blocks
 

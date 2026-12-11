@@ -36,7 +36,8 @@ const kit: ChampionKit = {
       lockout: 2,
       // How long the target is on it.
       variableDuration: "target",
-      cc: [{ kind: "slow", duration: 2 }],
+      // Slowed while on the pool: until the tick after its last.
+      cc: [{ kind: "slow", duration: "seconds + 0.5" }],
       components: [
         { id: "pool", label: "Sanguine Pool", type: "magic", amount: "calc.TotalDamage / 4", hits: 4, maxHits: 4, interval: 0.5, aoe: true, dot: true },
       ],

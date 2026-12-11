@@ -44,11 +44,13 @@ const kit: ChampionKit = {
     E: {
       dash: true,
       // Wiki: Comeuppance can be cast at any point; Avengerang and Going Rogue not while the hook flies
-      // and he swings (default 6 shots), and attacking only moves on to the next cast.
-      attackLockout: "castRange / missileSpeed + 5 * dv.AttackFrequency",
-      castLockout: { Q: "castRange / missileSpeed + 5 * dv.AttackFrequency", W: "castRange / missileSpeed + 5 * dv.AttackFrequency" },
+      // and he swings, and attacking only moves on to the next cast.
+      attackLockout: "castTime + seconds",
+      castLockout: { Q: "castTime + seconds", W: "castTime + seconds" },
+      // He swings until he stops or the player ends it: the step's seconds, the hook's flight included.
+      variableDuration: true,
       notes: [
-        'One "E" = hook, swing and dismount. The swing fires every 0.2s plus a dismount shot; default 6 shots on the target (E{shot:N}).',
+        'One "E" = hook, swing and dismount. The swing fires every 0.2s plus a dismount shot: 6 shots on the target by default, or as many as the step\'s seconds have (E{2s}), up to 15.',
         "Shots can crit (+50% of bonus crit damage) and apply on-hit and on-attack effects, their damage at reduced effectiveness (E.dv.OnHitRatio).",
       ],
       components: [

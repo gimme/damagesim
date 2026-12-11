@@ -22,7 +22,7 @@ const kit: ChampionKit = {
   ],
   notes: [
     'Pyromania: the stunning Q/W/R is chosen automatically from the stack count (option "pyromania").',
-    "Tibbers: initial burst, aura every 0.25s and enraged attacks; default 4s of Tibbers on the target (R{aura:N,claw:N}).",
+    "Tibbers: initial burst, aura every 0.25s and his attacks; 4s of Tibbers on the target by default, or the step's seconds (R{10s}), up to his 45.",
   ],
   stats: ({ ranks, evalExpr }) => (ranks.R > 0 ? { magicPenPercent: [evalExpr("R.dv.RPercentPenBuff")] } : {}),
   abilities: {
@@ -49,8 +49,10 @@ const kit: ChampionKit = {
     R: {
       notes: [
         "Passive: % magic penetration. Tibbers aura ticks every 0.25s (per-second damage / 4).",
-        "Enraged Tibbers attacks with decaying attack speed (≈1.74 → 0.74 over 5 attacks); modeled as 4 attacks 0.65s apart.",
+        "Tibbers is enraged for 3s as he's summoned, attacking with decaying attack speed (≈1.74 → 0.74 over 5 attacks): modeled as 4 attacks 0.65s apart, then one every 1.6s at his own 0.625 attack speed (wiki).",
       ],
+      // How long Tibbers is on the target.
+      variableDuration: "target",
       components: [
         { id: "burst", label: "Summon: Tibbers", type: "magic", amount: "calc.InitialBurstDamage", aoe: true },
         {
@@ -66,7 +68,20 @@ const kit: ChampionKit = {
           dot: true,
           pet: true,
         },
-        { id: "claw", label: "Tibbers (attack)", type: "magic", amount: "calc.TibbersAADamage", hits: 4, maxHits: 40, interval: 0.65, delay: 0.3, pet: true },
+        { id: "claw", label: "Tibbers (attack)", type: "magic", amount: "calc.TibbersAADamage", hits: 4, maxHits: 4, interval: 0.65, delay: 0.3, pet: true },
+        // Calmed down: at his own attack speed from the fourth on.
+        {
+          id: "clawCalm",
+          label: "Tibbers (attack)",
+          type: "magic",
+          amount: "calc.TibbersAADamage",
+          hits: 1,
+          // Until his 45s are up.
+          maxHits: "floor((45 - 0.3 - 3 * 0.65) * 0.625)",
+          interval: "1 / 0.625",
+          delay: "0.3 + 3 * 0.65 + 1 / 0.625",
+          pet: true,
+        },
       ],
     },
   },

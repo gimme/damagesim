@@ -15,20 +15,10 @@ const kit: ChampionKit = {
       step: 1,
       description: "Completed hunts: more Q attack speed, W current-health and E missing-health damage.",
     },
-    {
-      key: "wolfBites",
-      icon: "W",
-      label: "Wolf's Frenzy bites on the target",
-      default: 4,
-      min: 0,
-      max: 12,
-      step: 1,
-      description: "Bites Wolf lands during the trade (the zone lasts 8.5s).",
-    },
   ],
   buffStacks: { "{64290302}": "opt.marks" },
   notes: [
-    "Wolf's bite rate is not in the game data or on the wiki: the kit assumes 1 bite/s, sped up by 25% of Kindred's bonus attack speed, and opt.wolfBites bites per cast.",
+    "Wolf's bite rate is not in the game data or on the wiki: the kit assumes 1 bite/s, sped up by 25% of Kindred's bonus attack speed. He bites 4 times by default, or for the step's seconds, how long the target stays in his territory (W{8.5s} for all of it).",
     "Mounting Dread: the E cast is the first stack; the 3rd attack after it (each within 4s of the previous) makes Wolf pounce. The pounce already includes its crit-chance scaling (game formula).",
   ],
   marks: [
@@ -61,14 +51,16 @@ const kit: ChampionKit = {
     },
     W: {
       notes: ["Wolf bites the last enemy Kindred attacked: base + % current health magic damage per bite."],
+      // How long the target is in Wolf's territory.
+      variableDuration: "target",
       components: [
         {
           id: "bite",
           label: "Wolf's Frenzy",
           type: "magic",
           amount: "calc.BaseWolfDamage + calc.PercentWolfDamage * target.hp",
-          hits: "opt.wolfBites",
-          maxHits: "dv.ZoneDuration",
+          hits: 4,
+          maxHits: "floor(dv.ZoneDuration * (1 + dv.LambToWolfAttackSpeedConversionPercent * bonusAs))",
           interval: "1 / (1 + dv.LambToWolfAttackSpeedConversionPercent * bonusAs)",
           // Wolf first dashes to the zone at his speed (wiki).
           delay: "reach / missileSpeed",

@@ -189,7 +189,7 @@ export function fitCombo(steps: ComboStep[], kit: ChampionKit): ComboStep[] {
     return critFit({
       ...rest,
       ...(variant ? { variant } : {}),
-      ...(duration !== undefined && (spec?.variableDuration || spec?.charge) ? { duration } : {}),
+      ...(duration !== undefined && ((vspec?.variableDuration ?? spec?.variableDuration) || spec?.charge) ? { duration } : {}),
       ...(count !== undefined && spec?.variableCount ? { count } : {}),
       ...(distance !== undefined && spec?.variableDistance ? { distance } : {}),
       ...(keptHits.length ? { hits: Object.fromEntries(keptHits) } : {}),

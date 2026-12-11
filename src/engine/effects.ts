@@ -234,6 +234,9 @@ export interface CastInfo {
   noSpellblade?: boolean;
   /** How far it goes, where its step sets it (AbilitySpec.variableDistance; expressions' `distance`). */
   distance?: number;
+  /** How long it lasts, or the target stays in it, where a step can set it (AbilitySpec.variableDuration;
+   *  expressions' `seconds`): the step's, else its default. */
+  seconds?: number;
 }
 
 /**

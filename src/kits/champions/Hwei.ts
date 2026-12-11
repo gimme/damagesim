@@ -76,7 +76,7 @@ const kit: ChampionKit = {
         QE: {
           label: "Molten Fissure",
           spell: "HweiQE",
-          cc: [{ kind: "slow", duration: "dv.Duration" }],
+          cc: [{ kind: "slow", duration: "seconds" }],
           // Wiki: the path erupts 0.6s after the start of the cast time, then one explosion every 0.2s
           // (estimated) from the caster out: the 7th, at max range, 1.2s later (the target's pro rata).
           components: [

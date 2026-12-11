@@ -38,7 +38,11 @@ const kit: ChampionKit = {
       buff: { id: "yuumiE", label: "Zoomies", duration: "dv.MSDuration", stats: { attackSpeed: "calc.TotalAttackSpeed / 100" } },
     },
     R: {
-      notes: ["Five waves; a target already hit takes 25% damage (MultiMissileReduction) from later waves."],
+      notes: [
+        "Five waves; a target already hit takes 25% damage (MultiMissileReduction) from later waves. All of them hit by default: the step's seconds are how long the target stays in their path (R{1.5s}).",
+      ],
+      // Not the player's choice but the target's way out of the waves.
+      variableDuration: "target",
       cc: [{ kind: "slow", duration: "dv.CCDuration" }],
       components: [
         { id: "first", label: "Final Chapter (first wave)", type: "magic", amount: "calc.TotalMissileDamage", aoe: true, travel: true },

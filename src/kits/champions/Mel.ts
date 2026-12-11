@@ -151,14 +151,14 @@ const kit: ChampionKit = {
     },
     E: {
       notes: [
-        "The field goes with the orb (dv.AreaTicksPerSecond ticks per second): a target rooted by the orb takes it as it passes over, dv.MaxAreaRadius ahead of the orb and behind it at the orb's speed, and the 0.25s it lingers (wiki): 0.75s by default (6 ticks). The step's seconds are how long the target is in it (E{0.5s}), at most the orb's whole flight for one that moves along with it.",
+        "The field goes with the orb (dv.AreaTicksPerSecond ticks per second), which stays 0.25s where its travel ends (the patch notes' End of Travel Linger Duration, which neither the data nor the wiki's page has). A target rooted by the orb takes the field as it passes over, dv.MaxAreaRadius ahead of the orb and behind it at the orb's speed, or as it stops next to one near the end of its range, and the 0.25s it lingers on one that's out of it (wiki): about 0.75s either way, the default (6 ticks). The step's seconds are how long the target is in it (E{0.5s}), at most the orb's whole flight and its stop for one that moves along with it.",
         "The root lasts dv.RootDurationMin to dv.RootDurationMax by how far the orb flew: assumed to grow evenly over its range.",
       ],
       // Not the player's choice but where the target is as the orb flies on: E{1s} is 1s in its field.
       variableDuration: "target",
       cc: [
         { kind: "immobilize", duration: "lerp(dv.RootDurationMin, dv.RootDurationMax, reach / castRange)" },
-        { kind: "slow", duration: "dv.AreaSlowDuration" },
+        { kind: "slow", duration: "seconds + dv.AreaSlowDuration" },
       ],
       components: [
         { id: "orb", label: "Solar Snare", type: "magic", amount: "calc.Damage", travel: true },
@@ -168,7 +168,8 @@ const kit: ChampionKit = {
           type: "magic",
           amount: "calc.AreaDamagePerSecond / dv.AreaTicksPerSecond",
           hits: "0.75 * dv.AreaTicksPerSecond",
-          maxHits: "floor(dv.AreaTicksPerSecond * (castRange / missileSpeed + dv.AreaSlowDuration))",
+          // The flight, the 0.25s the orb stays at its end, and the linger.
+          maxHits: "floor(dv.AreaTicksPerSecond * (castRange / missileSpeed + 0.25 + dv.AreaSlowDuration))",
           interval: "1 / dv.AreaTicksPerSecond",
           // From the orb's arrival.
           delay: "1 / dv.AreaTicksPerSecond",
