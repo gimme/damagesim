@@ -675,7 +675,7 @@ Physical damage to champions applies 40% Grievous Wounds for 3 s.
 
 #### Sunfire Aegis (3068), H
 - **Immolate:**
-  - **Activation:** taking or dealing damage turns it on for `AuraDuration` 3 s.
+  - **Activation:** taking or dealing damage turns it on for `AuraDuration` 3 s. Its own damage counts, so it burns for as long as an enemy is in range (wiki).
   - **Damage:** `DamagePerTick` = 20 + 0.015 × bonus HP magic damage, every 1 s, within 325 + bonus size.
   - **Non-champions:** ×1.5 against minions (`MinionMod` +0.5) and ×1.8 against monsters.
   - **Tags:** proc and periodic.

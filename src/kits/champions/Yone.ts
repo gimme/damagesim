@@ -20,7 +20,7 @@ const kit: ChampionKit = {
     "Crit chance from items/runes is doubled; crits deal 95% of normal crit damage; each 1% crit above 100% gives 0.5 bonus AD.",
     "Every second basic attack deals 50% of its damage as magic damage (crit applies to both halves); Q does not advance the alternation.",
     "Mortal Steel / Spirit Cleave: static cooldowns and cast times shrink with bonus attack speed (data ratios).",
-    "Soul Unbound repeats its share of all damage dealt during the 5s spirit form as true damage (the engine also stores item/rune damage, which the game excludes); recasting early is not modeled.",
+    "Soul Unbound repeats as true damage its share of the physical and magic damage his attacks and abilities deal during the 5s spirit form (not items', runes' or summoner spells', but Dead Man's Plate's: wiki); recasting early is not modeled.",
   ],
   attack: { critMultiplier: "critDamage * P.dv.CritDamageMod" },
   stats: ({ evalExpr }) => ({
@@ -115,7 +115,7 @@ const kit: ChampionKit = {
         id: "yoneE",
         label: "Soul Unbound",
         duration: "dv.ReturnTimer",
-        detonate: { components: [], storeFraction: "dv.DeathmarkPercent", storeType: "true", label: "Soul Unbound" },
+        detonate: { components: [], storeFraction: "dv.DeathmarkPercent", storeType: "true", storeOwn: true, label: "Soul Unbound" },
       },
       components: [],
     },

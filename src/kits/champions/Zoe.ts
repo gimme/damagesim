@@ -13,7 +13,8 @@ const sparkles: BuffSpec = {
 };
 
 // Paddle Star's bonus by the distance travelled, +25% at each of the wiki's points (800, 950, 1350, 1650,
-// 1950, 2250, 2550 units: +0% to +150%), linear between them (assumed): the steps passed, 0 to 6.
+// 1950, 2250, 2550 units: +0% to +150%), linear between them (assumed): the steps passed, 0 to 6. It
+// tops out at +146.6% of the +150% (wiki, a bug in the game).
 const STAR_POINTS = [800, 950, 1350, 1650, 1950, 2250, 2550];
 const STAR_STEPS = STAR_POINTS.slice(1)
   .map((p, i) => `clamp((distance - ${STAR_POINTS[i]}) / ${p - STAR_POINTS[i]}, 0, 1)`)
@@ -24,7 +25,7 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     "More Sparkles!: every ability cast empowers the next attack within 5s.",
-    "Paddle Star deals more the farther the star flies, the step's distance (Q{2550u}, redirected past 800; by default the target's, the least): +0% at 800 units to +150% at 2550, linear between the wiki's points (assumed; the wiki notes a bug capping it at +146.6%).",
+    "Paddle Star deals more the farther the star flies, the step's distance (Q{2550u}, redirected past 800; by default the target's, the least): +0% at 800 units to the tooltip's +150% at 2550, linear between the wiki's points (assumed), but no more than +146.6% (wiki, a bug in the game).",
     "Spell Thief: casting W (a picked-up shard) fires 3 bolts; the stolen spell itself and the bolts from summoner spell casts are not modeled.",
     'Sleepy Trouble Bubble: the target falls asleep DrowsyDuration after the hit — wait before the waking hit (e.g. "E wait{1.4s} Q{2550u}") to get the MR reduction and the capped true-damage wake bonus.',
   ],
@@ -73,7 +74,7 @@ const kit: ChampionKit = {
           id: "star",
           label: "Paddle Star!",
           type: "magic",
-          amount: `calc.TotalDamageTooltip + (calc.MaxDamageTooltip - calc.TotalDamageTooltip) * (${STAR_STEPS}) / ${STAR_POINTS.length - 1}`,
+          amount: `calc.TotalDamageTooltip + (calc.MaxDamageTooltip - calc.TotalDamageTooltip) * min((${STAR_STEPS}) / ${STAR_POINTS.length - 1}, 146.6 / 150)`,
           aoe: true,
           // Wiki: its 800 range at 1200 speed, then, redirected (no cast time), at 2500.
           travel: "min(distance, castRange) / missileSpeed + max(0, distance - castRange) / 2500",

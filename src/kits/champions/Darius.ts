@@ -4,7 +4,18 @@ import type { ChampionKit } from "../../engine/kit-types.ts";
 const kit: ChampionKit = {
   id: "Darius",
   status: "curated",
-  notes: ["Noxian Guillotine is assumed not to apply Hemorrhage."],
+  notes: [
+    "Noxian Guillotine is assumed not to apply Hemorrhage.",
+    "Guinsoo's Rageblade's Phantom Hit applies a Hemorrhage stack of its own; other repeats of on-hit effects (Dusk and Dawn) don't (wiki).",
+  ],
+  hooks: {
+    onAttack(sim, atk) {
+      if (atk.phantom || !atk.phantomHit) return;
+      // After the attack's own stack.
+      const castId = atk.castId;
+      sim.schedule(0, () => sim.stackMark("hemorrhage", castId));
+    },
+  },
   marks: [
     {
       id: "hemorrhage",

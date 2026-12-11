@@ -53,31 +53,31 @@ const kit: ChampionKit = {
       // Charged for MinChargeTime to MaxDuration; stun and All Out's true damage grow until TimeToFullCharge.
       charge: { default: "dv.MinChargeTime", min: "dv.MinChargeTime", max: "dv.MaxDuration" },
       castTime: "charge",
-      // Then dashes its range at 1500, through the target (wiki; the data's speed is the knock back's).
-      // Ntofo Strikes and All Out can be cast during the dash (wiki).
-      attackLockout: "charge + castRange / 1500",
-      castLockout: { E: "charge + castRange / 1500" },
+      // Then dashes its range at DashSpeedBase, through the target (the spell's own speed is the knock
+      // back's). Ntofo Strikes and All Out can be cast during the dash (wiki).
+      attackLockout: "charge + castRange / dv.DashSpeedBase",
+      castLockout: { E: "charge + castRange / dv.DashSpeedBase" },
       debuff: mark,
       cc: [{ kind: "immobilize", duration: `lerp(dv.MinKnockbackDuration, dv.MaxKnockbackDuration, ${W_POWER})` }],
-      components: [{ id: "ram", label: "Path Maker", type: "physical", amount: wDamage, aoe: true, travel: "reach / 1500" }],
+      components: [{ id: "ram", label: "Path Maker", type: "physical", amount: wDamage, aoe: true, travel: "reach / dv.DashSpeedBase" }],
       variants: {
         allout: {
           label: "All Out",
           dash: true,
-          // All Out dashes at 1800 (wiki).
-          attackLockout: "charge + castRange / 1800",
-          castLockout: { E: "charge + castRange / 1800" },
+          // All Out dashes at DashSpeedAO.
+          attackLockout: "charge + castRange / dv.DashSpeedAO",
+          castLockout: { E: "charge + castRange / dv.DashSpeedAO" },
           debuff: mark,
           cc: [],
           components: [
-            { id: "ram", label: "Path Maker", type: "physical", amount: wDamage, aoe: true, travel: "reach / 1800" },
+            { id: "ram", label: "Path Maker", type: "physical", amount: wDamage, aoe: true, travel: "reach / dv.DashSpeedAO" },
             {
               id: "true",
               label: "Path Maker (All Out)",
               type: "true",
               amount: `(${wDamage}) * lerp(dv.RDamageIncreaseMin, dv.RDamageIncreaseMax, ${W_POWER})`,
               aoe: true,
-              travel: "reach / 1800",
+              travel: "reach / dv.DashSpeedAO",
             },
           ],
         },

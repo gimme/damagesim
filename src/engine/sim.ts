@@ -340,6 +340,8 @@ export class Sim {
   /** Until when each ability can't be cast (castLockout). */
   private castLockedUntil = new Map<Slot, number>();
   combatStart = 0;
+  /** When the combo's last action is over; Infinity until then. */
+  comboEnd = Infinity;
   /** Time of the last damage that keeps you in combat (everything except aura damage). */
   lastCombatTime = 0;
   readonly events: DamageInstance[] = [];
@@ -1242,7 +1244,11 @@ export class Sim {
       this.execution = { inst, records };
       return;
     }
-    for (const d of this.debuffs.values()) if (d.spec?.detonate && d.expires >= this.time && !inst.fromMark) d.stored = (d.stored ?? 0) + final;
+    // What a detonation stores: all of it, or (storeOwn) the physical and magic damage of the
+    // champion's attacks and abilities and of what an item deals as the champion's.
+    const own = (inst.flags.kind === "attack" || inst.flags.kind === "ability" || !!inst.flags.championSource) && inst.type !== "true";
+    for (const d of this.debuffs.values())
+      if (d.spec?.detonate && d.expires >= this.time && !inst.fromMark && (own || !d.spec.detonate.storeOwn)) d.stored = (d.stored ?? 0) + final;
 
     this.dealing++;
     for (const e of this.effects) e.afterDamage?.(this, inst);
@@ -1416,54 +1422,62 @@ export class Sim {
     }
   }
 
+  /** A hit of cast instance `castId` stacks a mark as its hits do, also where the cast has stacked it
+   *  already (hooks: Guinsoo's Phantom Hit applying Darius's Hemorrhage again). */
+  stackMark(id: string, castId: number) {
+    const spec = this.kit.marks?.find((k) => k.id === id);
+    if (spec) this.addMarkStack(spec, castId, true);
+  }
+
   private processMarks(inst: DamageInstance) {
-    for (const spec of this.kit.marks ?? []) {
-      if (!this.markQualifies(spec, inst)) continue;
-      const slot = spec.slot ?? "P";
-      const ctx = { slot, spell: this.spellFor(slot), rank: this.abilityRank(slot) };
-      let m = this.marks.get(spec.id);
-      if (!m || m.expires < this.time) {
-        m = { stacks: 0, expires: 0, castIds: new Set(), cooldownUntil: m?.cooldownUntil ?? -Infinity, ticking: false };
-        this.marks.set(spec.id, m);
-      }
-      if (this.time < m.cooldownUntil) continue;
-      if (spec.oncePerCast !== false && m.castIds.has(inst.castId)) continue;
-      m.castIds.add(inst.castId);
-      const max = this.evalExpr(spec.maxStacks, ctx);
-      const add = spec.stacksPerHit !== undefined ? this.evalExpr(spec.stacksPerHit, ctx) : 1;
-      m.stacks = Math.min(max, m.stacks + add);
-      m.expires = this.time + this.evalExpr(spec.duration, ctx);
-      this.invalidateStats();
-      // Stack damage belongs to the triggering hit's cast instance; damage over time ticks share
-      // the cast instance that started them (they aren't separate hits for Electrocute, Conqueror…).
-      if (spec.onStack?.length) this.dealMarkComponents(spec, spec.onStack, spec.label, inst.castId);
-      if (spec.dot && !m.ticking) {
-        m.ticking = true;
-        m.dotCastId = inst.castId;
-        const mm = m;
-        const tick = () => {
-          if (mm.expires < this.time || mm.stacks <= 0) {
-            mm.ticking = false;
-            return;
-          }
-          this.dealMarkComponents(spec, spec.dot!.components, spec.label, mm.dotCastId);
-          this.schedule(this.evalExpr(spec.dot!.interval, ctx), tick);
-        };
-        this.schedule(this.evalExpr(spec.dot.interval, ctx), tick);
-      }
-      if (m.stacks >= max && spec.atMax) {
-        if (spec.atMax.buff) this.applyBuff(spec.atMax.buff, slot, ctx.spell, ctx.rank);
-        // The proc's damage lands first; its debuff/CC apply after (like ability debuffs).
-        if (spec.atMax.components.length) this.dealMarkComponents(spec, spec.atMax.components, spec.label, inst.castId);
-        if (spec.atMax.debuff) this.applyDebuff(spec.atMax.debuff, slot, ctx.spell, ctx.rank, inst.castId);
-        for (const cc of spec.atMax.cc ?? []) this.applyCC(cc.kind, this.evalExpr(cc.duration, ctx), inst.castId, slot);
-        if (spec.atMax.consume) {
-          m.stacks = 0;
-          m.castIds.clear();
+    for (const spec of this.kit.marks ?? []) if (this.markQualifies(spec, inst)) this.addMarkStack(spec, inst.castId);
+  }
+
+  private addMarkStack(spec: MarkSpec, castId: number, again = false) {
+    const slot = spec.slot ?? "P";
+    const ctx = { slot, spell: this.spellFor(slot), rank: this.abilityRank(slot) };
+    let m = this.marks.get(spec.id);
+    if (!m || m.expires < this.time) {
+      m = { stacks: 0, expires: 0, castIds: new Set(), cooldownUntil: m?.cooldownUntil ?? -Infinity, ticking: false };
+      this.marks.set(spec.id, m);
+    }
+    if (this.time < m.cooldownUntil) return;
+    if (!again && spec.oncePerCast !== false && m.castIds.has(castId)) return;
+    m.castIds.add(castId);
+    const max = this.evalExpr(spec.maxStacks, ctx);
+    const add = spec.stacksPerHit !== undefined ? this.evalExpr(spec.stacksPerHit, ctx) : 1;
+    m.stacks = Math.min(max, m.stacks + add);
+    m.expires = this.time + this.evalExpr(spec.duration, ctx);
+    this.invalidateStats();
+    // Stack damage belongs to the triggering hit's cast instance; damage over time ticks share
+    // the cast instance that started them (they aren't separate hits for Electrocute, Conqueror…).
+    if (spec.onStack?.length) this.dealMarkComponents(spec, spec.onStack, spec.label, castId);
+    if (spec.dot && !m.ticking) {
+      m.ticking = true;
+      m.dotCastId = castId;
+      const mm = m;
+      const tick = () => {
+        if (mm.expires < this.time || mm.stacks <= 0) {
+          mm.ticking = false;
+          return;
         }
-        if (spec.atMax.cooldown !== undefined) m.cooldownUntil = this.time + this.evalExpr(spec.atMax.cooldown, ctx);
-        this.invalidateStats();
+        this.dealMarkComponents(spec, spec.dot!.components, spec.label, mm.dotCastId);
+        this.schedule(this.evalExpr(spec.dot!.interval, ctx), tick);
+      };
+      this.schedule(this.evalExpr(spec.dot.interval, ctx), tick);
+    }
+    if (m.stacks >= max && spec.atMax) {
+      if (spec.atMax.buff) this.applyBuff(spec.atMax.buff, slot, ctx.spell, ctx.rank);
+      // The proc's damage lands first; its debuff/CC apply after (like ability debuffs).
+      if (spec.atMax.components.length) this.dealMarkComponents(spec, spec.atMax.components, spec.label, castId);
+      if (spec.atMax.debuff) this.applyDebuff(spec.atMax.debuff, slot, ctx.spell, ctx.rank, castId);
+      for (const cc of spec.atMax.cc ?? []) this.applyCC(cc.kind, this.evalExpr(cc.duration, ctx), castId, slot);
+      if (spec.atMax.consume) {
+        m.stacks = 0;
+        m.castIds.clear();
       }
+      if (spec.atMax.cooldown !== undefined) m.cooldownUntil = this.time + this.evalExpr(spec.atMax.cooldown, ctx);
+      this.invalidateStats();
     }
   }
 
@@ -1842,6 +1856,8 @@ export class Sim {
     let empoweredEff: number | undefined;
     /** The ability whose spell damage the attack itself also is (empowerAttacks.spell). */
     let spellOf: Slot | undefined;
+    /** The attack is the kit's every-Nth one. */
+    let nth = false;
     if (!o.onHitOnly || o.fromAbility) {
       if (kitAtk?.onHit && !o.fromAbility) pushComps(kitAtk.onHit, this.champ.passive.name);
       if (kitAtk?.everyNth && !o.fromAbility) {
@@ -1849,6 +1865,7 @@ export class Sim {
         const n = this.counter(key) + 1;
         if (n >= kitAtk.everyNth.n) {
           this.setCounter(key, 0);
+          nth = true;
           pushComps(kitAtk.everyNth.components, kitAtk.everyNth.label);
         } else this.setCounter(key, n);
       }
@@ -1902,6 +1919,7 @@ export class Sim {
       // after a cast while the attack flew gets Yunara's Q, which the attack doesn't.
       const again: AttackInfo = { ...atk, extra: [], phantom: true, repeatOnHit: 0 };
       if (kitAtk?.onHit && !o.fromAbility) pushCompsTo(again, kitAtk.onHit, this.champ.passive.name);
+      if (nth && kitAtk?.everyNth?.onRepeats) pushCompsTo(again, kitAtk.everyNth.components, kitAtk.everyNth.label);
       for (const b of this.buffs.values()) if (b.expires >= this.time && b.spec?.onHit) pushCompsTo(again, b.spec.onHit, b.label, b.slot, false, b.distance);
       for (const e of effects) e.onAttack?.(this, again);
       const repeated = this.newHitId();
@@ -2750,6 +2768,7 @@ export class Sim {
     this.action = undefined;
     const comboEnd = Math.max(this.time, this.freeAt);
     this.processUntil(comboEnd);
+    this.comboEnd = comboEnd;
     keyCasts.push(this.keyCasts());
     // Delayed hits (projectiles, detonations) always land; DoTs continue only with finishDots.
     this.processUntil(comboEnd + (this.settings.finishDots ? 30 : 3));

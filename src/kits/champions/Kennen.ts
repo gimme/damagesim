@@ -20,8 +20,9 @@ function addStormStack(sim: Sim, inst: DamageInstance) {
     }
     if (sim.counter("storm.rCount") >= 3) return;
     sim.counters.set("storm.rCount", sim.counter("storm.rCount") + 1);
-  } else {
-    // One stack per cast for every other ability.
+  } else if (inst.label !== SURGE) {
+    // One stack per cast for every other ability; the enhanced attack's bonus damage marks each time
+    // it's dealt (again with a repeat of the attack's on-hit effects, wiki).
     if (sim.counters.get("storm.lastCast") === inst.castId) return;
     sim.counters.set("storm.lastCast", inst.castId);
   }
@@ -44,11 +45,13 @@ const kit: ChampionKit = {
   notes: [
     "Mark of the Storm stacks/stuns are handled by a hook (stun = immobilize for Aftershock etc.); energy is not modelled.",
     "Electrical Surge passive (every 5th attack) uses the expected crit value of its 140% crit multiplier (W.calc.TotalDamagePassiveCrit).",
+    "A repeat of the enhanced attack's on-hit effects (Dusk and Dawn, Guinsoo's Phantom Hit) deals its bonus damage and adds a Mark of the Storm again (wiki).",
   ],
   attack: {
     everyNth: {
       n: 5,
       label: "Electrical Surge",
+      onRepeats: true,
       components: [
         {
           id: "surge",

@@ -34,11 +34,15 @@ const lightning: BuffSpec = {
         amount: "Q.calc.EmpoweredLightningBonus * target.maxHp",
         hits: "Q.dv.Bounces",
         interval: 0.2,
+        // Wiki: the lightning strikes are area damage.
+        aoe: true,
       },
     ],
   },
 };
-const mantleAttacks = stanceAttacks("Iron Mantle", "W.dv.ShieldDuration", []);
+// Wiki: the empowered attacks apply spell effects.
+const mantle = stanceAttacks("Iron Mantle", "W.dv.ShieldDuration", []);
+const mantleAttacks: BuffSpec = { ...mantle, empowerAttacks: { ...mantle.empowerAttacks!, spell: true } };
 // Stampede: the empowered attack dashes and stuns (per-target cooldown ≥ 4.4s, so one stun per cast).
 const stampedeAttacks: BuffSpec = {
   id: "stanceAttacks",
@@ -91,7 +95,7 @@ const kit: ChampionKit = {
     "Stances empower the next two attacks; casting another stance replaces them (timed effects like Claw attack speed/on-hit and the storm continue). Monk Training: +30% attack speed for the next two attacks after every cast.",
     'Awakened casts: X:awakened (e.g. "Q Q:awakened"). Each stance allows one immediate recast so the awakened cast is not blocked by the stance cooldown; the Awaken cooldown itself is not enforced.',
     "Awakened Claw: the next two attacks each call 6 lightning strikes (0.2s apart) on an isolated target.",
-    "Blazing Stampede: the next attack dashes and stuns. Iron Mantle shields/heals only.",
+    "Blazing Stampede: the next attack dashes and stuns. Iron Mantle shields/heals only; its two attacks are spell damage as well as basic damage.",
     "Wingborne Storm ticks every 0.5s for 4s; the target is assumed to stay inside. R is a basic ability (no ultimate haste).",
     "A Wingborne Storm attack's pulse counts as a hit of its own for what counts separate attacks and abilities (Electrocute, Eclipse): a bug in the game the wiki documents.",
   ],

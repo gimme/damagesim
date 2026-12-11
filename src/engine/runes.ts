@@ -258,8 +258,12 @@ const RUNES: Record<number, Factory> = {
         } else if (inst.flags.onHit && !inst.flags.ability)
           return; // passive on-hit extras are part of the attack
         else {
+          // Garen's Judgment and Wukong's Cyclone are special cased to stack with every tick (wiki).
+          const everyTick =
+            inst.flags.kind === "ability" &&
+            ((setup.champion === "Garen" && inst.flags.slot === "E") || (setup.champion === "MonkeyKing" && inst.flags.slot === "R"));
           const last = perCast.get(inst.castId);
-          if (last === undefined || sim.time - last >= v.TimeUntilNextStackFromSameSpell) {
+          if (everyTick || last === undefined || sim.time - last >= v.TimeUntilNextStackFromSameSpell) {
             perCast.set(inst.castId, sim.time);
             gain = 2;
           }

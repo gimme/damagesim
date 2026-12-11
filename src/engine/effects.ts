@@ -41,6 +41,9 @@ export interface DamageFlags {
   /** What an ability or passive adds to the attack it empowers (Garen Q, Vayne Q): the results show
    *  that attack as its. */
   empowered?: boolean;
+  /** An item's damage the game deals as the champion's own (Dead Man's Plate): what stores only the
+   *  champion's damage stores it too (Yone's Soul Unbound, wiki). */
+  championSource?: boolean;
 }
 
 export interface DamageInstance {
@@ -176,6 +179,9 @@ export interface AttackInfo {
   repeatOnHit?: number;
   /** This pass is the repeated on-hit application (no base damage). */
   phantom?: boolean;
+  /** One of its repeats is Guinsoo's Phantom Hit, which a kit may count as a hit of its own where
+   *  other repeats aren't (Darius's Hemorrhage, wiki). */
+  phantomHit?: boolean;
   /** When a basic attack was launched (its windup ended), when its missile flew before it hit. */
   launched?: number;
 }

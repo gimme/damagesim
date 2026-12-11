@@ -411,7 +411,9 @@ const ITEMS: Record<number, Factory> = {
         sim.invalidateStats();
       },
       preAttack(sim, atk) {
-        if (!atk.phantom && phantom.delete(atk.castId)) addOnHitRepeat(atk);
+        if (atk.phantom || !phantom.delete(atk.castId)) return;
+        addOnHitRepeat(atk);
+        atk.phantomHit = true;
       },
       onAttack(sim, atk) {
         atk.extra.push(hit(item, "Wrath", "magic", dv(item, "OnHitDamage"), { onHit: true }));
@@ -533,7 +535,8 @@ const ITEMS: Record<number, Factory> = {
         if (used || atk.phantom) return;
         used = true;
         const frac = Math.min(1, (sim.opt["deadmans.stacks"] ?? 100) / dv(item, "MaxStacks"));
-        atk.extra.push(hit(item, "Shipwrecker", "physical", calc(sim, item, "MaxDamageCalc") * frac, { onHit: true }));
+        // The game deals it as the champion's own (wiki, at Yone's Soul Unbound, which stores it).
+        atk.extra.push(hit(item, "Shipwrecker", "physical", calc(sim, item, "MaxDamageCalc") * frac, { onHit: true, championSource: true }));
       },
     });
   },
@@ -941,10 +944,12 @@ const ITEMS: Record<number, Factory> = {
       },
     });
   },
-  8010: (item) => {
+  8010: (item, setup) => {
     let stacks = 0;
     let until = -Infinity;
     const lastByCast = new Map<number, number>();
+    /** Azir's attacks whose second soldier has applied it. */
+    const second = new Set<number>();
     const start = startStacks(
       item.name,
       "bloodletter.stacks",
@@ -963,8 +968,11 @@ const ITEMS: Record<number, Factory> = {
       },
       afterDamage(sim, inst) {
         if (inst.type !== "magic" || inst.flags.kind !== "ability") return;
+        // Two of Azir's soldiers striking together apply it twice, more of them no more often (wiki).
+        const again = setup.champion === "Azir" && inst.label === "Sand Soldier (extra)" && !second.has(inst.castId);
+        if (again) second.add(inst.castId);
         const last = lastByCast.get(inst.castId);
-        if (last !== undefined && sim.time - last < dv(item, "InternalCD") - 1e-9) return;
+        if (!again && last !== undefined && sim.time - last < dv(item, "InternalCD") - 1e-9) return;
         lastByCast.set(inst.castId, sim.time);
         if (sim.time > until) stacks = 0;
         stacks = Math.min(dv(item, "MaxStacks"), stacks + 1);
@@ -979,12 +987,14 @@ const ITEMS: Record<number, Factory> = {
         if (inst.type === "magic") inst.amps.push({ id: `item:${item.id}`, source: item.name, value: dv(item, "DamageAmp"), kind: "taken" });
       },
     }),
-  4645: (item) =>
+  4645: (item, setup) =>
     effect(item, {
       description: "Magic and true damage critically strike targets below 40% health for +20% (scales with bonus crit damage).",
       beforeDamage(sim, inst) {
         // Unamplified hits (First Strike's bonus) would lose it.
         if (inst.type === "physical" || inst.flags.kind === "summoner" || inst.flags.unamplified) return;
+        // Nor the true damage of Corki's Hextech Munitions (wiki, a bug in the game).
+        if (setup.champion === "Corki" && inst.flags.kind === "ability" && inst.flags.slot === "P" && inst.type === "true") return;
         if (Math.max(0, sim.target.hp) / sim.target.maxHp >= dv(item, "HealthThreshold")) return;
         // The wiki: damage × (1 + amp × the crit damage modifiers' product), Infinity Edge's 1.3 making
         // it 26%; damage over time and pets have their own amp. The results show it as its own hit:
@@ -1108,21 +1118,24 @@ const ITEMS: Record<number, Factory> = {
       },
     });
   },
-  4628: (item) =>
-    effect(item, {
+  4628: (item, setup) => {
+    // Jhin's Deadly Flourish doesn't trigger it (wiki, a bug in the game).
+    const triggers = (sim: Sim, inst: DamageInstance) =>
+      isChampionAbilityDamage(inst) && sim.distance >= dv(item, "SnipeRange") && !(setup.champion === "Jhin" && inst.flags.slot === "W");
+    return effect(item, {
       description: "Champion-ability damage from 600+ range marks the target: you deal 10% more damage to it for 6s.",
       options: [DISTANCE],
       afterDamage(sim, inst) {
         // Every long-range hit marks the target again for the full duration.
-        if (!isChampionAbilityDamage(inst) || sim.distance < dv(item, "SnipeRange")) return;
-        sim.setCounter(`horizon:${item.id}`, sim.time + dv(item, "BuffDuration"));
+        if (triggers(sim, inst)) sim.setCounter(`horizon:${item.id}`, sim.time + dv(item, "BuffDuration"));
       },
       beforeDamage(sim, inst) {
         // The triggering ability also benefits.
-        const marked = sim.time <= timerEnd(sim, `horizon:${item.id}`) || (isChampionAbilityDamage(inst) && sim.distance >= dv(item, "SnipeRange"));
+        const marked = sim.time <= timerEnd(sim, `horizon:${item.id}`) || triggers(sim, inst);
         if (marked && !inst.flags.unamplified) inst.amps.push({ id: `item:${item.id}`, source: item.name, value: dv(item, "DamageAmp"), kind: "dealt" });
       },
-    }),
+    });
+  },
   3871: (item) =>
     effect(item, {
       description:
@@ -1359,10 +1372,11 @@ function immolate(item: ItemData, calcName: string): Effect {
     options: [{ key: "immolate.inRange", label: "Immolate target in range", default: 1, min: 0, max: 1, step: 1 }],
     onStart(sim) {
       if (!(sim.opt["immolate.inRange"] ?? 1)) return;
-      // Immolate stays active for 3s after dealing (or taking) damage.
+      // Immolate stays active for 3s after dealing (or taking) damage, its own too (wiki): with the
+      // target in range it burns on through the combo, and 3s past your last other damage after it.
       const linger = dv(item, "AuraDuration") || 3;
       const tick = () => {
-        if (sim.time - sim.lastCombatTime > linger) return;
+        if (sim.time > sim.comboEnd && sim.time - sim.lastCombatTime > linger) return;
         sim.deal(hit(item, "Immolate", "magic", calc(sim, item, calcName), { dot: true, aoe: true, aura: true }));
         sim.schedule(1, tick);
       };

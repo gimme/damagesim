@@ -1,13 +1,15 @@
 import type { BuffSpec, ChampionKit } from "../../engine/kit-types.ts";
 
 // Taric — patch 16.20.
-// Bravado: every ability cast empowers the next 2 attacks (bonus magic damage, +100% attack speed,
+// Bravado: every ability cast empowers the next 2 attacks (bonus magic damage, 100% total attack speed,
 // each hit reduces basic ability cooldowns by P.calc.CDR seconds). Recasting refreshes it to 2 attacks.
 const bravado: BuffSpec = {
   id: "bravado",
   label: "Bravado",
   duration: "P.dv.Duration",
-  stats: { attackSpeed: 1 }, // "100% Attack Speed" (tooltip text, not in data)
+  // "100% Attack Speed" (tooltip text, not in data): of his total (wiki), so not bonus attack speed,
+  // which Lethal Tempo's bolt would grow with.
+  stats: { attackSpeedMult: 1 },
   empowerAttacks: {
     count: 2, // tooltip text
     components: [{ id: "bravado", label: "Bravado", type: "magic", amount: "P.calc.TotalDamage", proc: true }],
@@ -18,7 +20,7 @@ const kit: ChampionKit = {
   id: "Taric",
   status: "curated",
   notes: [
-    "Bravado: after any ability cast, the next 2 attacks within 5s deal bonus magic damage, gain 100% attack speed and reduce basic ability cooldowns by 1s each.",
+    "Bravado: after any ability cast, the next 2 attacks within 5s deal bonus magic damage, gain 100% total attack speed (twice as fast) and reduce basic ability cooldowns by 1s each.",
     "Bastion: the passive armor is modeled as a total-armor multiplier (bonus armor scaling slightly underestimated); the linked ally echoing spells is not modeled.",
     "Starlight's Touch, Bastion and Cosmic Radiance deal no damage (they still trigger Bravado).",
   ],

@@ -194,7 +194,7 @@
   "Garen": {
    "L11 no items QWER AA": 816.26,
    "L16 AP build + Electrocute": 1209.57,
-   "L16 AD build + Conqueror": 3268.57
+   "L16 AD build + Conqueror": 3333.73
   },
   "Gnar": {
    "L11 no items QWER AA": 687.07,
@@ -278,7 +278,7 @@
   },
   "KSante": {
    "L11 no items QWER AA": 516.87,
-   "L16 AP build + Electrocute": 860.97,
+   "L16 AP build + Electrocute": 820.09,
    "L16 AD build + Conqueror": 1394.97
   },
   "Kaisa": {
@@ -679,7 +679,7 @@
   "Taric": {
    "L11 no items QWER AA": 237.17,
    "L16 AP build + Electrocute": 555.98,
-   "L16 AD build + Conqueror": 915.3
+   "L16 AD build + Conqueror": 912.86
   },
   "Teemo": {
    "L11 no items QWER AA": 497.64,
@@ -784,7 +784,7 @@
   "MonkeyKing": {
    "L11 no items QWER AA": 528.43,
    "L16 AP build + Electrocute": 1303.73,
-   "L16 AD build + Conqueror": 1680.88
+   "L16 AD build + Conqueror": 1689.17
   },
   "Xayah": {
    "L11 no items QWER AA": 457.4,
@@ -808,8 +808,8 @@
   },
   "Yone": {
    "L11 no items QWER AA": 681.06,
-   "L16 AP build + Electrocute": 1331.11,
-   "L16 AD build + Conqueror": 1750.15
+   "L16 AP build + Electrocute": 1246.63,
+   "L16 AD build + Conqueror": 1719.32
   },
   "Yorick": {
    "L11 no items QWER AA": 1135.69,

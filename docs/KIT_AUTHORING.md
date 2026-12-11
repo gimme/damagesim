@@ -230,6 +230,8 @@ Inside buffs/marks/attack hooks, refer to formulas with an explicit slot (`Q.cal
 ```ts
 attack: { onHit: [...], everyNth: { n: 3, label: 'Silver Bolts', components: [...] } }
 ```
+`everyNth.onRepeats: true` deals them again with each repeat of that attack's on-hit effects (Dusk
+and Dawn, Guinsoo's Phantom Hit): Kennen W.
 
 **Stacking mark on the target** (Darius bleed, Vayne W, Brand P, Kai'Sa P, Ekko P):
 ```ts
@@ -238,12 +240,15 @@ marks: [{ id: 'hemorrhage', label: 'Hemorrhage', maxStacks: 'P.dv.MaxStacks', du
   dot: { interval: 1.25, components: [{ id: 'bleed', label: 'Hemorrhage (bleed)', type: 'physical', amount: 'P.calc.BleedDamagePerStack / 4 * stacks.hemorrhage', dot: true }] },
   atMax: { components: [...], consume: true, cooldown: 'P.dv.Cooldown', buff: {...} } }]
 ```
-Use `stacks.<id>` in any expression (Darius R). One stack per cast by default (`oncePerCast`).
+Use `stacks.<id>` in any expression (Darius R). One stack per cast by default (`oncePerCast`); a
+hook adds one the cast's hits don't with `sim.stackMark(id, castId)` (Guinsoo's Phantom Hit on Darius).
 
 **Mark detonated by a later hit** (Lux P): put a `debuff` with `consume: { by: ['attack','R'], components }`
 on every ability that applies it. A hit from a different cast detonates it.
 
 **Delayed detonation storing damage** (Zed R): `debuff.detonate: { components, storeFraction, storeType }`.
+With `storeOwn: true` it stores only the champion's own attacks' and abilities' physical and magic
+damage, not items' or runes' (Yone E).
 
 **Damage the target sets off by acting** (it never acts by itself): a variant where it happens once
 (Annie's Molten Shield, `E:reflect`), as any conditional extra is; an option where it's a

@@ -201,9 +201,11 @@ export interface DebuffSpec {
   consume?: { by: ConsumeBy | ConsumeBy[]; components: ComponentSpec[]; slot?: "P" | "Q" | "W" | "E" | "R" };
   /**
    * Delayed detonation when the debuff expires (Zed R, Tahm…): deals the components plus
-   * `storeFraction` × the post-mitigation damage you dealt to the target while it was active.
+   * `storeFraction` × the post-mitigation damage you dealt to the target while it was active. With
+   * `storeOwn`, only the physical and magic damage of the champion's own attacks and abilities, not
+   * items', runes' or summoner spells', nor true damage (Yone E, wiki).
    */
-  detonate?: { components: ComponentSpec[]; storeFraction?: Expr; storeType?: "physical" | "magic" | "true"; label?: string };
+  detonate?: { components: ComponentSpec[]; storeFraction?: Expr; storeType?: "physical" | "magic" | "true"; storeOwn?: boolean; label?: string };
 }
 
 /**
@@ -431,8 +433,9 @@ export interface ChampionKit {
     onHit?: ComponentSpec[];
     /** Multiplier on the basic attack's AD portion (e.g. Kalista 0.9?). */
     damageMult?: Expr;
-    /** Every Nth attack gets these components (Jhin 4th shot, Vayne W, Diana P…). */
-    everyNth?: { n: number; components: ComponentSpec[]; label: string; counts?: "attacks" | "hits"; resetAfter?: number };
+    /** Every Nth attack gets these components (Jhin 4th shot, Vayne W, Diana P…). With `onRepeats`,
+     *  so does each repeated application of that attack's on-hit effects (Kennen W, wiki). */
+    everyNth?: { n: number; components: ComponentSpec[]; label: string; counts?: "attacks" | "hits"; resetAfter?: number; onRepeats?: boolean };
     /** Damage type of the basic attack itself (default physical). */
     type?: DamageType;
     /** Can this champion's basic attacks critically strike (default true; an ability's attack hit crits by its own canCrit). */

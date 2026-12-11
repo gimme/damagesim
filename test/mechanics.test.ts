@@ -432,13 +432,15 @@ test("Fizz's shark, Zoe's star and Hecarim's charge go by the step's distance (w
     ["R", "R{454u}", "R{455u}", "R{910u}", "R{911u}"].map((c) => hit("Fizz", c, "Chum the Waters")),
     [sharks[0], sharks[0], sharks[1], sharks[1], sharks[2]],
   );
-  // Zoe: +0% to +150% from 800 to 2550 units, +25% at each of the wiki's points; its range at 1200 speed, then 2500.
+  // Zoe: +0% to +150% from 800 to 2550 units, +25% at each of the wiki's points, but no more than
+  // +146.6% (wiki, a bug in the game); its range at 1200 speed, then 2500.
   const zoe = sim("Zoe");
   const [min, max] = [zoe.evalExpr("calc.TotalDamageTooltip", { slot: "Q" }), zoe.evalExpr("calc.MaxDamageTooltip", { slot: "Q" })];
   assert.ok(near(hit("Zoe", "Q", "Paddle Star!"), min) && near(hit("Zoe", "Q{800u}", "Paddle Star!"), min));
   assert.ok(near(hit("Zoe", "Q{950u}", "Paddle Star!"), min + (max - min) / 6));
   assert.ok(near(hit("Zoe", "Q{1800u}", "Paddle Star!"), min + ((max - min) * 3.5) / 6));
-  assert.ok(near(hit("Zoe", "Q{2550u}", "Paddle Star!"), max));
+  assert.ok(near(hit("Zoe", "Q{2250u}", "Paddle Star!"), min + ((max - min) * 5) / 6));
+  assert.ok(near(hit("Zoe", "Q{2550u}", "Paddle Star!"), min + ((max - min) * 146.6) / 150));
   const star = run("Zoe", "Q{2550u}").events.find((e) => e.label === "Paddle Star!")!;
   assert.ok(near(star.time, zoe.evalExpr("castTime", { slot: "Q" }) + 800 / 1200 + 1750 / 2500), `${star.time}`);
   // Hecarim: the run before the attack, none by default; the buff keeps it through other casts.
@@ -1561,4 +1563,143 @@ test("Runes' stacks at start: Press the Attack at 2 procs on the first attack, a
     simulate(data, { champion: "Garen", level: 18, runes: ["Conqueror"], options: { "conqueror.stacks": n }, combo: "AA", target: dummy });
   assert.ok(bySource(garen(12), "AA")[0].raw > bySource(garen(0), "AA")[0].raw);
   assert.equal(garen(0).totalDamage, simulate(data, { champion: "Garen", level: 18, runes: ["Conqueror"], combo: "AA", target: dummy }).totalDamage);
+});
+
+test("Conqueror: Garen's Judgment and Wukong's Cyclone stack with every tick (wiki); another channel once per cast in 4s (Nilah R)", () => {
+  const ticks = (champion: string, combo: string, label: string) =>
+    simulate(data, { champion, level: 11, runes: ["Conqueror"], combo, target: dummy })
+      .events.filter((e) => e.label === label)
+      .map((e) => e.raw);
+  // Two stacks a spin until the twelve are full: each of the first seven spins deals more than the last.
+  const spins = ticks("Garen", "E", "Judgment");
+  for (let i = 1; i < 7; i++) assert.ok(spins[i] > spins[i - 1] + 1e-9, `spin ${i + 1}`);
+  const cyclone = ticks("MonkeyKing", "R", "Cyclone");
+  for (let i = 1; i < 7; i++) assert.ok(cyclone[i] > cyclone[i - 1] + 1e-9, `tick ${i + 1}`);
+  // Nilah's spin: the first tick's stacks, and no more from the ticks after it.
+  const nilah = ticks("Nilah", "R", "Apotheosis (spin)");
+  assert.ok(nilah[1] > nilah[0]);
+  assert.ok(near(nilah[2], nilah[1]) && near(nilah[3], nilah[1]));
+});
+
+test("Bloodletter's Curse: two of Azir's soldiers striking together apply it twice, a third no more (wiki)", () => {
+  const shred = findItem(data, "Bloodletter's Curse").dataValues.ShredPerStack;
+  const second = (combo: string) => {
+    const r = simulate(data, { champion: "Azir", level: 11, items: ["Bloodletter's Curse"], combo, target: { maxHp: 5000, armor: 0, mr: 100 } });
+    return r.events.filter((e) => e.label === "Sand Soldier")[1].effectiveResist!;
+  };
+  assert.ok(near(second("W AA AA"), 100 * (1 - shred)));
+  assert.ok(near(second("W W AA AA"), 100 * (1 - 2 * shred)));
+  assert.ok(near(second("W W wait{8s} W AA AA"), 100 * (1 - 2 * shred)));
+});
+
+test("Immolate's own damage keeps it burning (wiki): through a gap in the combo, and 3s past the last other damage after it", () => {
+  const r = simulate(data, { champion: "Garen", level: 11, items: ["Sunfire Aegis"], combo: "AA wait{6s} AA", target: dummy });
+  const burns = r.events.filter((e) => e.label === "Immolate").map((e) => e.time);
+  const last = bySource(r, "AA")[1].time;
+  // One a second from the start: none missing in the gap.
+  assert.deepEqual(
+    burns.slice(0, 6).map((t) => Math.round(t)),
+    [1, 2, 3, 4, 5, 6],
+  );
+  assert.ok(burns.at(-1)! <= last + 3 + 1e-9 && burns.at(-1)! > last + 2);
+});
+
+test("Horizon Focus isn't triggered by Jhin's Deadly Flourish (wiki, a bug in the game), which a mark from another ability still amplifies", () => {
+  const amped = (combo: string) =>
+    simulate(data, { champion: "Jhin", level: 11, items: ["Horizon Focus"], options: { distance: 700 }, combo, target: dummy }).events.map((e) =>
+      e.amps.some((a) => a.source === "Horizon Focus"),
+    );
+  assert.deepEqual(amped("W AA"), [false, false]);
+  assert.deepEqual(amped("Q W"), [true, true]);
+});
+
+test("Shadowflame's Cinderbloom doesn't take the true damage of Corki's Hextech Munitions (wiki, a bug in the game)", () => {
+  const r = simulate(data, { champion: "Corki", level: 11, items: ["Shadowflame"], combo: "AA Q", target: { maxHp: 5000, armor: 0, mr: 0, hpPercent: 30 } });
+  // What it adds is a hit of its own, of the type of the damage it's added to.
+  assert.ok(r.events.some((e) => e.label === "Hextech Munitions" && e.type === "true"));
+  assert.deepEqual(
+    r.events.filter((e) => e.label === "Cinderbloom").map((e) => e.type),
+    ["magic"],
+  );
+});
+
+test("Darius: Guinsoo's Phantom Hit applies a Hemorrhage stack of its own, Dusk and Dawn's repeat doesn't (wiki)", () => {
+  const bleed = (items: string[], combo: string, options: Record<string, number> = {}) =>
+    simulate(data, { champion: "Darius", level: 11, items, options, combo, target: dummy }).events.find((e) => e.label === "Hemorrhage (bleed)")!.raw;
+  const one = bleed([], "AA");
+  // The bleed's AD ratio is the same for both: by the stacks.
+  const perStack = (items: string[], combo: string, options?: Record<string, number>) =>
+    bleed(items, combo, options) /
+    simulate(data, { champion: "Darius", level: 11, items, combo: "AA", target: dummy }).events.find((e) => e.label === "Hemorrhage (bleed)")!.raw;
+  assert.ok(one > 0);
+  assert.ok(near(perStack(["Guinsoo's Rageblade"], "AA", { "guinsoo.stacks": 6 }), 2));
+  assert.ok(near(perStack(["Guinsoo's Rageblade"], "AA", { "guinsoo.stacks": 5 }), 1));
+  assert.ok(near(perStack(["Dusk and Dawn"], "E AA"), 1));
+});
+
+test("Kennen: a repeat of the enhanced attack's on-hit effects deals Electrical Surge's bonus damage and marks again (wiki)", () => {
+  const run = (items: string[]) => {
+    const sim = new Sim(data, { champion: "Kennen", level: 11, items, combo: "AA*4 wait{1s} W AA", target: dummy });
+    const r = sim.run(parseCombo("AA*4 wait{1s} W AA"));
+    return { surges: r.events.filter((e) => e.label === "Electrical Surge (passive)").length, marks: sim.counter("storm") };
+  };
+  assert.deepEqual(run([]), { surges: 1, marks: 1 });
+  assert.deepEqual(run(["Dusk and Dawn"]), { surges: 2, marks: 2 });
+});
+
+test("Yone's Soul Unbound stores his attacks' and abilities' physical and magic damage, not an item's or a rune's, but Dead Man's Plate's (wiki)", () => {
+  const run = (items: string[], runes: string[] = []) => {
+    const r = simulate(data, { champion: "Yone", level: 11, items, runes, combo: "E AA Q AA", target: dummy });
+    const stored = r.events.find((e) => e.label === "Soul Unbound (stored damage)")!.raw;
+    const of = (pick: (e: DamageInstance) => boolean) => r.events.filter((e) => e.source !== "E" && pick(e)).reduce((s, e) => s + e.final!, 0);
+    return {
+      stored,
+      own: of((e) => e.flags.kind === "attack" || e.flags.kind === "ability"),
+      items: of((e) => e.flags.kind === "item"),
+      runes: of((e) => e.flags.kind === "rune"),
+    };
+  };
+  const share = getKit(data.champions.Yone) && simulate(data, { champion: "Yone", level: 11, combo: "E AA", target: dummy });
+  const fraction = share.events.find((e) => e.label === "Soul Unbound (stored damage)")!.raw / bySource(share, "AA")[0].final!;
+  const blade = run(["Blade of The Ruined King"], ["Electrocute"]);
+  assert.ok(blade.items > 0 && blade.runes > 0);
+  assert.ok(near(blade.stored, fraction * blade.own));
+  const plate = run(["Dead Man's Plate"]);
+  assert.ok(plate.items > 0);
+  assert.ok(near(plate.stored, fraction * (plate.own + plate.items)));
+});
+
+test("Taric's Bravado is total attack speed (wiki): the attacks come twice as fast, and Lethal Tempo's bolt, which grows with bonus attack speed, stays as it is", () => {
+  const r = simulate(data, {
+    champion: "Taric",
+    level: 11,
+    runes: ["Lethal Tempo"],
+    options: { "lethalTempo.stacks": 6 },
+    combo: "AA AA Q AA AA",
+    target: dummy,
+  });
+  const bolts = bySource(r, "rune:8008").map((e) => e.raw);
+  assert.equal(bolts.length, 4);
+  assert.ok(bolts.every((b) => near(b, bolts[0])));
+  const [a, b, c, d] = bySource(r, "AA").map((e) => e.time);
+  assert.ok(near((b - a) / (d - c), 2));
+});
+
+test("Udyr: Iron Mantle's attacks are spell damage as well as basic damage, and Awakened Wilding Claw's lightning area damage (wiki)", () => {
+  const mantle = simulate(data, { champion: "Udyr", level: 11, combo: "W AA AA AA", target: dummy });
+  assert.deepEqual(
+    bySource(mantle, "AA").map((e) => !!e.flags.ability),
+    [true, true, false],
+  );
+  const claw = simulate(data, { champion: "Udyr", level: 11, combo: "Q Q:awakened AA", target: dummy });
+  assert.ok(claw.events.filter((e) => e.label === "Awakened Wilding Claw (lightning)").every((e) => e.flags.aoe));
+});
+
+test("K'Sante's Path Maker dashes at the data's speeds: DashSpeedBase, and DashSpeedAO while All Out", () => {
+  const w = data.champions.KSante.abilities.find((a) => a.slot === "W")!.spells[0].dataValues;
+  const range = data.champions.KSante.stats.range;
+  const lands = (combo: string) => simulate(data, { champion: "KSante", level: 11, combo, target: dummy }).events.find((e) => e.label === "Path Maker")!.time;
+  const first = lands("W");
+  assert.ok(near(first, w.MinChargeTime[1] + range / w.DashSpeedBase[1]));
+  assert.notEqual(w.DashSpeedBase[1], w.DashSpeedAO[1]);
 });

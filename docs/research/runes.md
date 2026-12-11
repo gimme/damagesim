@@ -244,7 +244,7 @@ The wiki's damage tags are: BasicAttack ("basic damage"), ActiveSpell ("spell da
   - Basic damage on-hit against a champion: **2 stacks melee, 1 ranged.** Every on-hit instance counts, so multi-hit attacks stack multiple times; Yi Q is the exception.
   - Any other damage that is **neither basic damage nor non-pet proc damage**: 2 stacks, limited to **once per 4 s per cast instance** (`TimeUntilNextStackFromSameSpell = 4`).
     - So abilities, DoTs (once per 4 s), item actives and non-basic pet damage count.
-    - Garen E and Wukong E are special-cased to stack every tick.
+    - Garen E (Judgment) and Wukong R (Cyclone) are special-cased to stack every tick.
   - Ranged quirks: Azir W, Ezreal Q and MF Q give 2 stacks; Smolder Q, Vayne Q and Viktor Q give 1.
   - **Does not stack from:**
     - pet basic attacks (Tibbers, Voidling, Maiden; bug); Daisy gives 1 via Ivern on-hit;
