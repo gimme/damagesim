@@ -38,9 +38,12 @@ const kit: ChampionKit = {
   notes: [
     "Trial by Fire: off cooldown, a basic attack burns for P.calc.TotalDamage true damage over P.dv.DoTDuration (10 ticks); Parrrley does not trigger it. Destroying a Powder Keg (Q:barrel) refreshes the cooldown.",
     'Powder Keg: E only places the keg. Detonate it next to the target with Q:barrel once it is down to 1 health (3 health, decaying 1 per P.calc.BarrelDecayTime: ~4s before level 7, 2s at 7-12, 1s from 13), e.g. "E wait{2s} Q:barrel".',
-    'Cannon Barrage: the target is assumed to stay in the zone for all waves; option "deathsDaughter" for that upgrade, R:fireAtWill for 18 waves.',
+    'Cannon Barrage: the target is assumed to stay in the zone for all waves. Its upgrades are options: "deathsDaughter" (the first cannonball\'s true damage) and "fireAtWill" (6 more waves, in clusters every dv.ZoneDuration / 6 s).',
   ],
-  options: [{ key: "deathsDaughter", label: "Death's Daughter (Cannon Barrage upgrade)", default: 0, toggle: true }],
+  options: [
+    { key: "deathsDaughter", label: "Death's Daughter (Cannon Barrage upgrade)", default: 0, toggle: true },
+    { key: "fireAtWill", label: "Fire at Will (Cannon Barrage upgrade)", default: 0, toggle: true },
+  ],
   abilities: {
     Q: {
       notes: ["Applies on-hit effects; crits for calc.ShotCrit."],
@@ -94,14 +97,7 @@ const kit: ChampionKit = {
     R: {
       notes: ["Waves fall in clusters of 3 every dv.CannonInterval s after dv.CannonDelay."],
       // Global: the barrage falls dv.CannonDelay after the cast, wherever it is.
-      components: [...barrage("dv.TotalWavesTooltip", "dv.CannonInterval"), deathsDaughter],
-      variants: {
-        fireAtWill: {
-          label: "fireAtWill",
-          note: "Fire at Will upgrade: 6 more waves, clusters every dv.ZoneDuration / 6 s.",
-          components: [...barrage("dv.TotalWavesTooltip + 6", "dv.ZoneDuration / 6"), deathsDaughter],
-        },
-      },
+      components: [...barrage("dv.TotalWavesTooltip + 6 * opt.fireAtWill", "opt.fireAtWill ? dv.ZoneDuration / 6 : dv.CannonInterval"), deathsDaughter],
     },
   },
   hooks: {

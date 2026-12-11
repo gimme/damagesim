@@ -49,11 +49,11 @@ const kit: ChampionKit = {
     },
     W: {
       cc: [{ kind: "slow", duration: "dv.WSlowDuration" }],
-      notes: ["A target that stays in the area is pulled back after dv.WSlowDuration and hit again: W:pull."],
+      notes: ["A target that stays in the area is pulled back after dv.WSlowDuration and hit again: W:pullback."],
       components: [chain],
       variants: {
-        pull: {
-          label: "pulled back",
+        pullback: {
+          label: "pullback",
           note: "The target stays in the area and is pulled back.",
           components: [
             chain,

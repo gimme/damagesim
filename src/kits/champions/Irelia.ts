@@ -84,7 +84,7 @@ const kit: ChampionKit = {
       components: [barrage],
       variants: {
         cage: {
-          label: "crosses the blades",
+          label: "cage",
           note: "The target walks through the cage's blades.",
           components: [
             barrage,

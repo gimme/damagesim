@@ -60,7 +60,7 @@ const kit: ChampionKit = {
       components: [],
       variants: {
         clone: {
-          label: "clone attacks",
+          label: "clone",
           note: "The clone is in range and attacks the target for as long as it lasts.",
           components: [
             {

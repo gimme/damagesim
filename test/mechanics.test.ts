@@ -551,7 +551,7 @@ test("A number or hit a cast doesn't take is warned about", () => {
   assert.deepEqual(warnings("Xerath", "R{2.5}"), ["Rite of the Arcane fires whole shots, so R{2.5} fires 3"]);
   assert.deepEqual(warnings("Xerath", "R{9}"), ["Rite of the Arcane fires 1 to 5 shots, so R{9} fires 5"]);
   assert.deepEqual(warnings("Ahri", "Q{foo:3}"), ['Orb of Deception has no hit "foo" (available: out, back)']);
-  assert.deepEqual(warnings("Swain", "R:flare"), []);
+  assert.deepEqual(warnings("Swain", "R:endflare"), []);
   // A crit mark on a step that can't crit is ignored; "no crit" asks for what it gets.
   assert.deepEqual(warnings("Ahri", "Q! Q?"), ["Q! can't crit, so it runs as Q"]);
 });

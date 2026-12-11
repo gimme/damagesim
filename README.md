@@ -283,6 +283,7 @@ and deploys the build to GitHub Pages.
 | `node scripts/bench.ts`                     | Time the simulator, item ranking and item search         |
 | `node scripts/ui-bench.ts`                  | Time the web UI's state changes in a production build    |
 | `npm run audit`, `npm run audit:items`      | Compare the kits, and the item and rune effects, with the wiki |
+| `npm run audit:numbers`                     | Check that the numbers written by hand in kits and descriptions are still in the data or on the wiki |
 | `node scripts/data-diff.ts [commit]`        | List what the data in `data/generated/` changes from the last commit, with the patch notes and wiki notes to read |
 
 ## Updating to a new patch
@@ -296,16 +297,18 @@ them, and reports:
 
 - **What changed** from the data last committed: which champions, items and runes changed, which
   formula and value names came or went, and which cast times, ranges and missile speeds changed. Two
-  lists to read follow it. The first is what the patch notes say that the data may not hold: every
-  line about a champion, item or rune whose data didn't change, and for the others every line except
-  a number changed to a value that is in their data now. That leaves the mechanics and bug fixes,
-  which the game files don't hold. The second is the notes that are new on the wiki's ability, item
+  lists to read follow it. The first is the patch notes for every champion, item and rune, marking
+  those whose data didn't change: the numbers follow by themselves, but a mechanic or a bug fix isn't
+  in the game files. The second is the notes that are new on the wiki's ability, item
   and rune pages, such as an interaction or a bug it documents.
 - **Kits, items and runes against the data.** A kit, item effect or rune effect that refers to a
   formula or value the patch renamed or removed fails here (`node scripts/check-kits.ts`).
 - **Kits, items and runes against the wiki.** Behaviour the wiki now describes differently, such as an
   ability that started applying on-hit effects, is listed here (`npm run audit`,
   `npm run audit:items`).
+- **Numbers written by hand.** A kit writes some numbers out: in its notes, and for timings the game
+  files don't have, which come from the wiki. Each should still be among the champion's data or on its
+  wiki pages; one that isn't has gone stale or is the kit's own (`npm run audit:numbers`).
 
 Numbers update automatically from the new game files, so the work left is what the checks list. Fix
 the kit or effect, or add a wiki finding you've checked by hand to the audit's `REVIEWED` list. The

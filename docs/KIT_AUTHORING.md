@@ -11,6 +11,9 @@ auto-generated one (`src/engine/autokit.ts`) that is only a rough guess.
    formulas: `calc.TotalDamage`, `dv.BaseDamage`, `P.calc.BleedDamagePerStack`… These are the exact
    values the client shows in tooltips for the data's patch. Only hard-code *mechanics* that are not
    in the data (a tick interval, "two extra fox-fires"), and comment where they come from.
+   `npm run audit:numbers` looks every number a kit writes out up in the champion's data and on its
+   wiki pages, and fails on one that's in neither until it's corrected or listed there as the kit's
+   own (a sum of the wiki's numbers, a bound).
 2. **One target, a champion.** Model what happens to a single enemy champion standing in the ability.
    Ignore minion/monster damage, healing and shields on yourself.
 3. **Default = typical full cast.** Components that normally hit are on by default. A conditional extra

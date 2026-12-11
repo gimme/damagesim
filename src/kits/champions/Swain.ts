@@ -80,12 +80,12 @@ const kit: ChampionKit = {
       recastDelay: "dv.DemonflareCastDelay",
       notes: [
         'Drains every TimeBetweenTicks (0.5s) for option rDuration seconds. Recast "R:demonflare" (available after 2s) for Demonflare; one Demonflare per cast is modeled.',
-        "Demonflare also auto-casts when the form ends if it is off cooldown: R:flare when it was not recast.",
+        "Demonflare also auto-casts when the form ends if it is off cooldown: R:endflare when it was not recast.",
       ],
       components: [drain],
       variants: {
-        flare: {
-          label: "ends in Demonflare",
+        endflare: {
+          label: "endflare",
           note: "Not recast: the form ends in Demonflare by itself.",
           components: [
             drain,

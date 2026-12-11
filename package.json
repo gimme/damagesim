@@ -24,6 +24,7 @@
     "check-kits": "node scripts/check-kits.ts",
     "audit": "node scripts/audit-wiki.ts",
     "audit:items": "node scripts/audit-items.ts",
+    "audit:numbers": "node scripts/audit-numbers.ts",
     "test:ui": "playwright test"
   },
   "devDependencies": {

@@ -36,7 +36,7 @@ const kit: ChampionKit = {
       components: [],
       variants: {
         interrupt: {
-          label: "stops a dash",
+          label: "interrupt",
           note: "The target dashes into the field.",
           components: [{ id: "interrupt", label: "Steadfast Presence", type: "magic", amount: "calc.InterruptDamage" }],
         },

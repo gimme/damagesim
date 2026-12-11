@@ -106,21 +106,18 @@ const kit: ChampionKit = {
     },
     E: {
       notes: [
-        "Dragon Form: 25% more damage. E:repeat is a second explosion on the same target at 40% damage (unverified), E:field the scorched field's ticks (0.25s) while the target stands in it, E:both the two.",
+        "Dragon Form: 25% more damage, and the fireball scorches the ground under the target, which ticks every 0.25s (wiki) while it stands there: for all of dv.GroundLingerDuration by default, or the step's seconds (E{1s}; E{0s} for a target that leaves at once).",
+        "E:repeat is, in Dragon Form, a second explosion on the same target at 40% damage (unverified).",
       ],
       // Wiki: Dragon Form casts in 0.3333s and its fireball's range is 1000 at 1600 speed (800 at 1500 in
       // human form).
       castTime: `${DRAGON} ? 0.3333 : castTime`,
+      // Not the player's choice but the target's movement: E{2s} is 2s in the scorched field.
+      variableDuration: true,
       cc: [{ kind: "slow", duration: "dv.SlowDuration" }],
-      components: [fireball],
+      components: [fireball, trail],
       variants: {
-        repeat: { label: "second explosion", note: "Dragon Form: a second explosion catches the target.", components: [fireball, repeat] },
-        field: { label: "scorched field", note: "Dragon Form: the target stays in the scorched field.", components: [fireball, trail] },
-        both: {
-          label: "explosion and field",
-          note: "Dragon Form: a second explosion, and the target stays in the scorched field.",
-          components: [fireball, repeat, trail],
-        },
+        repeat: { label: "repeat", note: "Dragon Form: a second explosion catches the target.", components: [fireball, repeat, trail] },
       },
     },
     R: {

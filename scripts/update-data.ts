@@ -4,8 +4,9 @@
 //   1. downloads the patch's game files (fetch-data.ts), then the wiki's pages (fetch-wiki.ts);
 //   2. builds data/generated from both (build-data.ts);
 //   3. lists what that changes from the data last committed (data-diff.ts);
-//   4. checks the kits and the item and rune effects against the data (check-kits.ts), and both
-//      against the wiki (audit-wiki.ts, audit-items.ts);
+//   4. checks the kits and the item and rune effects against the data (check-kits.ts) and against
+//      the wiki (audit-wiki.ts, audit-items.ts), and the numbers written by hand against both
+//      (audit-numbers.ts);
 //   5. regenerates docs/COVERAGE.md (gen-coverage.ts).
 //
 // A step of 1 or 2 that fails stops the run with the data as it was. The checks all run, and the exit
@@ -35,6 +36,7 @@ const checks: [title: string, script: string, command: string][] = [
   ["Kits, items and runes against the data", "./check-kits.ts", "node scripts/check-kits.ts"],
   ["Kits against the wiki", "./audit-wiki.ts", "npm run audit"],
   ["Items and runes against the wiki", "./audit-items.ts", "npm run audit:items"],
+  ["Numbers written by hand against the data and the wiki", "./audit-numbers.ts", "npm run audit:numbers"],
 ];
 const failed = checks.filter(([title, script]) => {
   step(title);

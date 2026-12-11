@@ -725,14 +725,14 @@ test("a hit that takes the target's doing is a variant of its step", async ({ ui
     },
   );
   await step(
-    "through the enemy: the Ball's damage on its way",
+    "passthrough: the Ball's damage on its way through the enemy",
     async () => {
       await variant.click();
-      await expect(menu.getByRole("option")).toHaveText(["E", "E: through the enemy"]);
-      await menu.getByRole("option", { name: "E: through the enemy" }).click();
+      await expect(menu.getByRole("option")).toHaveText(["E", "E: passthrough"]);
+      await menu.getByRole("option", { name: "E: passthrough" }).click();
     },
     async () => {
-      expect(await steps()).toEqual(["E:pass"]);
+      expect(await steps()).toEqual(["E:passthrough"]);
       expect(await ui.total()).toBeGreaterThan(0);
     },
   );
