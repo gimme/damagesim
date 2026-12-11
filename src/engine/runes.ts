@@ -833,9 +833,10 @@ const RUNES: Record<number, Factory> = {
     }),
   // Triple Tonic (Elixir of Skill's skill point: bonusSkillPoints, used for the default ranks)
   8313: (rune, _setup, sim) => {
-    const force = findItem(sim.data, ELIXIR_OF_FORCE).dataValues.AdaptiveAmount ?? 0;
+    const elixir = findItem(sim.data, ELIXIR_OF_FORCE).dataValues;
+    const force = elixir.AdaptiveAmount ?? 0;
     return base(rune, {
-      description: `Elixir of Force (level ${rune.values.SecondElixirLevel}): +${force} adaptive force for 60s (option). Elixir of Skill (level ${rune.values.ThirdElixirLevel}): one extra skill point.`,
+      description: `Elixir of Force (level ${rune.values.SecondElixirLevel}): +${force} adaptive force for ${elixir.Duration}s (option). Elixir of Skill (level ${rune.values.ThirdElixirLevel}): one extra skill point.`,
       options: [{ key: "tripleTonic.force", label: "Elixir of Force active", default: 0, min: 0, max: 1, step: 1 }],
       stats(ctx) {
         if (ctx.level >= rune.values.SecondElixirLevel && ctx.opt["tripleTonic.force"]) return { adaptive: force };

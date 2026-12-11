@@ -4,7 +4,10 @@
 //     don't hold (an empowered attack that counts as two hits, damage a spell shield doesn't block).
 //     The data records a hash of each note it was built beside (data/generated/wiki-notes.json), not
 //     their text, so that a later update can list the ones that are new;
-//   * the patch notes (its "V26.24" pages): what each patch changed for a champion, item or rune.
+//   * the patch notes (its "V26.24" pages): what each patch changed for a champion, item or rune;
+//   * the numbers on its ability, item and rune pages, which the numbers a kit writes out are looked
+//     up in (scripts/audit-numbers.ts). The data records them too (data/generated/wiki-numbers.json),
+//     so that a later update can tell which of them went from a page.
 
 import { createHash } from "node:crypto";
 
@@ -101,6 +104,45 @@ export const noteHash = (line: string) => createHash("sha256").update(line).dige
 export function notesDigest(pages: Pages): string {
   const lines = [...wikiNotes(pages)].map(([name, notes]) => `${JSON.stringify(name)}: ${JSON.stringify(notes.map(noteHash))}`);
   return `{\n${lines.join(",\n")}\n}\n`;
+}
+
+/** A page without its patch history, which has the numbers things used to be. */
+const withoutHistory = (content: string) =>
+  content
+    .replace(/^\|patchhistory\s*=[\s\S]*?(?=^\|[a-z ]+\d*\s*=|^\}\}|(?![\s\S]))/m, "")
+    .replace(/^==\s*Patch History\s*==[\s\S]*?(?=^==[^=]|(?![\s\S]))/im, "");
+
+/**
+ * The numbers on the wiki's pages, by what a page is about: an ability's template ("Udyr: Wingborne
+ * Storm"), an item's entry in the item data and its article ("Eclipse (item)"), a rune's template
+ * and its article ("Conqueror (rune)").
+ */
+export function wikiNumbers(pages: Pages, items: string[]): Map<string, number[]> {
+  const found = new Map<string, Set<number>>();
+  const add = (name: string, ...texts: (string | undefined)[]) => {
+    const numbers = found.get(name) ?? new Set<number>();
+    for (const t of texts) for (const m of withoutHistory(t ?? "").matchAll(/\d+(?:\.\d+)?/g)) numbers.add(Number(m[0]));
+    if (numbers.size) found.set(name, numbers);
+  };
+  for (const [title, page] of Object.entries(pages)) {
+    const ability = /^Template:Data ([^/]+)\/(.+)$/.exec(title);
+    if (page.group === "abilities" && ability) add(`${ability[1]}: ${ability[2]}`, page.content);
+    else if (page.group === "runes") add(`${title.replace(/^Template:Rune data /, "")} (rune)`, page.content);
+    else if (page.group === "rune articles") add(`${title} (rune)`, page.content);
+  }
+  const module = pages["Module:ItemData/data"]?.content ?? "";
+  for (const name of new Set(items)) {
+    // Its entry in the item data, to the next item's.
+    const at = module.indexOf(`["${name}"]`);
+    const next = at < 0 ? -1 : module.indexOf('\n    ["', at + 1);
+    add(`${name} (item)`, at < 0 ? "" : module.slice(at, next > 0 ? next : at + 6000), pages[name]?.group === "item articles" ? pages[name].content : "");
+  }
+  return new Map([...found].sort(([a], [b]) => a.localeCompare(b)).map(([name, numbers]) => [name, [...numbers].sort((a, b) => a - b)]));
+}
+
+/** Every page's numbers, as data/generated/wiki-numbers.json holds them: a page a line. */
+export function numbersDigest(pages: Pages, items: string[]): string {
+  return `{\n${[...wikiNumbers(pages, items)].map(([name, numbers]) => `${JSON.stringify(name)}: ${JSON.stringify(numbers)}`).join(",\n")}\n}\n`;
 }
 
 /** The game's patch as the wiki's patch pages name it: 16.24 is "V26.24" (its year). */

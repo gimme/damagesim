@@ -33,16 +33,15 @@ const repeat: ComponentSpec = {
   delay: "dv.RepeatExplosionDelay",
   travel: "min(distance, 1000) / 1600",
 };
-// Dragon Form only. The scorched field's ticks while the target stands in it: by default for as long
-// as a champion slowed by the fireball takes to walk out from its middle, where the field is centered
-// (wiki), at a typical 340 move speed; at most for as long as the field lasts.
+// Dragon Form only. The scorched field's ticks while the target stands in it: a second by default, at
+// most for as long as the field lasts.
 const trail: ComponentSpec = {
   id: "trail",
   label: "Molten Burst (trail)",
   type: "magic",
   // Ticks every 0.25s (wiki).
   amount: "calc.DamagePerSecond * 0.25",
-  hits: `${DRAGON} ? min(dv.GroundLingerDuration, dv.DragonGroundRadius / (340 * (1 - dv.SlowAmount))) / 0.25 : 0`,
+  hits: `${DRAGON} ? min(1, dv.GroundLingerDuration) / 0.25 : 0`,
   maxHits: `${DRAGON} ? dv.GroundLingerDuration / 0.25 : 0`,
   interval: 0.25,
   dot: true,
@@ -109,7 +108,7 @@ const kit: ChampionKit = {
     },
     E: {
       notes: [
-        "Dragon Form: 25% more damage, and the fireball scorches the ground under the target, which ticks every 0.25s (wiki) while it stands there: by default for as long as a champion slowed by the fireball takes to walk out of it from its middle (dv.DragonGroundRadius at a typical 340 move speed), or the step's seconds (E{2s} for all of it, E{0s} for a target that leaves at once).",
+        "Dragon Form: 25% more damage, and the fireball scorches the ground under the target, which ticks every 0.25s (wiki) while it stands there: for 1s by default, or the step's seconds (E{2s} for all of it, E{0s} for a target that leaves at once).",
         "E:repeat is, in Dragon Form, a second explosion on the same target at 40% damage (unverified).",
       ],
       // Wiki: Dragon Form casts in 0.3333s and its fireball's range is 1000 at 1600 speed (800 at 1500 in

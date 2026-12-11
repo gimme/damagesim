@@ -13,13 +13,17 @@
 // says is one, a bound), to be listed in REVIEWED with what it is. The audit fails (exit code 1)
 // while one is neither.
 //
-// It can't tell which of a champion's numbers a written one was meant to be, only that it's still
-// one of them: a 0.5 that should have become 0.75 passes while another 0.5 is on the page. And it
-// leaves 0 to 5 and 100 alone: counts, halves and percentages of anything.
+// That can't tell which of a champion's numbers a written one was meant to be, only that it's still
+// one of them: a 25% that became 30% passes while another 25 is on the champion's pages. So it also
+// lists, without failing, the written numbers that went from one of their wiki pages since the data
+// last committed, whose pages' numbers the build recorded (data/generated/wiki-numbers.json): the
+// update is when to look at those. It leaves 0 to 5 and 100 alone: counts, halves and percentages of
+// anything.
 //
 // Usage: node scripts/audit-numbers.ts [Champion ...] [--all]     (the wiki's pages come with npm run data)
 //   --all     also list the reviewed and the unverified
 
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { loadGameData } from "../src/node/load.ts";
 import { loadAllKits } from "../src/node/kits.ts";
@@ -27,6 +31,7 @@ import { Sim } from "../src/engine/sim.ts";
 import { hasItemModel } from "../src/engine/items.ts";
 import { hasRuneModel } from "../src/engine/runes.ts";
 import { WIKI_CACHE } from "./fetch-wiki.ts";
+import { wikiNumbers } from "./wiki-notes.ts";
 
 /** Numbers that are the kit's own, checked by hand. Key: "<champion id, or item or rune name> <number>". */
 const REVIEWED: Record<string, string> = {
@@ -47,7 +52,6 @@ const REVIEWED: Record<string, string> = {
   "Pantheon 4.25": "a moment before he lands at 4.35s",
   "Rell 1.125": "the wiki's 0.625s leap and ~0.5s slide",
   "Shaco 4.1": "a moment after the clone's explosion at 4s",
-  "Shyvana 340": "a typical champion's move speed, for how long a slowed target takes to leave the scorched field",
   "Singed 19": "the tooltip's 4.75s of 4 ticks a second",
   "Sylas 6400": "twice the wiki's 3200 deceleration",
   "Vayne 0.24": "the wiki's 475 knockback at 2000 speed",
@@ -60,14 +64,16 @@ const REVIEWED: Record<string, string> = {
   "Yunara 8.5": "34 ticks of 0.25s: its range at the bead's 150 units/s, and its 1s linger",
   "Zeri 999": "a charge she holds until she uses it",
   "Jack Of All Trades 10": "the stat counts its values are named for (Adaptive5, Adaptive10)",
+  "Triple Tonic 25": "the Elixir of Force's, read from that item's data",
+  "Triple Tonic 60": "the Elixir of Force's, read from that item's data",
 };
 
 /**
- * Numbers a kit gives the wiki or a measurement as the source of, which aren't on the wiki's ability
- * pages now, and which nobody has checked since: right or stale, the audit can't tell. They don't
- * fail it; --all lists them. One checked moves to REVIEWED, or is corrected.
+ * Numbers nobody has checked: right or stale, the audit can't tell. They don't fail it; --all lists
+ * them. One checked moves to REVIEWED, is corrected, or is just taken off this list.
  */
 const UNVERIFIED = new Set([
+  // A kit gives the wiki or a measurement as their source, and they aren't on its ability pages now.
   "Annie 1.74",
   "Annie 0.74",
   "Heimerdinger 0.125",
@@ -83,15 +89,49 @@ const UNVERIFIED = new Set([
   "Xerath 0.53",
   "Xerath 0.627",
   "Zeri 15.6",
+  // They went from a wiki page of their champion's between 16.20 and 16.24, before such changes were
+  // listed at an update: still on another of its pages, so perhaps another thing's number.
+  "Diana 0.5",
+  "Ezreal 750",
+  "Ivern 0.5",
+  "KSante 0.8",
+  "Kaisa 0.4",
+  "Locke 0.5",
+  "Maokai 300",
+  "Nidalee 30",
+  "Taliyah 25",
+  "Varus 0.5",
+  "Velkoz 7",
+  "Velkoz 0.2",
+  "Vi 90",
+  "MonkeyKing 0.2",
+  "Zoe 6",
 ]);
 
 if (!existsSync(WIKI_CACHE)) {
   console.error("No wiki pages: npm run data downloads them.");
   process.exit(1);
 }
-const pages: Record<string, { content: string }> = JSON.parse(readFileSync(WIKI_CACHE, "utf8")).pages;
 const data = loadGameData();
 await loadAllKits();
+/** The numbers on the wiki's pages now, and as the data last committed recorded them (none before it did). */
+const wiki = wikiNumbers(
+  JSON.parse(readFileSync(WIKI_CACHE, "utf8")).pages,
+  Object.values(data.items).map((i) => i.name),
+);
+const before: Record<string, number[]> | null = (() => {
+  try {
+    return JSON.parse(
+      execFileSync("git", ["show", "HEAD:data/generated/wiki-numbers.json"], {
+        cwd: import.meta.dirname,
+        maxBuffer: 1 << 28,
+        stdio: ["ignore", "pipe", "ignore"],
+      }).toString(),
+    );
+  } catch {
+    return null;
+  }
+})();
 const showAll = process.argv.includes("--all");
 const wanted = process.argv
   .slice(2)
@@ -101,11 +141,10 @@ const wanted = process.argv
 const NUMBER = /\d+(?:\.\d+)?/g;
 const COMMON = new Set([0, 1, 2, 3, 4, 5, 100]);
 
-/** Every number in a value's JSON and in the texts. */
-function numbersOf(value: unknown, texts: string[]): number[] {
+/** Every number in a value's JSON. */
+function numbersOf(value: unknown): number[] {
   const out = new Set<number>();
   JSON.stringify(value, (_, v) => (typeof v === "number" ? (out.add(v), v) : v));
-  for (const t of texts) for (const m of t.matchAll(NUMBER)) out.add(Number(m[0]));
   return [...out];
 }
 
@@ -119,9 +158,15 @@ let checked = 0;
 let findings = 0;
 let reviewed = 0;
 let unverified = 0;
+/** Written numbers that went from a wiki page of theirs since the data last committed. */
+let gone = "";
 
-/** The written numbers of `texts` that aren't among `have`, each with the text it's in. */
-function audit(owner: string, heading: string, texts: string[], have: number[]) {
+/** The written numbers of `texts` that aren't in the `data` or on the wiki pages `on`, each with the text it's in. */
+function audit(owner: string, heading: string, texts: string[], data: unknown, on: string[]) {
+  const have = [...numbersOf(data), ...on.flatMap((page) => wiki.get(page) ?? [])];
+  // What each of its pages had and hasn't now (all of it, for a page that's gone).
+  const went = on.map((page) => [page, (before?.[page] ?? []).filter((n) => !wiki.get(page)?.includes(n))] as const).filter(([, ns]) => ns.length);
+  const left: string[] = [];
   const lines: string[] = [];
   const seen = new Set<number>();
   for (const text of texts) {
@@ -131,17 +176,25 @@ function audit(owner: string, heading: string, texts: string[], have: number[]) 
       const n = Number(m[0]);
       if (COMMON.has(n)) continue;
       checked++;
-      if (seen.has(n) || among(n, have)) continue;
+      if (seen.has(n)) continue;
       seen.add(n);
-      const why = REVIEWED[`${owner} ${m[0]}`] ?? (UNVERIFIED.has(`${owner} ${m[0]}`) ? "unverified" : undefined);
-      if (why === "unverified") unverified++;
+      const from = went.filter(([, ns]) => among(n, ns)).map(([page]) => page);
+      if (from.length) left.push(`  ${m[0].padEnd(8)} went from ${from.join(", ")}: ${text.length > 90 ? `${text.slice(0, 90)}…` : text}`);
+      const pending = UNVERIFIED.has(`${owner} ${m[0]}`);
+      if (!pending && among(n, have)) continue;
+      const why = pending ? "unverified" : REVIEWED[`${owner} ${m[0]}`];
+      if (pending) unverified++;
       else if (why) reviewed++;
       else findings++;
       if (!why || showAll) lines.push(`  ${m[0].padEnd(8)} ${why ? `(${why}) ` : ""}${text.length > 110 ? `${text.slice(0, 110)}…` : text}`);
     }
   }
   if (lines.length) console.log(`${heading}\n${lines.join("\n")}`);
+  if (left.length) gone += `${heading}\n${left.join("\n")}\n`;
 }
+
+/** The wiki pages a champion's, an item's or a rune's numbers are looked up on, then and now. */
+const pagesOf = (match: (page: string) => boolean) => [...new Set([...wiki.keys(), ...Object.keys(before ?? {})])].filter(match);
 
 // ---------------------------------------------------------------- kits
 
@@ -160,34 +213,37 @@ for (const c of data.championIndex) {
   if (wanted.length && !wanted.includes(c.id.toLowerCase()) && !wanted.includes(c.name.toLowerCase())) continue;
   const file = new URL(`../src/kits/champions/${c.id}.ts`, import.meta.url);
   if (!existsSync(file)) continue;
-  const wiki = Object.entries(pages)
-    .filter(([title]) => title.startsWith(`Template:Data ${c.name}/`))
-    .map(([, p]) => p.content);
-  audit(c.id, c.name, written(readFileSync(file, "utf8")), numbersOf(data.champions[c.id], wiki));
+  audit(
+    c.id,
+    c.name,
+    written(readFileSync(file, "utf8")),
+    data.champions[c.id],
+    pagesOf((page) => page.startsWith(`${c.name}: `)),
+  );
 }
 
 // ---------------------------------------------------------------- item and rune descriptions
 
 if (!wanted.length) {
-  const module = pages["Module:ItemData/data"]?.content ?? "";
   for (const item of Object.values(data.items).filter((i) => hasItemModel(i.id) && i.inStore)) {
-    // Its entry in the wiki's item data, to the next item's.
-    const at = module.indexOf(`["${item.name}"]`);
-    const entry = at < 0 ? "" : module.slice(at, module.indexOf('\n    ["', at + 1) > 0 ? module.indexOf('\n    ["', at + 1) : at + 6000);
     // What it says for a ranged champion and for a melee one.
     const texts = ["Ahri", "Garen"].flatMap((champion) => {
       const d = new Sim(data, { champion, items: [item.id], combo: [] }).effects.find((e) => e.source === "item" && e.description)?.description;
       return d ? [d] : [];
     });
-    audit(item.name, `${item.name} (item)`, [...new Set(texts)], numbersOf(item, [entry, pages[item.name]?.content ?? ""]));
+    audit(item.name, `${item.name} (item)`, [...new Set(texts)], item, [`${item.name} (item)`]);
   }
   for (const rune of data.runes.filter((r) => hasRuneModel(r.id))) {
     const d = new Sim(data, { champion: "Ahri", runes: [rune.id], combo: [] }).effects.find((e) => e.source === "rune" && e.description)?.description;
-    if (d)
-      audit(rune.name, `${rune.name} (rune)`, [d], numbersOf(rune, [pages[`Template:Rune data ${rune.name}`]?.content ?? "", pages[rune.name]?.content ?? ""]));
+    if (d) audit(rune.name, `${rune.name} (rune)`, [d], rune, [`${rune.name} (rune)`]);
   }
 }
 
+if (gone)
+  console.log(
+    `\nwritten by hand, and gone from a wiki page of theirs since the data last committed (to look at; they don't fail the audit):\n${gone.trimEnd()}`,
+  );
+else if (!before) console.log("\nthe data last committed has no record of the wiki's numbers: what goes from its pages is listed from the next update on");
 console.log(
   `\n${checked} numbers written by hand, ${findings} in neither the data nor the wiki${reviewed ? `, ${reviewed} reviewed` : ""}${unverified ? `, ${unverified} unverified (--all lists them)` : ""}.`,
 );

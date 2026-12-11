@@ -9,6 +9,7 @@
 //   data/generated/rune-page.json        (rune trees and stat shard rows)
 //   data/generated/summoners.json
 //   data/generated/wiki-notes.json       (a hash of each note of the wiki's pages, see scripts/wiki-notes.ts)
+//   data/generated/wiki-numbers.json     (the numbers on the wiki's ability, item and rune pages)
 //
 // Cast times, ranges and missile speeds are the wiki's (scripts/fetch-wiki.ts), so its pages are
 // downloaded before this: npm run data runs the steps in order.
@@ -19,7 +20,7 @@ import { readFile, writeFile, mkdir, rm, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { newestRaw } from "./fetch-data.ts";
-import { notesDigest } from "./wiki-notes.ts";
+import { notesDigest, numbersDigest } from "./wiki-notes.ts";
 import type {
   CalcNode,
   CalcPart,
@@ -866,6 +867,13 @@ export async function buildData(patch: string) {
   }
   await writeFile(join(outDir, "summoners.json"), JSON.stringify(summoners));
   await writeFile(join(outDir, "wiki-notes.json"), notesDigest(wiki.pages));
+  await writeFile(
+    join(outDir, "wiki-numbers.json"),
+    numbersDigest(
+      wiki.pages,
+      Object.values(items).map((i) => i.name),
+    ),
+  );
 
   await writeFile(
     join(outDir, "meta.json"),

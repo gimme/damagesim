@@ -308,7 +308,8 @@ them, and reports:
   `npm run audit:items`).
 - **Numbers written by hand.** A kit writes some numbers out: in its notes, and for timings the game
   files don't have, which come from the wiki. Each should still be among the champion's data or on its
-  wiki pages; one that isn't has gone stale or is the kit's own (`npm run audit:numbers`).
+  wiki pages; one that isn't has gone stale or is the kit's own (`npm run audit:numbers`). The audit
+  also lists the written numbers that went from one of their wiki pages since the last update.
 
 Numbers update automatically from the new game files, so the work left is what the checks list. Fix
 the kit or effect, or add a wiki finding you've checked by hand to the audit's `REVIEWED` list. The
