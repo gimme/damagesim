@@ -39,6 +39,8 @@ test("builds", async ({ ui }) => {
       await expect(bar(ui).getByRole("button", { name: /^Close/ })).toHaveCount(0);
       await expect(ui.card("Items").locator(".build-of")).toHaveCount(0);
       await expect(same).toHaveCount(0);
+      // The page's title, a bookmark's: the champion's name, a build's by default not in it.
+      await expect(page).toHaveTitle("Ahri");
       at11 = await ui.total();
     },
   );
@@ -49,6 +51,7 @@ test("builds", async ({ ui }) => {
       expect(await tabs(ui)).toEqual(["Build 1", "Build 2 *"]);
       expect(await ui.total()).toBe(at11);
       expect(hash(ui)).toMatch(/^#(\w+)~\*\1\+\w+$/);
+      await expect(page).toHaveTitle("Ahri");
       await expect(ui.card("Items").locator(".build-of")).toHaveText("Build 2");
       await expect(ui.card("Runes").locator(".build-of")).toHaveText("Build 2");
       await expect(same).toBeChecked();
@@ -102,7 +105,7 @@ test("builds", async ({ ui }) => {
     },
   );
   await step(
-    "Build 2 renamed Burst by a double-click",
+    "Build 2 renamed Burst by a double-click: the page's title, Ahri Burst",
     async () => {
       await tab(ui, "Build 2").dblclick();
       await bar(ui).getByRole("textbox", { name: "Build name" }).fill("Burst");
@@ -111,17 +114,22 @@ test("builds", async ({ ui }) => {
     async () => {
       expect(await tabs(ui)).toEqual(["Build 1", "Burst *"]);
       expect(hash(ui)).toMatch(/~\*Burst=\w+\+/);
+      await expect(page).toHaveTitle("Ahri Burst");
     },
   );
   await step(
-    "+: a third, named for its place, Build 3, though Build 2 is free; closed again",
+    "+: a third, named for its place, Build 3, though Build 2 is free, the title Ahri with it on screen; closed again, Ahri Burst",
     async () => {
       await bar(ui).getByRole("button", { name: "New build" }).click();
       await ui.settle();
       expect(await tabs(ui)).toEqual(["Build 1", "Burst", "Build 3 *"]);
+      await expect(page).toHaveTitle("Ahri");
       await bar(ui).getByRole("button", { name: "Close Build 3" }).click();
     },
-    async () => expect(await tabs(ui)).toEqual(["Build 1", "Burst *"]),
+    async () => {
+      expect(await tabs(ui)).toEqual(["Build 1", "Burst *"]);
+      await expect(page).toHaveTitle("Ahri Burst");
+    },
   );
   await step(
     "Burst dragged first: still on screen, first in the address too, unmarked, Build 1 named as it's no longer in its place",
@@ -132,23 +140,28 @@ test("builds", async ({ ui }) => {
     },
   );
   await step(
-    "a reload: as they were",
+    "a reload: as they were, the title too",
     () => page.reload(),
     async () => {
       expect(await tabs(ui)).toEqual(["Burst *", "Build 1"]);
       expect((await ui.state()).combo).toBe("Q W");
+      await expect(page).toHaveTitle("Ahri Burst");
     },
   );
   await step(
-    "Burst closed: Build 1 alone; Back brings Burst back",
+    "Burst closed: Build 1 alone, the title Ahri; Back brings Burst back, in the title too",
     async () => {
       await bar(ui).getByRole("button", { name: "Close Burst" }).click();
       await ui.settle();
       expect(await tabs(ui)).toEqual(["Build 1 *"]);
       expect((await ui.state()).combo).toBe("Q");
+      await expect(page).toHaveTitle("Ahri");
       await page.goBack();
     },
-    async () => expect(await tabs(ui)).toEqual(["Burst *", "Build 1"]),
+    async () => {
+      expect(await tabs(ui)).toEqual(["Burst *", "Build 1"]);
+      await expect(page).toHaveTitle("Ahri Burst");
+    },
   );
   await step(
     "Reset: one build, nothing in it; Back brings them back",

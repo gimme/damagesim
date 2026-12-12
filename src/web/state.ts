@@ -10,7 +10,7 @@ import { pageRunes, settledPage, type RunePage } from "../engine/rune-page.ts";
 import { fitCombo, formatCombo, parseCombo } from "../engine/combo.ts";
 import { defaultCandidates, upgradeRoom } from "../engine/analysis.ts";
 import { getKit } from "../kits/index.ts";
-import { nameAt, single, withBuild, type Build, type Page } from "./tabs.ts";
+import { isDefaultName, nameAt, single, withBuild, type Build, type Page } from "./tabs.ts";
 
 /** Health, armor and magic resist. */
 export interface TargetStats {
@@ -636,16 +636,17 @@ export function withQuestBoots<B extends { items: (number | null)[]; replace: nu
   return b.items.some((x) => swap(x) !== x) ? { ...b, items: b.items.map(swap), replace: swap(b.replace) } : b;
 }
 
-/** What Item value's sets are of: the legendaries and the boots offered, but those excluded. */
-export const setPool = (data: GameData, s: Pick<UIState, "settings" | "excluded">) =>
-  defaultCandidates(data)
+/** What Item value's sets are of: the legendaries and the boots offered, with what a legendary turns
+ *  into for a champion with mana (defaultCandidates), but those excluded. */
+export const setPool = (data: GameData, s: Pick<UIState, "champion" | "settings" | "excluded">) =>
+  defaultCandidates(data, s)
     .map((i) => i.id)
     .filter((id) => offered(data, id, s.settings.questBoots) && !s.excluded.includes(id));
 
 /** How many items a set can be of, for a build: its empty slots, and as many of its items as a set of
  *  the pool can be bought in place of, as the shop buys them (upgradeRoom): a Serrated Dirk, Boots;
  *  two Long Swords, but of two Sheens none. */
-export const room = (data: GameData, s: Pick<UIState, "items" | "settings" | "excluded">) =>
+export const room = (data: GameData, s: Pick<UIState, "champion" | "items" | "settings" | "excluded">) =>
   s.items.filter((x) => x == null).length + upgradeRoom(data, s.items, setPool(data, s));
 
 /**
@@ -660,7 +661,7 @@ export function settled(data: GameData, s: UIState): UIState {
   const on = s.settings.questBoots;
   const { items, replace: picked } = withQuestBoots(data, s, on);
   const excluded = s.excluded.every((x) => offered(data, x, on)) ? s.excluded : [...new Set(s.excluded.map((x) => questBootsOf(data, x, on)))];
-  const next = Math.max(1, Math.min(s.next, room(data, { items, settings: s.settings, excluded })));
+  const next = Math.max(1, Math.min(s.next, room(data, { champion: s.champion, items, settings: s.settings, excluded })));
   const replace = next === 1 && picked != null && items.includes(picked) ? picked : null;
   return items === s.items && excluded === s.excluded && next === s.next && replace === s.replace ? s : { ...s, items, excluded, next, replace };
 }
@@ -790,6 +791,16 @@ export function decodePage(data: GameData, address: string): { state: UIState; p
   } catch {
     return null;
   }
+}
+
+/**
+ * A page's title, which the browser's tab and a bookmark of it take: its champion's name, then the
+ * name of the build on screen where it's been given one ("Zeri AP"; "Zeri" for Build 1).
+ */
+export function pageTitle(data: GameData, page: Page): string {
+  const champion = data.championIndex.find((c) => c.id === page.champion)?.name ?? page.champion;
+  const { name } = page.builds[page.active];
+  return isDefaultName(name) ? champion : `${champion} ${name}`;
 }
 
 /** A state's address: its page's with it alone (see encodePage). */

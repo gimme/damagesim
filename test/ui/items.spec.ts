@@ -48,6 +48,18 @@ test("shop and filters", async ({ ui }) => {
       await expect(shop).not.toContainText("stats only");
     },
   );
+  await step(
+    "filter Crit: Yun Tal Wildarrows among them, whose crit chance is its passive's; its card has it fully stacked",
+    async () => {
+      await filter("Crit").click();
+      await shop.locator(".item-option").filter({ hasText: "Yun Tal Wildarrows" }).hover();
+    },
+    async () => {
+      expect(await names()).toEqual(expect.arrayContaining(["Infinity Edge", "Yun Tal Wildarrows"]));
+      await expect(ui.hovercard).toContainText("25% Critical Strike Chance");
+      await ui.unhover();
+    },
+  );
   for (const f of ["AP", "Boots"])
     await step(
       `filter ${f}: some of them`,

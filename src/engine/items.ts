@@ -598,9 +598,10 @@ const ITEMS: Record<number, Factory> = {
   3032: (item) => {
     let flurryUntil = -Infinity;
     return effect(item, {
-      description: "Permanently gains crit chance from attacks (up to 25%). Attacking a champion grants 30% attack speed for 6s (30s cooldown).",
-      options: [{ key: "yuntal.crit", label: "Yun Tal crit chance stacked (%)", default: 25, min: 0, max: 25 }],
-      stats: (ctx) => ({ critChance: Math.min(dv(item, "CritMax"), ctx.opt["yuntal.crit"] ?? 25) / 100 }),
+      description:
+        "Permanently gains crit chance from attacks (up to 25%, all of it by default). Attacking a champion grants 30% attack speed for 6s (30s cooldown).",
+      options: [{ key: YUN_TAL_CRIT, label: "Yun Tal crit chance stacked (%)", default: dv(item, "CritMax"), min: 0, max: dv(item, "CritMax") }],
+      stats: (ctx) => stackedStats(item, ctx.opt),
       dynamicStats(sim) {
         if (sim.time <= flurryUntil) return { attackSpeed: dv(item, "ASMod") };
       },
@@ -1312,12 +1313,13 @@ const ITEMS: Record<number, Factory> = {
         "Bonus AD equal to 2% max mana. Attacks deal 1.2% max mana physical damage on-hit; abilities deal 4% (ranged 3%) max mana bonus physical damage.",
       limitations: ["Shock on abilities assumed once per cast."],
       stats: () => ({ conversions: [{ from: "maxMana", to: "ad", ratio: 0.02, source: item.name, uncounted: true }] }),
+      // Shock is of max mana: a champion without mana has none.
       onAttack(sim, atk) {
-        if (atk.fromAbility) return;
+        if (atk.fromAbility || !sim.stats.maxMana) return;
         atk.extra.push(hit(item, "Shock", "physical", calc(sim, item, "OnHitDamage"), { onHit: true }));
       },
       afterDamage(sim, inst) {
-        if (!isChampionAbilityDamage(inst) || sim.counter(`muramana:${inst.castId}`)) return;
+        if (!isChampionAbilityDamage(inst) || !sim.stats.maxMana || sim.counter(`muramana:${inst.castId}`)) return;
         sim.setCounter(`muramana:${inst.castId}`, 1);
         sim.deal({
           ...hit(item, "Shock (ability)", "physical", calc(sim, item, sim.stats.ranged ? "RangedItemCalcValue" : "MeleeItemCalcValue")),
@@ -1502,6 +1504,19 @@ export function createItemEffect(item: ItemData, setup: SetupCtx, sim: Sim): Eff
 
 export function hasItemModel(id: number): boolean {
   return id in ITEMS;
+}
+
+const YUN_TAL_CRIT = "yuntal.crit";
+
+/**
+ * The stats an item's passive stacks up in place of ones it would otherwise have, which the shop's
+ * text has at 0: Yun Tal Wildarrows' crit chance, all 25% of it unless the parameter (`opt`) says less.
+ * An item's card shows them as its stats, and the shop lists it by them.
+ */
+export function stackedStats(item: ItemData, opt: Record<string, number> = {}): { critChance?: number } {
+  if (item.id !== 3032) return {};
+  const max = dv(item, "CritMax");
+  return { critChance: Math.max(0, Math.min(max, opt[YUN_TAL_CRIT] ?? max)) / 100 };
 }
 
 export { STATS_ONLY_NOTE };

@@ -38,6 +38,9 @@ export interface Page {
 /** The name a build in place i has by default ("Build 1" the first's): a new build's at the end, whatever the others are called. */
 export const nameAt = (i: number) => `Build ${i + 1}`;
 
+/** Whether a name is one a build has by default (nameAt's, of any place), not one given it. */
+export const isDefaultName = (name: string) => /^Build [1-9]\d*$/.test(name);
+
 /** A new build's name, at the end of `builds`: its place's, or where a build has that name already, the next number free. */
 function nameFor(builds: Build[]): string {
   const taken = new Set(builds.map((b) => b.name));

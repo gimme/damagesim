@@ -6,8 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadGameData } from "../src/node/load.ts";
-import { DEMO_STATE, decodePage, decodeState, encodePage, encodeState, type UIState } from "../src/web/state.ts";
-import { addTab, closeTab, moveTab, renameTab, selectTab, setOwnCombos, single, track, withBuild, type Page } from "../src/web/tabs.ts";
+import { DEMO_STATE, decodePage, decodeState, encodePage, encodeState, pageTitle, type UIState } from "../src/web/state.ts";
+import { addTab, closeTab, isDefaultName, moveTab, renameTab, selectTab, setOwnCombos, single, track, withBuild, type Page } from "../src/web/tabs.ts";
 
 const data = loadGameData();
 
@@ -60,6 +60,20 @@ test("tabs: their names, closing, moving and renaming", () => {
   assert.deepEqual(names(moveTab(page, 1, 2)), ["Build 1", "Build 3", "Build 2 *"]);
   assert.deepEqual(names(renameTab(page, 0, "  Burst ")), ["Burst", "Build 2 *", "Build 3"]);
   assert.equal(renameTab(page, 0, " "), page);
+});
+
+test("a page's title: its champion's name, then the name of the build on screen where it's been given one", () => {
+  const zeri = single({ ...s, champion: "Zeri" });
+  assert.equal(pageTitle(data, zeri), "Zeri");
+  assert.equal(pageTitle(data, renameTab(zeri, 0, "AP")), "Zeri AP");
+  // The build on screen's: another's name isn't the page's, nor a name a build has by default, of any place.
+  const two = renameTab(addTab(zeri), 0, "On-hit");
+  assert.deepEqual([pageTitle(data, two), pageTitle(data, selectTab(two, 0))], ["Zeri", "Zeri On-hit"]);
+  assert.equal(pageTitle(data, closeTab(addTab(addTab(zeri)), 1)), "Zeri");
+  assert.deepEqual(["Build 1", "Build 12", "Build 0", "Build", "build 2", "Build 2 AP"].map(isDefaultName), [true, true, false, false, false, false]);
+  // The champion's name as the game has it.
+  assert.equal(pageTitle(data, renameTab(single({ ...s, champion: "MonkeyKing" }), 0, "Lethality")), "Wukong Lethality");
+  assert.equal(pageTitle(data, single({ ...s, champion: "Nunu" })), "Nunu & Willump");
 });
 
 test("a page's address: one build's is its scenario's; more, each build's code in its order, the one on screen marked, then what they share", () => {

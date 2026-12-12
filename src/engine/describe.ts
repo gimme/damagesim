@@ -1,7 +1,7 @@
 // Structured descriptions of champions, items and runes (for the CLI and UI).
 
 import type { GameData } from "./gamedata.ts";
-import { findItem } from "./gamedata.ts";
+import { findItem, isUpgraded } from "./gamedata.ts";
 import type { Sim } from "./sim.ts";
 import { maxRanks } from "./sim.ts";
 import type { Slot } from "./effects.ts";
@@ -177,7 +177,7 @@ function statLine(stats: Record<string, number>): string {
 export function listItems(data: GameData, search?: string) {
   const q = search?.toLowerCase();
   return Object.values(data.items)
-    .filter((i) => (i.inStore || [3040, 3042, 3121].includes(i.id)) && !i.requiredChampion && i.gold.total > 0)
+    .filter((i) => (i.inStore || isUpgraded(i.id)) && !i.requiredChampion && i.gold.total > 0)
     .filter((i) => !q || i.name.toLowerCase().includes(q) || i.tags.some((t) => t.toLowerCase().includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((i) => ({

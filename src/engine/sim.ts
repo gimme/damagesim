@@ -5,7 +5,7 @@ import type { GameData } from "./gamedata.ts";
 import { findChampion, findItem, findRune } from "./gamedata.ts";
 import { evalCalcNode, STAT, type CalcEnv } from "./calc.ts";
 import { compile, type Resolver } from "./expr.ts";
-import { computeStats, emptyMods, hasteCooldown, itemStatsToMods, mergeMods, type Stats, type StatMods, GAME } from "./stats.ts";
+import { computeStats, emptyMods, hasteCooldown, itemStatsToMods, mergeMods, type BaseStatsInput, type Stats, type StatMods, GAME } from "./stats.ts";
 import { effectiveResist, resistMultiplier, type DamageType } from "./damage.ts";
 import type { AbilitySpec, BuffSpec, ChampionKit, ComponentSpec, DebuffSpec, Expr, KitOption, MarkSpec, VariantSpec } from "./kit-types.ts";
 import {
@@ -467,16 +467,18 @@ export class Sim {
     return this.opt[DISTANCE.key];
   }
 
+  /** The champion's side of its stats: what computeStats takes beside the mods. */
+  private get statsInput(): BaseStatsInput {
+    const c = this.champ;
+    return { base: c.stats, level: this.level, adaptiveDefault: c.adaptive, ranged: c.attackType === "ranged", mana: usesMana(c) };
+  }
+
   get stats(): Stats {
     if (!this.statsCache) {
       if (this.computingStats) {
         // Re-entered from a dynamicStats hook (e.g. it evaluates an expression): answer with the
         // static stats so hooks can read stats without recursing.
-        return computeStats(
-          { base: this.champ.stats, level: this.level, adaptiveDefault: this.champ.adaptive, ranged: this.champ.attackType === "ranged" },
-          this.staticMods,
-          selfHp(this.opt),
-        );
+        return computeStats(this.statsInput, this.staticMods, selfHp(this.opt));
       }
       this.computingStats = true;
       try {
@@ -500,11 +502,7 @@ export class Sim {
         if (b.expires < this.time) continue;
         if (b.mods) mergeMods((mods ??= cloneMods(this.staticMods)), b.mods);
       }
-      const st = computeStats(
-        { base: this.champ.stats, level: this.level, adaptiveDefault: this.champ.adaptive, ranged: this.champ.attackType === "ranged" },
-        mods ?? this.staticMods,
-        selfHp(this.opt),
-      );
+      const st = computeStats(this.statsInput, mods ?? this.staticMods, selfHp(this.opt));
       // Kits with a fixed attack speed (Jhin) report it in the stats too.
       if (this.kit.attack?.attackSpeed !== undefined) st.attackSpeed = this.evalExpr(this.kit.attack.attackSpeed, { slot: "P" });
       return st;
@@ -3112,6 +3110,9 @@ function cloneMods(m: StatMods): StatMods {
   return out;
 }
 
+/** Whether a champion's resource is mana: not energy, a resource of its own (Fury, Heat, Flow) or none. */
+export const usesMana = (champ: ChampionData) => champ.partype === "Mana";
+
 export function isLegendary(item: ItemData): boolean {
   return item.gold.total >= 2000 && !item.into.length && !item.tags.includes("Boots") && !item.tags.includes("Consumable");
 }
@@ -3215,14 +3216,14 @@ function resolveTarget(data: GameData, spec: TargetSpec, attackerLevel: number):
       const c = findChampion(data, spec.champion);
       const mods = emptyMods();
       for (const it of items ?? []) mergeMods(mods, itemStatsToMods(it.stats));
-      st = computeStats({ base: c.stats, level: lvl, adaptiveDefault: c.adaptive, ranged: c.attackType === "ranged" }, mods);
+      st = computeStats({ base: c.stats, level: lvl, adaptiveDefault: c.adaptive, ranged: c.attackType === "ranged", mana: usesMana(c) }, mods);
       label ??= `${c.name} lvl ${lvl}${items?.length ? ` (${items.map((i) => i.name).join(", ")})` : ""}`;
     } else {
       const p = resolvePreset(data, spec.preset!, lvl, items);
       const mods = emptyMods();
       for (const it of p.items) mergeMods(mods, itemStatsToMods(it.stats));
       mods.hp += p.shardHp;
-      st = computeStats({ base: p.base, level: lvl, adaptiveDefault: "physical", ranged: false }, mods);
+      st = computeStats({ base: p.base, level: lvl, adaptiveDefault: "physical", ranged: false, mana: true }, mods);
       label ??= p.label;
     }
     level = lvl;

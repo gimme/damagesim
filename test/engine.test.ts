@@ -15,6 +15,7 @@ import { clampCombo, critMarking, fitCombo, formatCombo, markCrit, parseCombo, r
 import { getKit } from "../src/kits/index.ts";
 import { combineAmps } from "../src/engine/sim.ts";
 import {
+  builtFrom,
   componentCandidates,
   conflicts,
   defaultCandidates,
@@ -27,6 +28,7 @@ import {
 } from "../src/engine/analysis.ts";
 import { findItem } from "../src/engine/gamedata.ts";
 import type { ItemData } from "../src/engine/data-types.ts";
+import { stackedStats } from "../src/engine/items.ts";
 import { formatNumber, itemText, renderTooltip, runeText } from "../src/engine/tooltip.ts";
 import { choosePrimary, chooseSecondary, onRunePage, pageRunes, pickRune, pickShard, settledPage, treePicks, type RunePage } from "../src/engine/rune-page.ts";
 import { DEMO_STATE, toScenario } from "../src/web/state.ts";
@@ -66,9 +68,9 @@ test("attack speed: base + bonus × ratio, capped at 3.0", () => {
   const jinx = data.champions.Jinx;
   const mods = emptyMods();
   mods.attackSpeed = 10; // absurd bonus
-  const st = computeStats({ base: jinx.stats, level: 18, adaptiveDefault: "physical", ranged: true }, mods);
+  const st = computeStats({ base: jinx.stats, level: 18, adaptiveDefault: "physical", ranged: true, mana: true }, mods);
   near(st.attackSpeed, 3.0);
-  const st0 = computeStats({ base: jinx.stats, level: 1, adaptiveDefault: "physical", ranged: true }, emptyMods());
+  const st0 = computeStats({ base: jinx.stats, level: 1, adaptiveDefault: "physical", ranged: true, mana: true }, emptyMods());
   near(st0.attackSpeed, jinx.stats.attackSpeed, 1e-9);
 });
 
@@ -76,10 +78,10 @@ test("adaptive force goes to the higher of bonus AD and AP, ties to champion typ
   const ahri = data.champions.Ahri;
   const m = emptyMods();
   m.adaptive = 9;
-  const st = computeStats({ base: ahri.stats, level: 1, adaptiveDefault: "magic", ranged: true }, m);
+  const st = computeStats({ base: ahri.stats, level: 1, adaptiveDefault: "magic", ranged: true, mana: true }, m);
   near(st.ap, 9);
   m.ad = 10;
-  const st2 = computeStats({ base: ahri.stats, level: 1, adaptiveDefault: "magic", ranged: true }, m);
+  const st2 = computeStats({ base: ahri.stats, level: 1, adaptiveDefault: "magic", ranged: true, mana: true }, m);
   near(st2.bonusAd, 10 + 5.4);
 });
 
@@ -91,12 +93,14 @@ test("adaptive force's choice counts what items' passives give but Manamune's an
   // Sterak's Gage's 50% base AD (The Claws that Catch) counts: it turns AD, and the ranking's row says so.
   assert.equal(stats(["Sterak's Gage"]).adaptiveType, "physical");
   assert.equal(rankItems(data, kat, { candidates: ["Sterak's Gage"] }).items[0].adaptive, "physical");
-  // Manamune's AD from 2% max mana (Awe) doesn't: with two Amplifying Tomes' 40 AP, its 35 AD counts, Awe's 10 more not,
-  // and AP stays, where Sterak's 43 AD turn it.
+  // Manamune's AD from 2% max mana (Awe) doesn't: Ahri's, with two Amplifying Tomes' 40 AP, is its 35 AD, which counts,
+  // and Awe's 23 more, which don't, and AP stays, where Sterak's 43 AD turn Katarina's.
   const tomes = { ...kat, items: ["Amplifying Tome", "Amplifying Tome"] };
-  const mana = stats([...tomes.items, "Manamune"]);
+  const mana = simulate(data, { ...tomes, champion: "Ahri", items: [...tomes.items, "Manamune"] }).stats;
   assert.equal(mana.adaptiveType, "magic");
-  near(mana.bonusAd, 35 + 0.02 * 500);
+  near(mana.maxMana, levelStats(data.champions.Ahri.stats, 11).mana + 500);
+  near(mana.bonusAd, 35 + 0.02 * mana.maxMana);
+  assert.ok(mana.bonusAd > 40);
   const rows = rankItems(data, tomes, { candidates: ["Manamune", "Sterak's Gage"] }).items;
   assert.deepEqual(
     ["Manamune", "Sterak's Gage"].map((item) => rows.find((r) => r.item === item)!.adaptive),
@@ -438,6 +442,92 @@ test("rank items: components only when asked for, every one of them; sets and op
   assert.ok(components.includes("Serrated Dirk") && components.includes("Dark Seal"));
   assert.ok(!components.some((n) => ["Boots", "Refillable Potion", "Shattered Armguard"].includes(n)));
   assert.ok(!defaultCandidates(data).some(isComponent));
+});
+
+test("rank items: what a legendary turns into is ranked beside it, at its price, for a champion with mana", () => {
+  const base = { champion: "Ezreal", level: 11, items: [] as string[], combo: "Q AA W Q AA", target: { preset: "squishy" as const } };
+  const ranked = (sc: Scenario, opts: Parameters<typeof rankItems>[2] = {}) => rankItems(data, sc, { ...opts, limit: Infinity }).items;
+  const row = (rows: ReturnType<typeof ranked>, item: string) => rows.find((r) => r.item === item);
+  const pairs = ["Manamune", "Muramana", "Archangel's Staff", "Seraph's Embrace", "Winter's Approach", "Fimbulwinter"];
+  // Each beside its item, at the same price; Muramana, with twice Manamune's mana and Shock, adds more.
+  const rows = ranked(base);
+  assert.deepEqual(
+    pairs.map((item) => row(rows, item)?.gold),
+    [2900, 2900, 2900, 2900, 2400, 2400],
+  );
+  assert.ok(row(rows, "Muramana")!.gain > row(rows, "Manamune")!.gain);
+  assert.ok(row(rows, "Muramana")!.itemHits.some((h) => h.name === "Shock"));
+  assert.ok(row(rows, "Seraph's Embrace")!.gain > row(rows, "Archangel's Staff")!.gain);
+  // By name too, though the shop doesn't sell them.
+  assert.deepEqual(
+    ["Muramana", "Seraph's Embrace", "seraphs", "Fimbulwinter"].map((q) => findItem(data, q).id),
+    [3042, 3040, 3040, 3121],
+  );
+  // Built as its item is: from a Tear of the Goddess, in its place and for the rest of the price.
+  const tear = ranked({ ...base, items: ["Tear of the Goddess"] });
+  for (const item of ["Manamune", "Muramana"]) {
+    assert.equal(row(tear, item)!.gold, 2900 - 400);
+    assert.deepEqual(row(tear, item)!.replaces, [{ item: "Tear of the Goddess", id: 3070 }]);
+  }
+  assert.deepEqual([builtFrom(data, [3070, 1036], 3042), builtFrom(data, [3004], 3042), builtFrom(data, [3042], 3004)], [[0, 1], [0], []]);
+  // With a Manamune, neither is the next item: Muramana is that Manamune, turned for nothing. In the
+  // Manamune's place, both are.
+  const held = ranked({ ...base, items: ["Manamune"] });
+  assert.ok(!held.some((r) => r.item === "Manamune" || r.item === "Muramana"));
+  assert.equal(upgradeRoom(data, [3004, null]), 0);
+  const inPlace = ranked(base, { candidates: defaultCandidates(data, base).map((i) => i.id), held: 3004 });
+  assert.deepEqual([row(inPlace, "Manamune")?.gold, row(inPlace, "Muramana")?.gold], [2900, 2900]);
+  // One of the two in a set, as one is owned (conflicts); Muramana beside another Tear item, as in game.
+  const of = (q: string) => findItem(data, q);
+  assert.equal(conflicts([of("Manamune")], of("Muramana")), "Manamune");
+  assert.equal(conflicts([of("Archangel's Staff")], of("Seraph's Embrace")), "Lifeline");
+  assert.equal(conflicts([of("Muramana")], of("Archangel's Staff")), null);
+  // A champion without mana never fills its Manaflow: only the items the shop sells.
+  const turned = (champion?: string) => defaultCandidates(data, champion ? { champion } : undefined).filter((i) => !i.inStore);
+  assert.deepEqual(
+    turned()
+      .map((i) => i.name)
+      .sort(),
+    ["Fimbulwinter", "Muramana", "Seraph's Embrace"],
+  );
+  assert.equal(turned("Ezreal").length, 3);
+  assert.deepEqual([turned("Garen"), turned("Zed"), turned("Viego")], [[], [], []]);
+  assert.ok(!ranked({ ...base, champion: "Garen", combo: "AA Q AA" }).some((r) => r.item === "Muramana"));
+});
+
+test("mana is a champion's whose resource it is: one without gains none, nor anything of it from Awe or Shock", () => {
+  const run = (champion: string, items: string[]) => simulate(data, { champion, level: 11, items, combo: "AA Q AA", target: dummy });
+  // Ezreal's Muramana: 1000 mana, 2% of his max mana as AD, Shock on his attacks and his Q.
+  const ezreal = run("Ezreal", ["Muramana"]);
+  near(ezreal.stats.maxMana, levelStats(data.champions.Ezreal.stats, 11).mana + 1000);
+  near(ezreal.stats.bonusAd, 35 + 0.02 * ezreal.stats.maxMana);
+  assert.ok(ezreal.bySource.some((s) => s.label === "Muramana" && s.damage > 0));
+  // Garen has none, Zed energy, Viego nothing the data's 10,000 stands for: its 35 AD alone, and no Shock.
+  for (const champion of ["Garen", "Zed", "Viego"]) {
+    const r = run(champion, ["Muramana"]);
+    assert.deepEqual([r.stats.maxMana, r.stats.baseMana, r.stats.bonusMana], [0, 0, 0], champion);
+    near(r.stats.bonusAd, 35);
+    assert.ok(!r.bySource.some((s) => s.label === "Muramana"), champion);
+    near(run(champion, ["Manamune"]).stats.bonusAd, 35);
+    near(run(champion, ["Seraph's Embrace"]).stats.ap, 70);
+  }
+});
+
+test("Yun Tal Wildarrows is fully stacked by default: 25% crit chance, in its stats and on its card, less with its parameter", () => {
+  const yunTal = findItem(data, "Yun Tal Wildarrows");
+  const jinx = (options?: Record<string, number>) => new Sim(data, { champion: "Jinx", level: 13, items: ["Yun Tal Wildarrows"], combo: [], options });
+  const crit = (text: { stats: string[] }) => text.stats.map((l) => l.replace(/<[^>]+>/g, "").trim()).find((l) => l.includes("Critical Strike Chance"));
+  near(jinx().stats.critChance, 0.25);
+  near(jinx({ "yuntal.crit": 10 }).stats.critChance, 0.1);
+  near(jinx({ "yuntal.crit": 80 }).stats.critChance, 0.25);
+  // The shop's text has it at 0%: the card has what the simulator does, with or without a build to ask.
+  assert.match(yunTal.description, /scaleCrit% 0%/);
+  assert.equal(crit(itemText(yunTal)), "25% Critical Strike Chance");
+  assert.equal(crit(itemText(yunTal, jinx())), "25% Critical Strike Chance");
+  assert.equal(crit(itemText(yunTal, jinx({ "yuntal.crit": 10 }))), "10% Critical Strike Chance");
+  // Another crit item's line is its own.
+  assert.equal(crit(itemText(findItem(data, "Infinity Edge"), jinx())), "25% Critical Strike Chance");
+  assert.deepEqual([stackedStats(yunTal), stackedStats(findItem(data, "Infinity Edge"))], [{ critChance: 0.25 }, {}]);
 });
 
 test("rank items: what an item's hits proc is split from its own damage and its stats", () => {

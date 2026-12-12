@@ -270,6 +270,9 @@ export interface BaseStatsInput {
   level: number;
   adaptiveDefault: "physical" | "magic";
   ranged: boolean;
+  /** Whether the champion's resource is mana. One with energy, another resource or none has no mana
+   *  and gains none from items or runes: nothing from Manamune's Awe, nor from Muramana's Shock. */
+  mana: boolean;
 }
 
 /** Stats from level alone (no items). */
@@ -293,7 +296,8 @@ export function computeStats(input: BaseStatsInput, mods: StatMods, currentHpPct
   let bonusAd = mods.ad;
   let ap = mods.ap;
   let bonusHp = mods.hp;
-  let bonusMana = mods.mana;
+  const baseMana = input.mana ? lv.mana : 0;
+  let bonusMana = input.mana ? mods.mana : 0;
   let bonusArmor = mods.armor;
   let bonusMr = mods.mr;
   let bonusAs = lv.attackSpeedBonus + mods.attackSpeed + mods.attackSpeedPastCap;
@@ -314,7 +318,7 @@ export function computeStats(input: BaseStatsInput, mods: StatMods, currentHpPct
   const pre: Record<Conversion["from"], number> = {
     bonusHp,
     maxHp: lv.hp + bonusHp,
-    maxMana: lv.mana + bonusMana,
+    maxMana: baseMana + bonusMana,
     bonusMana,
     bonusArmor,
     bonusMr,
@@ -388,8 +392,8 @@ export function computeStats(input: BaseStatsInput, mods: StatMods, currentHpPct
     baseHp: lv.hp,
     bonusHp,
     hp: maxHp * currentHpPct,
-    maxMana: lv.mana + bonusMana,
-    baseMana: lv.mana,
+    maxMana: baseMana + bonusMana,
+    baseMana,
     bonusMana,
     ad: baseAd + bonusAd,
     baseAd,

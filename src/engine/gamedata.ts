@@ -129,6 +129,17 @@ const ITEM_ALIASES: Record<string, string> = {
   mejais: "Mejai's Soulstealer",
 };
 
+/**
+ * The items a Tear of the Goddess item turns into once its Manaflow is full, each by the id of the
+ * item that does: Seraph's Embrace is Archangel's Staff's, Muramana Manamune's, Fimbulwinter Winter's
+ * Approach's. The shop doesn't sell them and the data gives them no recipe: each is its item, at its
+ * price, listed and ranked beside it.
+ */
+export const UPGRADED_FROM: Record<number, number> = { 3040: 3003, 3042: 3004, 3121: 3119 };
+
+/** Whether an item is one another turns into (UPGRADED_FROM). */
+export const isUpgraded = (id: number) => id in UPGRADED_FROM;
+
 export function findItem(data: GameData, query: number | string): ItemData {
   return memo(data, `item:${query}`, () => lookItem(data, query));
 }
@@ -141,7 +152,7 @@ function lookItem(data: GameData, query: number | string): ItemData {
   }
   const q = norm(query);
   const alias = ITEM_ALIASES[q];
-  const candidates = Object.values(data.items).filter((i) => i.inStore || i.gold.purchasable);
+  const candidates = Object.values(data.items).filter((i) => i.inStore || i.gold.purchasable || isUpgraded(i.id));
   const exact = (name: string) => candidates.filter((i) => norm(i.name) === norm(name));
   let found = exact(alias ?? query);
   if (!found.length) found = candidates.filter((i) => norm(i.name).startsWith(q));

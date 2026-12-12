@@ -21,7 +21,7 @@ const MODE_TITLE: Record<TargetMode, string> = {
 };
 
 const STAT_ROWS: { key: keyof TargetStats; label: string; step: number }[] = [
-  { key: "hp", label: "Health", step: 50 },
+  { key: "hp", label: "Health", step: 100 },
   { key: "armor", label: "Armor", step: 5 },
   { key: "mr", label: "Magic resist", step: 5 },
 ];

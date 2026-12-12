@@ -93,7 +93,8 @@ Builds open as tabs in the top bar. Each tab has its own items and runes and sha
 and settings with the others. The combo is shared too, unless you give each build its own.
 
 The address holds the whole page: the champion in the path and the builds in the hash, for example
-`/zed/#…`. Copy it to share the setup.
+`/zed/#…`. Copy it to share the setup. The page's title is the champion's name, followed by the
+build's once you've named it ("Zeri AP"), so a browser tab or a bookmark says what it holds.
 
 To build for production:
 
@@ -244,7 +245,10 @@ Unmarked crits deal their expected value.
 - **Crits are averaged** unless a step is marked with `!` or `?`.
 - **Situational stacks are options.** Dark Harvest souls, Gathering Storm's game time, Heartsteel
   stacks, champion stacks and stacks from hits before the combo have defaults that you can override
-  per scenario.
+  per scenario. Yun Tal Wildarrows starts fully stacked (25% crit chance).
+- **Transformed Tear items are items of their own.** Muramana, Seraph's Embrace and Fimbulwinter are
+  in the shop and ranked in Item value beside the items that turn into them, at the same price. A
+  champion without mana gains no mana from items, so it's never offered them.
 - **Item slot order doesn't matter.** Items take effect in the same order wherever they sit.
 - **Undocumented behaviour** follows a best guess from the research notes and is listed in each
   result's `notes`.

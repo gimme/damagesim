@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DATA } from "./data.ts";
-import { DEMO_STATE, decodePage, encodePage, encodeState, pickChampion, scenarioKey, toScenario, type UIState } from "./state.ts";
+import { DEMO_STATE, decodePage, encodePage, encodeState, pageTitle, pickChampion, scenarioKey, toScenario, type UIState } from "./state.ts";
 import { single, type Page } from "./tabs.ts";
 import { simulate, Sim, type SimResult } from "../engine/sim.ts";
 import { clampCombo, formatCombo, parseCombo } from "../engine/combo.ts";
@@ -104,6 +104,12 @@ function Main({ initial, theme }: { initial: { state: UIState; page: Page }; the
   const tabs = useTabs(state, setState, initial.page);
   const build = tabs.page.builds[tabs.page.active];
   const buildName = tabs.many ? build.name : undefined;
+
+  // The browser tab's title, and a bookmark's: the champion, and the build on screen where it's named.
+  const title = pageTitle(DATA, tabs.page);
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
 
   // The address is a link to the builds, written over as they change (no history entry for each
   // change), with replaceState, which fires no hashchange; a change Back should undo (Reset, a tab

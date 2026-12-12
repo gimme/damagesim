@@ -68,6 +68,8 @@ test("search and picking", async ({ ui }) => {
       await expect(search).toBeFocused();
       expect((await ui.state()).champion).toBe("Lux");
       expect(await ui.total()).not.toBe(total);
+      // The page's title follows the champion.
+      await expect(page).toHaveTitle("Lux");
     },
   );
   await step(

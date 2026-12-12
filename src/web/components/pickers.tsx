@@ -7,6 +7,8 @@ import { ItemTip, useHoverCard } from "./hover.tsx";
 import type { ItemData } from "../../engine/data-types.ts";
 import type { Sim } from "../../engine/sim.ts";
 import { builtFrom } from "../../engine/analysis.ts";
+import { isUpgraded } from "../../engine/gamedata.ts";
+import { stackedStats } from "../../engine/items.ts";
 import { search } from "../search.ts";
 
 /** With `href`, each option is a link to the champion's page: a plain click picks it here, as Enter does; any other click is the browser's. */
@@ -131,7 +133,8 @@ const ITEM_FILTERS: { label: string; test: (i: ItemData) => boolean }[] = [
   { label: "All", test: () => true },
   { label: "AP", test: (i) => !!i.stats.ap },
   { label: "AD", test: (i) => !!i.stats.ad },
-  { label: "Crit", test: (i) => !!i.stats.critChance },
+  // Yun Tal Wildarrows' is its passive's.
+  { label: "Crit", test: (i) => !!i.stats.critChance || !!stackedStats(i).critChance },
   { label: "Attack speed", test: (i) => !!i.stats.attackSpeed },
   { label: "Lethality", test: (i) => !!i.stats.lethality || !!i.stats.armorPenPercent },
   { label: "Magic pen", test: (i) => !!i.stats.magicPenFlat || !!i.stats.magicPenPercent },
@@ -140,14 +143,7 @@ const ITEM_FILTERS: { label: string; test: (i: ItemData) => boolean }[] = [
 ];
 
 export const SHOP_ITEMS: ItemData[] = Object.values(DATA.items)
-  .filter(
-    (i) =>
-      (i.inStore || [3040, 3042, 3121].includes(i.id)) &&
-      !i.requiredChampion &&
-      i.gold.total > 0 &&
-      !i.tags.includes("Consumable") &&
-      !i.tags.includes("Trinket"),
-  )
+  .filter((i) => (i.inStore || isUpgraded(i.id)) && !i.requiredChampion && i.gold.total > 0 && !i.tags.includes("Consumable") && !i.tags.includes("Trinket"))
   .sort((a, b) => b.depth - a.depth || a.name.localeCompare(b.name));
 
 /**

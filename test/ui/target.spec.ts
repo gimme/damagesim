@@ -269,6 +269,15 @@ test("champion and custom numbers", async ({ ui }) => {
       expect(total).toBe(base + bonus);
     },
   );
+  await step(
+    "↑ in base health: 2100, health going in steps of 100; armor and magic resist in fives",
+    () => field("Base health").press("ArrowUp"),
+    async () => {
+      expect((await stat("Health"))[0]).toBe(2100);
+      for (const f of ["Base health", "Bonus health", "Total health"]) await expect(field(f)).toHaveAttribute("step", "100");
+      for (const f of ["Base armor", "Bonus magic resist"]) await expect(field(f)).toHaveAttribute("step", "5");
+    },
+  );
   const mr = await stat("Magic resist");
   await step(
     "total magic resist 120 typed: nothing yet",

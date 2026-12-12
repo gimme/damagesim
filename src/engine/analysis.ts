@@ -2,8 +2,8 @@
 // item sets, order combos, and sweep target resistances. Used by the CLI and the web UI.
 
 import type { GameData } from "./gamedata.ts";
-import { findItem } from "./gamedata.ts";
-import { simulate, isLegendary, Sim, type Scenario, type SimResult } from "./sim.ts";
+import { UPGRADED_FROM, findChampion, findItem, isUpgraded } from "./gamedata.ts";
+import { simulate, isLegendary, usesMana, Sim, type Scenario, type SimResult } from "./sim.ts";
 import type { DamageInstance } from "./effects.ts";
 import { parseCombo, formatCombo, type ComboStep } from "./combo.ts";
 import { groupRivals, itemGroups } from "./items.ts";
@@ -345,11 +345,16 @@ function attribute(was: ReturnType<typeof tally>, now: ReturnType<typeof tally>,
 const onRift = (i: ItemData) => i.inStore && !i.requiredChampion;
 
 /** A legendary item or a pair of boots on Summoner's Rift (not a champion-specific one). */
-const isCandidate = (i: ItemData) => onRift(i) && (isLegendary(i) || (i.tags.includes("Boots") && i.depth >= 2));
+const isCandidate = (i: ItemData | undefined) => !!i && onRift(i) && (isLegendary(i) || (i.tags.includes("Boots") && i.depth >= 2));
 
-/** Legendary items + boots on Summoner's Rift (excluding champion-specific ones). */
-export function defaultCandidates(data: GameData, base?: Scenario): ItemData[] {
-  return Object.values(data.items).filter(isCandidate);
+/**
+ * Legendary items + boots on Summoner's Rift (excluding champion-specific ones), and what a legendary
+ * turns into (Muramana, Seraph's Embrace): beside its item, at its price (builtFrom). Not for a
+ * champion without mana (`base`'s), whose Manaflow never fills.
+ */
+export function defaultCandidates(data: GameData, base?: Pick<Scenario, "champion">): ItemData[] {
+  const turns = !base || usesMana(findChampion(data, base.champion));
+  return Object.values(data.items).filter((i) => (isUpgraded(i.id) ? turns && isCandidate(data.items[UPGRADED_FROM[i.id]]) : isCandidate(i)));
 }
 
 /** An item the shop sells to build into others (Serrated Dirk, B. F. Sword, Dark Seal), but boots and potions. */
@@ -361,19 +366,23 @@ export function componentCandidates(data: GameData): ItemData[] {
   return Object.values(data.items).filter((i) => onRift(i) && isComponent(i));
 }
 
+/** What an item is made of: its components, or for one another turns into (Muramana), that item. */
+const recipe = (data: GameData, id: number): number[] => (isUpgraded(id) ? [UPGRADED_FROM[id]] : (data.items[id]?.from ?? []));
+
 /**
  * The items of a build an item is built from, as the shop combines them: each of its components the
  * build has, else that component's own components, recursively. Indices into `build`, which may have
- * empty slots.
+ * empty slots. What an item turns into is made of that item: Muramana of a Manamune for nothing, as
+ * the game turns it, or of what the build has of a Manamune's components, at a Manamune's price.
  */
 export function builtFrom(data: GameData, build: readonly (number | null)[], id: number): number[] {
   const used: number[] = [];
   const take = (c: number) => {
     const k = build.findIndex((b, j) => b === c && !used.includes(j));
     if (k >= 0) used.push(k);
-    else for (const f of data.items[c]?.from ?? []) take(f);
+    else for (const f of recipe(data, c)) take(f);
   };
-  for (const c of data.items[id]?.from ?? []) take(c);
+  for (const c of recipe(data, id)) take(c);
   return used;
 }
 

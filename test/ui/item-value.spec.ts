@@ -630,6 +630,55 @@ test("an upgrade of the build's Boots", async ({ ui }) => {
   );
 });
 
+test("what a Tear item turns into, ranked beside it at its price, for a champion with mana", async ({ ui }) => {
+  const { step } = ui;
+  const { card, rows, names } = parts(ui);
+  const row = (name: string) => rows.filter({ has: ui.page.locator(".iv-name", { hasText: new RegExp(`^${name}$`) }) });
+  const ezreal = { champion: "Ezreal", runes: { primary: "Precision", secondary: "Domination", picks: [], shards: [null, null, null] }, combo: "Q AA W Q AA" };
+
+  await step(
+    "load Ezreal with a Tear of the Goddess: Manamune and Muramana, Archangel's Staff and Seraph's Embrace",
+    async () => {
+      await ui.open({ ...ezreal, items: [3070, null, null, null, null, null] });
+      await card.getByRole("button", { name: "Show more" }).click();
+    },
+    async () => expect(await names()).toEqual(expect.arrayContaining(["Manamune", "Muramana", "Archangel's Staff", "Seraph's Embrace"])),
+  );
+  for (const item of ["Manamune", "Muramana"])
+    await step(
+      `hover ${item}'s bar: 2,500g, from the Tear`,
+      () => row(item).locator(".iv-track").hover(),
+      () => expect(ui.tooltip).toContainText(`${item} · 2,500g, from Tear of the Goddess`),
+    );
+  await step(
+    "buy Muramana: in place of the Tear; neither it nor Manamune ranked next, with one owned",
+    async () => {
+      await ui.unhover();
+      await row("Muramana").click();
+    },
+    async () => {
+      expect((await ui.state()).items).toEqual([3042, null, null, null, null, null]);
+      const next = await names();
+      expect(next).not.toContain("Manamune");
+      expect(next).not.toContain("Muramana");
+      expect(next).toContain("Seraph's Embrace");
+    },
+  );
+  await step(
+    "Garen, who has no mana and never fills a Tear: only the items the shop sells",
+    async () => {
+      await ui.open({ champion: "Garen", runes: ezreal.runes, items: [3070, null, null, null, null, null], combo: "AA Q AA E" });
+      await card.getByRole("button", { name: "Show more" }).click();
+    },
+    async () => {
+      const listed = await names();
+      expect(listed).toContain("Manamune");
+      expect(listed).not.toContain("Muramana");
+      expect(listed).not.toContain("Seraph's Embrace");
+    },
+  );
+});
+
 test("the components, every one with their setting; one bought, what's built from it ranked in its place", async ({ ui }) => {
   const { step } = ui;
   const { card, rows, names, build } = parts(ui);

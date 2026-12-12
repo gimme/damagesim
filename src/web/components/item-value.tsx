@@ -38,7 +38,8 @@ const isSet = (r: Entry): r is ItemSet => "items" in r;
 /** A row's own hits, named by their item. */
 const hitsOf = (r: Entry) => (isSet(r) ? r.itemHits : r.itemHits.map((h) => ({ ...h, source: `item:${r.id}` })));
 
-/** What's ranked: the legendaries and boots, which sets are of, and every component with its setting. */
+/** What's ranked: the legendaries and boots, which sets are of, with what a legendary turns into
+ *  (Muramana), and every component with its setting. */
 const DEFAULT_IDS = defaultCandidates(DATA).map((i) => i.id);
 const COMPONENT_IDS = componentCandidates(DATA).map((i) => i.id);
 const SHOWN = 8;
@@ -128,7 +129,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
 
   // What can be bought: the tier of boots the tier 3 boots setting has, the components only with theirs,
   // and nothing excluded.
-  const pool = useMemo(() => setPool(DATA, state), [state.settings.questBoots, state.excluded]);
+  const pool = useMemo(() => setPool(DATA, state), [state.champion, state.settings.questBoots, state.excluded]);
   const components = useMemo(
     () => (state.settings.components ? COMPONENT_IDS.filter((id) => !state.excluded.includes(id)) : []),
     [state.settings.components, state.excluded],
@@ -155,7 +156,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
     () => (count > 1 ? { kind: "sets" as const, base: scenario, size: count, slots: state.items.length, candidates: pool } : null),
     [scenario, state.items.length, pool, count],
   );
-  const most = useMemo(() => room(DATA, state), [state.items, state.settings.questBoots, state.excluded]);
+  const most = useMemo(() => room(DATA, state), [state.champion, state.items, state.settings.questBoots, state.excluded]);
 
   // Simulated in the worker, a moment after the job last changed, so typing in the combo box doesn't
   // start a ranking on every key; the last result stays on screen (dimmed) until the new one is ready.

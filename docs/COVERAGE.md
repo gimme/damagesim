@@ -354,7 +354,7 @@ not relevant to damage dealt to a single champion).
 | Winter's Approach | 2400 | yes | Health equal to 15% bonus mana. |
 | Wit's End | 2800 | yes | Attacks deal bonus magic damage on-hit. |
 | Youmuu's Ghostblade | 2800 | — | 55 ad, 18 lethality, 4% msPercent |
-| Yun Tal Wildarrows | 3000 | yes | Permanently gains crit chance from attacks (up to 25%). Attacking a champion grants 30% attack speed for 6s (30s cooldown). |
+| Yun Tal Wildarrows | 3000 | yes | Permanently gains crit chance from attacks (up to 25%, all of it by default). Attacking a champion grants 30% attack speed for 6s (30s cooldown). |
 | Zaz'Zak's Realmspike | 400 | yes | Ability damage to a champion causes an explosion 0.5s later: 10 + 15% AP + 3% of the target's max health magic damage (10s cooldown). Counts as ability damage. |
 | Zeal | 1200 | — | 15% attackSpeed, 15% critChance, 4% msPercent |
 | Zeke's Convergence | 2200 | yes | Casting your ultimate summons a storm: 30 magic damage per second for 5s to nearby champions. |

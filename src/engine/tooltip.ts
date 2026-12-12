@@ -4,6 +4,7 @@ import type { CalcNode, ItemData, RuneData, SpellData } from "./data-types.ts";
 import type { Sim } from "./sim.ts";
 import type { Slot } from "./effects.ts";
 import { adaptiveDamageType, runeScriptValues } from "./runes.ts";
+import { stackedStats } from "./items.ts";
 
 export function formatNumber(v: number, precision?: number): string {
   if (!Number.isFinite(v)) return "?";
@@ -129,7 +130,12 @@ const cleanItemMarkup = (markup: string) =>
  * blank, or words them away ("a percentage of damage taken").
  */
 export function itemText(item: ItemData, sim?: Sim | null): { stats: string[]; body: string; live: boolean } {
-  const stats = /<stats>([\s\S]*?)<\/stats>/i.exec(item.description)?.[1] ?? "";
+  // A stat the item's passive stacks up, 0 in the shop's text, as the simulator has it: Yun Tal
+  // Wildarrows' crit chance, all of it unless its parameter says less.
+  const crit = stackedStats(item, sim?.opt).critChance;
+  const stats = (/<stats>([\s\S]*?)<\/stats>/i.exec(item.description)?.[1] ?? "").replace(/(%i:scaleCrit%\s*)0%/i, (m, icon: string) =>
+    crit === undefined ? m : `${icon}${formatNumber(crit * 100)}%`,
+  );
   const shop = item.description.replace(/<stats>[\s\S]*?<\/stats>/i, "");
   const live = sim && item.tooltip ? fillItemValues(item.tooltip, item, sim) : null;
   const useLive = !!live?.resolved && !live.text.includes("{{");
