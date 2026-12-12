@@ -371,8 +371,10 @@ export class Sim {
   combatStart = 0;
   /** When the combo's last action is over; Infinity until then. */
   comboEnd = Infinity;
-  /** When the last of the combo's attacks and casts so far is over (each of a step's, AA*3; not a wait): 0 at its start. An aura reaches the target for a while from it. */
-  lastCastEnd = 0;
+  /** When the last of the combo's attacks, casts and waits so far is over (each of a step's, AA*3; not
+   *  a wait for a cooldown, which no step asks for): 0 at its start. Time spent beside the target, which
+   *  an aura reaches through it and for a while from it. */
+  lastActionEnd = 0;
   /** Time of the last damage that keeps you in combat (everything except aura damage). */
   lastCombatTime = 0;
   readonly events: DamageInstance[] = [];
@@ -1209,7 +1211,7 @@ export class Sim {
 
   /** An attack, a cast or an active has begun, over when you're free again: the last so far, for what goes by it (an aura's reach). */
   private acted() {
-    this.lastCastEnd = Math.max(this.lastCastEnd, this.freeAt);
+    this.lastActionEnd = Math.max(this.lastActionEnd, this.freeAt);
     for (const e of this.effects) e.onAct?.(this);
   }
 
@@ -2940,6 +2942,8 @@ export class Sim {
           break;
         case "wait": {
           const start = Math.max(this.time, this.freeAt);
+          // Time beside the target, as an attack or a cast is: an aura reaches it through the wait, and for a while after.
+          this.lastActionEnd = Math.max(this.lastActionEnd, start + (step.seconds ?? 1));
           this.processUntil(start + (step.seconds ?? 1));
           this.freeAt = this.time;
           timeline.push({ step: formatCombo([step]), start, end: this.time });

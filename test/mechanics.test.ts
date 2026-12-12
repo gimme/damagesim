@@ -2055,41 +2055,38 @@ test("Bloodletter's Curse: two of Azir's soldiers striking together apply it twi
   assert.ok(near(second("W W wait{8s} W AA AA"), 100 * (1 - 2 * shred)));
 });
 
-test("An aura (Immolate, Anguish) reaches a target within its range from the combo's start and for its option's seconds after each attack and cast, 3 by default; after the combo's end as a burn does", () => {
+test("An aura (Immolate, Anguish) reaches a target within its range from the combo's start, through a wait, and for its option's seconds after each attack, cast and wait, 3 by default; after the combo's end as a burn does", () => {
   const run = (champion: string, combo: string, options: Record<string, number> = {}, item = "Sunfire Aegis", finishDots = true) =>
     simulate(data, { champion, level: 11, items: [item], options, combo, target: dummy, settings: { finishDots } });
   const burns = (champion: string, combo: string, options: Record<string, number> = {}, item = "Sunfire Aegis", label = "Immolate", finishDots = true) =>
     run(champion, combo, options, item, finishDots)
       .events.filter((e) => e.label === label)
       .map((e) => Math.round(e.time * 100) / 100);
-  // Immolate, a second apart from the combo's start, for 3s; then a second apart from the next attack's
-  // start until 3s after its end, the combo's end passed.
-  const again = run("Garen", "AA wait{6s} AA").timeline.at(-1)!.start;
-  assert.deepEqual(
-    burns("Garen", "AA wait{6s} AA"),
-    [1, 2, 3, again + 1, again + 2, again + 3].map((t) => Math.round(t * 100) / 100),
-  );
-  // A cast that deals nothing is one all the same: Garen's Decisive Strike, and again once it's back up.
+  const seconds = (n: number) => Array.from({ length: n }, (_, k) => k + 1);
+  // Immolate, a second apart from the combo's start, for 3s after an attack: a combo over in a moment has those.
+  assert.deepEqual(burns("Garen", "AA"), [1, 2, 3]);
+  // A wait is time beside the target: all through it, and for 3s after, alone or after an attack.
+  assert.deepEqual(burns("Garen", "wait{10s}"), seconds(13));
+  assert.deepEqual(burns("Garen", "AA wait{10s}"), seconds(13));
+  assert.deepEqual(burns("Garen", "AA wait{6s} AA"), seconds(9));
+  // A wait for a cooldown isn't one: Garen's Decisive Strike twice, 3s after each, a second apart from the
+  // second's start. A cast that deals nothing is one all the same.
   const strikes = run("Garen", "Q Q");
   assert.deepEqual(
     strikes.events.filter((e) => e.label === "Immolate").map((e) => Math.round(e.time * 100) / 100),
     [1, 2, 3, ...[1, 2, 3].map((k) => Math.round((strikes.timeline.at(-1)!.start + k) * 100) / 100)],
   );
-  // A combo over in a moment has its 3s, as a wait alone has from its start; a long wait, no more.
-  assert.deepEqual(burns("Garen", "AA"), [1, 2, 3]);
-  assert.deepEqual(burns("Garen", "wait{10s}"), [1, 2, 3]);
-  assert.deepEqual(burns("Garen", "AA wait{10s}"), [1, 2, 3]);
+  assert.ok(strikes.timeline.at(-1)!.start > 6);
   // Its option: the target there for longer after a cast, or not at all.
-  assert.deepEqual(burns("Garen", "AA wait{10s}", { "aura.seconds": 8 }), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(burns("Garen", "AA", { "aura.seconds": 8 }), seconds(8));
   assert.deepEqual(burns("Garen", "AA", { "aura.seconds": 0 }), []);
+  assert.deepEqual(burns("Garen", "wait{4s}", { "aura.seconds": 0 }), seconds(4));
   // Each of a step's attacks is one: through AA*10, a second apart without a gap, and for 3s after the last.
   const many = run("Garen", "AA*10");
-  const through = many.events.filter((e) => e.label === "Immolate").map((e) => Math.round(e.time));
   assert.deepEqual(
-    through,
-    through.map((_, k) => k + 1),
+    many.events.filter((e) => e.label === "Immolate").map((e) => Math.round(e.time)),
+    seconds(Math.floor(many.comboTime + 3)),
   );
-  assert.equal(through.at(-1), Math.floor(many.comboTime + 3));
   // Where burns and bleeds stop with the combo, it does: none after its end, a wait there time for it.
   assert.deepEqual(burns("Garen", "AA", {}, "Sunfire Aegis", "Immolate", false), []);
   assert.deepEqual(burns("Garen", "AA wait{2s}", {}, "Sunfire Aegis", "Immolate", false), [1, 2]);
@@ -2099,14 +2096,16 @@ test("An aura (Immolate, Anguish) reaches a target within its range from the com
   assert.deepEqual(burns("Jinx", "AA*6"), []);
   assert.ok(burns("Jinx", "AA*6", { distance: range }).length > 0);
   // Unending Despair's pulse, every Cooldown seconds while the target is there: 3s after an attack isn't
-  // enough for one, a string of them is, and the option.
+  // enough for one; a string of attacks is, a wait is, and the option.
   const despair = findItem(data, "Unending Despair").dataValues;
   const pulses = (combo: string, options: Record<string, number> = {}, finishDots = true) =>
     burns("Garen", combo, options, "Unending Despair", "Anguish", finishDots);
-  assert.deepEqual(pulses("AA*10"), [despair.Cooldown, 2 * despair.Cooldown, 3 * despair.Cooldown]);
-  assert.deepEqual(pulses("AA*10", {}, false), [despair.Cooldown, 2 * despair.Cooldown]);
-  assert.deepEqual(pulses("AA wait{10s}"), []);
-  assert.deepEqual(pulses("AA wait{10s}", { "aura.seconds": 10 }), [despair.Cooldown, 2 * despair.Cooldown]);
+  const every = (n: number) => seconds(n).map((k) => k * despair.Cooldown);
+  assert.deepEqual(pulses("AA"), []);
+  assert.deepEqual(pulses("AA*10"), every(3));
+  assert.deepEqual(pulses("AA*10", {}, false), every(2));
+  assert.deepEqual(pulses("AA wait{10s}"), every(3));
+  assert.deepEqual(pulses("AA", { "aura.seconds": 10 }), every(2));
   assert.deepEqual(pulses("AA*10", { distance: despair.DrainRange + 25 }), []);
 });
 
