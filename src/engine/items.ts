@@ -951,7 +951,9 @@ const ITEMS: Record<number, Factory> = {
       ...aura(dv(item, "DrainRange"), dv(item, "Cooldown"), 3, (sim) =>
         sim.deal(hit(item, "Anguish", "magic", calc(sim, item, "DrainCalc"), { ability: true, proc: false, aoe: true, aura: true })),
       ),
-      limitations: [`First pulse after 4s in combat. ${AURA_LIMITS}`],
+      limitations: [
+        `First pulse after 4s in combat. ${AURA_RANGE} while you're in combat with it, from the combo's start until 3s after your last other damage to it and again from your next, ${AURA_END}`,
+      ],
     }),
   3068: (item) => immolate(item, "DamagePerTick"),
   6664: (item) => immolate(item, "DamagePerTick"),
@@ -1425,20 +1427,21 @@ const ITEMS: Record<number, Factory> = {
 
 /**
  * An aura around you (Immolate, Unending Despair's Anguish): `deal` every `period` seconds to a target
- * within its `range`, while you're fighting it. In the game it's on for a few seconds after you deal
- * or take damage, and Immolate's own damage keeps it on for as long as an enemy is in range (wiki).
- * How long one is isn't the combo's to say: the target is taken to leave the aura `linger` seconds
- * after your last other damage to it, and to be back in it with your next. It deals nothing after the
- * combo's end, so a short combo has none of it; a wait at its end is time for it, up to the linger.
+ * within its `range`, while it's on. In the game it's on for a few seconds after you deal or take
+ * damage: `linger` seconds after your last other damage to the target here, and again from your
+ * next. Immolate's own damage keeps it on for as long as an enemy is in range (wiki), which the
+ * target, standing where it is, is for the whole combo: no `linger`, it burns from the combo's start
+ * to its end, through any wait. An aura deals nothing after the combo's end, so a short combo has
+ * none of it; a wait at its end is time for it.
  */
-function aura(range: number, period: number, linger: number, deal: (sim: Sim) => void): Pick<Effect, "onStart" | "afterDamage"> {
+function aura(range: number, period: number, linger: number | undefined, deal: (sim: Sim) => void): Pick<Effect, "onStart" | "afterDamage"> {
   let pending = false;
   const next = (sim: Sim) => {
     if (pending || sim.distance > range) return;
     pending = true;
     sim.schedule(period, () => {
       pending = false;
-      if (sim.distance > range || sim.time > sim.comboEnd || sim.time - sim.lastCombatTime > linger) return;
+      if (sim.distance > range || sim.time > sim.comboEnd || (linger !== undefined && sim.time - sim.lastCombatTime > linger)) return;
       deal(sim);
       next(sim);
     });
@@ -1452,15 +1455,16 @@ function aura(range: number, period: number, linger: number, deal: (sim: Sim) =>
   };
 }
 
-const AURA_LIMITS =
-  "It reaches a target within its range (the distance option), from the combo's start until 3s after your last other damage to it and again from your next, and deals nothing after the combo's end: a wait there is time for it.";
+const AURA_RANGE = "It reaches a target within its range (the distance option)";
+const AURA_END = "and deals nothing after the combo's end: a wait there is time for it.";
 
 function immolate(item: ItemData, calcName: string): Effect {
   return effect(item, {
     description: `While in combat, deals magic damage per second to enemies within ${dv(item, "Range")} units.`,
-    limitations: [`In the game its own damage keeps it burning while an enemy is in range. ${AURA_LIMITS}`],
+    limitations: [`${AURA_RANGE} from the combo's start to its end, its own damage keeping it burning as in the game, ${AURA_END}`],
     options: [DISTANCE],
-    ...aura(dv(item, "Range"), 1 / (dv(item, "TicksPerSecond") || 1), dv(item, "AuraDuration") || 3, (sim) =>
+    // On for AuraDuration seconds after damage, its own too: for as long as the combo lasts.
+    ...aura(dv(item, "Range"), 1 / (dv(item, "TicksPerSecond") || 1), undefined, (sim) =>
       sim.deal(hit(item, "Immolate", "magic", calc(sim, item, calcName), { dot: true, aoe: true, aura: true })),
     ),
   });

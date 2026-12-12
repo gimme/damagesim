@@ -239,9 +239,7 @@ Unmarked crits deal their expected value.
   not modeled. The target never moves, fights back or uses its items' passives or actives (such as
   Guardian Angel or Banshee's Veil).
 - **Positioning is simplified.** The target stands at your attack range (option `distance`), which
-  sets how long missiles and dashes take to reach it. Movement is otherwise ignored. An aura around
-  you (Sunfire Aegis, Unending Despair) reaches a target within its range while you're hitting it,
-  and deals nothing after the combo's end: a `wait` there gives it up to 3 more seconds.
+  sets how long missiles and dashes take to reach it. Movement is otherwise ignored.
 - **Crits are averaged** unless a step is marked with `!` or `?`.
 - **Situational stacks are options.** Dark Harvest souls, Gathering Storm's game time, Heartsteel
   stacks, champion stacks and stacks from hits before the combo have defaults that you can override
