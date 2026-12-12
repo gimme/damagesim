@@ -10,10 +10,10 @@ import type { ItemData } from "../engine/data-types.ts";
 import { rankItems, searchItemSets, type GainMetric, type SearchProgress } from "../engine/analysis.ts";
 
 export type RankJob =
-  /** What each candidate would add as the next item (all of them, unlimited), its active cast where it adds the most damage or of `metric`; `held`, the one the build has in their place (see rankItems). */
-  | { kind: "items"; base: Scenario; candidates?: number[]; held?: number; metric?: GainMetric }
-  /** The best sets of `size` candidates to add, in a build of `slots` slots (7 with the bot lane quest's boots slot), by damage or by `metric`. */
-  | { kind: "sets"; base: Scenario; size: number; slots: number; candidates?: number[]; metric?: GainMetric };
+  /** What each candidate would add as the next item (all of them, unlimited), its active cast where it adds the most damage or of `metric`, unless `actives` is false; `held`, the one the build has in their place (see rankItems). */
+  | { kind: "items"; base: Scenario; candidates?: number[]; held?: number; metric?: GainMetric; actives?: boolean }
+  /** The best sets of `size` candidates to add, in a build of `slots` slots (7 with the bot lane quest's boots slot), by damage or by `metric`, their actives cast unless `actives` is false. */
+  | { kind: "sets"; base: Scenario; size: number; slots: number; candidates?: number[]; metric?: GainMetric; actives?: boolean };
 
 export type ItemRanking = ReturnType<typeof rankItems>;
 export type SetRanking = ReturnType<typeof searchItemSets> extends Generator<unknown, infer R> ? R : never;
@@ -32,9 +32,10 @@ export type FromWorker = { lane: number; id: number } & ({ progress: SearchProgr
 const INVENTORY = 6;
 
 function* steps(data: GameData, job: RankJob): Generator<SearchProgress, RankResult> {
-  if (job.kind === "items") return rankItems(data, job.base, { candidates: job.candidates, held: job.held, metric: job.metric, limit: Infinity });
+  if (job.kind === "items")
+    return rankItems(data, job.base, { candidates: job.candidates, held: job.held, metric: job.metric, actives: job.actives, limit: Infinity });
   const fits = (items: ItemData[]) => items.length <= job.slots && items.filter((it) => !it.tags.includes("Boots")).length <= INVENTORY;
-  return yield* searchItemSets(data, job.base, { size: job.size, candidates: job.candidates, metric: job.metric, fits });
+  return yield* searchItemSets(data, job.base, { size: job.size, candidates: job.candidates, metric: job.metric, actives: job.actives, fits });
 }
 
 /**

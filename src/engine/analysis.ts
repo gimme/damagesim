@@ -1,7 +1,7 @@
 // Higher-level analyses built on simulate(): compare builds, rank items and sets of items, optimize
 // item sets, order combos, and sweep target resistances. Used by the CLI and the web UI. What says
 // which items to buy (rankItems, searchItemSets, optimizeItems) has each item's active used, in the
-// combo or not (ActiveUse).
+// combo or not (ActiveUse), unless told not to (their `actives` option).
 
 import type { GameData } from "./gamedata.ts";
 import { UPGRADED_FROM, findChampion, findItem, isUpgraded } from "./gamedata.ts";
@@ -115,7 +115,7 @@ export interface ActiveUse {
   name: string;
   /** Its step, as the combo's shorthand has it (item:Hextech_Gunblade). */
   step: string;
-  /** Where the step goes: before the combo's step of this index, from 0, the first. */
+  /** Where the step goes: before the combo's step of this index, from 0, the first; after the last, at their number. */
   at: number;
 }
 
@@ -144,12 +144,11 @@ const placedFor = (metric: Metric) => (r: SimResult) => metricValue(r, metric ==
 /**
  * A build (`sc`'s, with its combo's `steps`) simulated as its item `it` is ranked: with the item's
  * active used, where it's modeled and the combo has no step for it. The step is tried before each of
- * the combo's steps, and goes where the build is worth the most (`value`), the first of those where
- * several are: Gunblade's bolt deals the same anywhere in most combos, and after Zed's Death Mark
- * more; Actualizer's Mana Made Real is for the abilities after it, Titanic Hydra's Crescent for the
- * next attack, a Hydra's reset for the attack after it sooner (damage per second). Not after the last
- * step: a cast there is the combo's last, 3s more beside the target for an aura (Immolate) to burn
- * it, as long again as a combo that ends with a wait, which is the time's worth and not the active's.
+ * the combo's steps and after the last, and goes where the build is worth the most (`value`), the
+ * first of those where several are: Gunblade's bolt deals the same anywhere in most combos, and after
+ * Zed's Death Mark more; Actualizer's Mana Made Real is for the abilities after it, Titanic Hydra's
+ * Crescent for the next attack, a Hydra's reset for the attack after it sooner (damage per second).
+ * Not where its cast keeps the target beside you (keepsBeside), after a wait that nothing follows.
  * Nowhere, where the build is worth no more for it (a Crescent with no attack to follow): the item is
  * ranked without. Null for an item with no active to place: none modeled, or a step for it in the
  * combo, which is where its player has it, in the build or not.
@@ -167,11 +166,29 @@ function withActive(
   if (name === undefined) return null;
   let best: { r: SimResult; active?: ActiveUse } = { r: sim.run(steps) };
   const step: ComboStep = { type: "item", item: it.name };
-  for (let at = 0; at < Math.max(1, steps.length); at++) {
+  for (let at = 0; at <= steps.length; at++) {
     const r = simulate(data, { ...sc, combo: [...steps.slice(0, at), step, ...steps.slice(at)] });
-    if (value(r) > value(best.r) + WORTH) best = { r, active: { id: it.id, name, step: formatCombo([step]), at } };
+    if (value(r) > value(best.r) + WORTH && !keepsBeside(r, `item:${it.name}`)) best = { r, active: { id: it.id, name, step: formatCombo([step]), at } };
   }
   return best;
+}
+
+/**
+ * Whether an active's cast (`cast`, as a run's timeline names it) is what keeps the target beside you
+ * there: right after a wait, with no attack or cast at once after it. An aura (Immolate) reaches the
+ * target for 3s after an attack or a cast and through a wait, no longer (items.ts, aura): after an
+ * attack or a cast, an active's is at the moment that one's over and adds no time; after a wait it's
+ * 3s more of the aura, as long again as a combo that's a wait of 3s, unless the next step's attack or
+ * cast begins then too (not one that waits on its cooldown). That's the time's worth and not the
+ * active's, so no place to rank it.
+ */
+function keepsBeside(r: SimResult, cast: string): boolean {
+  const waits = (t?: { step: string }) => !!t && /^wait\b/.test(t.step);
+  const taken = r.timeline.filter((t) => t.step !== "energize");
+  const k = taken.findIndex((t) => t.step === cast);
+  if (k < 0 || !waits(taken[k - 1])) return false;
+  const next = taken[k + 1];
+  return !next || waits(next) || next.start > taken[k].start + 1e-9;
 }
 
 /**
@@ -192,8 +209,9 @@ export function withActiveSteps(data: GameData, steps: ComboStep[], uses: Active
   return out;
 }
 
-/** Where an active's step goes in a combo of `steps` steps, in words: "first", "as step 3"; nothing in a combo of none, where it's the only one. */
-export const activePlace = (use: Pick<ActiveUse, "at">, steps: number): string => (!steps ? "" : use.at <= 0 ? "first" : `as step ${use.at + 1}`);
+/** Where an active's step goes in a combo of `steps` steps, in words: "first", "last", "as step 3"; nothing in a combo of none, where it's the only one. */
+export const activePlace = (use: Pick<ActiveUse, "at">, steps: number): string =>
+  !steps ? "" : use.at <= 0 ? "first" : use.at >= steps ? "last" : `as step ${use.at + 1}`;
 
 // -----------------------------------------------------------------------------
 // Item ranking: marginal value of adding one item to the current build.
@@ -205,12 +223,13 @@ export const activePlace = (use: Pick<ActiveUse, "at">, steps: number): string =
  *
  * A candidate is ranked with its active used (withActive): where the combo has no step for it, with
  * one where the build is worth the most by `metric`, which its row names (active); `held` as the combo
- * has it, with its step or without.
+ * has it, with its step or without. Every candidate as the combo has it with `actives` false: an
+ * active is used only by the combo's own step for it.
  */
 export function rankItems(
   data: GameData,
   base: Scenario,
-  opts: { candidates?: (number | string)[]; components?: boolean; metric?: Metric; limit?: number; held?: number } = {},
+  opts: { candidates?: (number | string)[]; components?: boolean; metric?: Metric; limit?: number; held?: number; actives?: boolean } = {},
 ) {
   if (opts.candidates && opts.components)
     throw new Error("components adds every component to the default candidates: with candidates, list the components among them");
@@ -235,7 +254,8 @@ export function rankItems(
     // A free upgrade isn't bought: the mid lane role quest's tier 3 boots.
     if (used.length && gold <= 0) continue;
     const sc: Scenario = { ...base, combo: steps, items: [...kept.map((b) => b.id), it.id] };
-    const { r, active } = (!held && withActive(data, sc, steps, it, placedFor(metric))) || { r: simulate(data, sc), active: undefined };
+    const place = !held && opts.actives !== false;
+    const { r, active } = (place && withActive(data, sc, steps, it, placedFor(metric))) || { r: simulate(data, sc), active: undefined };
     const gain = r.totalDamage - baseRes.totalDamage;
     const perGold = gold > 0 ? (gain / gold) * 1000 : 0;
     const parts = gainParts(baseRes, baseTally, r, new Set([`item:${it.id}`]));
@@ -265,7 +285,7 @@ export function rankItems(
     metric,
     base: summarize(baseRes, "current build"),
     items: rows.slice(0, opts.limit ?? 25),
-    note: "gold is what the item costs: its price, less that of the build's items it's built from, which it replaces (replaces lists them). gainPerGold is damage gained per 1000 of that gold. The gain is baseDamage + itemDamage + procDamage + lostDamage: baseDamage its stats making your other hits deal more; itemDamage what the item deals itself; procDamage hits of your other damage that land only with it (procs lists them, e.g. Electrocute); lostDamage (negative) what it takes away from your other damage (lost lists it, e.g. a proc it makes land later). adaptive is your adaptive force's type with the item, where it turns it. active is the item's active, which it's ranked with where the combo has no step for it: its name, its step (to add to the combo with the item) and at, the index of the combo's step it's cast before, where the build is worth the most by the metric; none where the combo has its step or it adds nothing. dpsGain is the damage per second gained, dpsGainPerGold per 1000 of the gold: dps is the damage over duration, the seconds the combo's actions take, so an item adds to it by adding damage and by making the combo shorter (attack speed, ability haste); with settings.castDuration off, the seconds from the first action to the last damage, so an item takes from it where its damage lasts longer (a burn's last tick).",
+    note: "gold is what the item costs: its price, less that of the build's items it's built from, which it replaces (replaces lists them). gainPerGold is damage gained per 1000 of that gold. The gain is baseDamage + itemDamage + procDamage + lostDamage: baseDamage its stats making your other hits deal more; itemDamage what the item deals itself; procDamage hits of your other damage that land only with it (procs lists them, e.g. Electrocute); lostDamage (negative) what it takes away from your other damage (lost lists it, e.g. a proc it makes land later). adaptive is your adaptive force's type with the item, where it turns it. active is the item's active, which it's ranked with where the combo has no step for it: its name, its step (to add to the combo with the item) and at, the index of the combo's step it's cast before (the number of steps: after the last), where the build is worth the most by the metric; none where the combo has its step or it adds nothing, nor any with the actives option off. dpsGain is the damage per second gained, dpsGainPerGold per 1000 of the gold: dps is the damage over duration, the seconds the combo's actions take, so an item adds to it by adding damage and by making the combo shorter (attack speed, ability haste); with settings.castDuration off, the seconds from the first action to the last damage, so an item takes from it where its damage lasts longer (a burn's last tick).",
   };
 }
 
@@ -572,12 +592,20 @@ export function conflicts(build: ItemData[], it: ItemData): string | null {
 // -----------------------------------------------------------------------------
 // Optimize: best k items out of a pool (exhaustive over combinations, capped). A build has the actives
 // of its items from the pool used, each where it's worth the most with the fixed items alone
-// (withActive), which the build names (actives).
+// (withActive), which the build names (actives); not with `actives` false.
 
 export function optimizeItems(
   data: GameData,
   base: Scenario,
-  opts: { pool?: (number | string)[]; slots: number; fixed?: (number | string)[]; metric?: Metric; maxEvaluations?: number; top?: number },
+  opts: {
+    pool?: (number | string)[];
+    slots: number;
+    fixed?: (number | string)[];
+    metric?: Metric;
+    maxEvaluations?: number;
+    top?: number;
+    actives?: boolean;
+  },
 ) {
   const metric = opts.metric ?? "damage";
   const fixed = (opts.fixed ?? base.items ?? []).map((q) => findItem(data, q));
@@ -591,7 +619,11 @@ export function optimizeItems(
     return c;
   };
   if (combos(pool.length, opts.slots) > maxEval) {
-    const ranked = rankItems(data, { ...base, items: fixed.map((f) => f.id) }, { candidates: pool.map((p) => p.id), metric, limit: pool.length });
+    const ranked = rankItems(
+      data,
+      { ...base, items: fixed.map((f) => f.id) },
+      { candidates: pool.map((p) => p.id), metric, limit: pool.length, actives: opts.actives },
+    );
     let keep = pool.length;
     while (keep > opts.slots && combos(keep, opts.slots) > maxEval) keep--;
     const keepIds = new Set(ranked.items.slice(0, keep).map((r) => r.id));
@@ -600,7 +632,7 @@ export function optimizeItems(
 
   const steps = stepsOf(base);
   const placed = new Map<number, ActiveUse>();
-  for (const it of pool) {
+  for (const it of opts.actives === false ? [] : pool) {
     if (conflicts(fixed, it)) continue;
     const active = withActive(data, { ...base, combo: steps, items: [...fixed, it].map((i) => i.id) }, steps, it, placedFor(metric))?.active;
     if (active) placed.set(it.id, active);
@@ -680,6 +712,8 @@ export interface ItemSetOptions {
   fits?: (items: ItemData[]) => boolean;
   /** How many sets to return, the best by damage and the best per gold each (25). */
   limit?: number;
+  /** Whether a set has its items' actives used where the combo has no steps for them (true), or only by the combo's own steps. */
+  actives?: boolean;
 }
 
 /** Progress, in simulations: those run, and a guess at how many the search takes in all (the buy order's aside), which can go up as well as down. */
@@ -774,10 +808,10 @@ const LIST_SWAPS = 5;
  * best both ways in 35 of the 40 in place of 31 (15 without these swaps).
  *
  * A set has its items' actives used, as rankItems has an item's: each where the combo has no step for
- * it, with one where the item alone is worth the most (withActive), some 7 more simulations for each
+ * it, with one where the item alone is worth the most (withActive), some 8 more simulations for each
  * of the 8 legendaries with one in a combo of 6 steps, before the search's own. The steps are the
  * set's to name (actives), not the search's to place again: two actives of a set go where each would
- * alone.
+ * alone. None with `actives` false.
  *
  * With `metric` "dps" the same search is for damage per second: what a set adds, alone or to another,
  * is what it adds to that, in all and per gold, so an item that only makes the combo shorter (attack
@@ -823,7 +857,7 @@ export function* searchItemSets(
   // Each candidate's active, where the combo has no step for it: placed for the item alone, and cast
   // there in every set with the item.
   const placed = new Map<number, ActiveUse>();
-  for (const it of candidates) {
+  for (const it of opts.actives === false ? [] : candidates) {
     const alone = buy(root, it);
     if (!alone) continue;
     const active = withActive(data, { ...base, combo: steps, items: alone.build.map((b) => b.id) }, steps, it, value)?.active;

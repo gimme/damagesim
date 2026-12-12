@@ -63,6 +63,19 @@ test("a job's progress, a slice at a time, then its result", async () => {
   assert.ok("result" in h);
   assert.deepEqual(h.result, rankItems(data, jax, { candidates: [3074, 3146], metric: "dps", limit: Infinity }));
   assert.notDeepEqual(h.result.items, rankItems(data, jax, { candidates: [3074, 3146], limit: Infinity }).items);
+  // Without actives, as the combo has them: none; the sets too.
+  const bare = settled(1);
+  send({ lane: 1, id: 22, job: { kind: "items", base: jax, candidates: [3074, 3146], actives: false } });
+  const b = await bare;
+  assert.ok("result" in b);
+  assert.deepEqual(b.result, rankItems(data, jax, { candidates: [3074, 3146], actives: false, limit: Infinity }));
+  assert.ok(b.result.items.every((x) => !x.active));
+  const pairs = settled(1);
+  send({ lane: 1, id: 23, job: { kind: "sets", base: jax, size: 2, slots: 6, candidates: [3074, 3146, 3031], actives: false } });
+  const p = await pairs;
+  assert.ok("result" in p);
+  assert.deepEqual(p.result, rankItemSets(data, jax, { size: 2, candidates: [3074, 3146, 3031], actives: false, fits: (x) => x.length <= 6 }));
+  assert.ok(p.result.sets.every((x) => !x.actives));
   // Sets by DPS, as the search for them has them: others than by damage, with a burn among the candidates
   // and the duration to the last damage, which it makes longer.
   const late = { ...base, settings: { castDuration: false } };

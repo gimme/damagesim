@@ -757,20 +757,75 @@ test("rank items: an active goes before the step it's worth the most before, by 
   assert.ok(alone.gain > 100);
 });
 
-test("rank items: an active isn't cast after the combo's last step, which is 3s more beside the target for an aura", () => {
-  // Sunfire Aegis' Immolate burns through the wait and no longer. A cast after it would be the combo's
-  // last: 3s more of the burn, more than Gunblade's bolt deals, and all of what Titanic Hydra's Crescent
-  // would add with no attack to follow.
-  const base = { champion: "Singed", level: 6, items: ["Sunfire Aegis"], combo: "wait{3s}", target: { maxHp: 2000, armor: 0, mr: 0 } };
-  const burn = (r: { bySource: { source: string; damage: number }[] }) => r.bySource.find((s) => s.source === "item:3068")!.damage;
-  const after = simulate(data, { ...base, items: [...base.items, "Hextech Gunblade"], combo: "wait{3s} item:Hextech_Gunblade" });
-  assert.ok(burn(after) > 1.9 * burn(simulate(data, base)));
-  const res = rankItems(data, base, { candidates: ["Hextech Gunblade", "Titanic Hydra"] });
-  const [gunblade, titanic] = ["Hextech Gunblade", "Titanic Hydra"].map((name) => res.items.find((x) => x.item === name)!);
+test("rank items: an active isn't cast where it keeps the target beside you: after a wait, with no attack or cast at once after it", () => {
+  // Sunfire Aegis' Immolate burns for 3s after an attack or a cast, and through a wait, no longer. An
+  // active after an attack is cast as that one's over: no more of the burn. After a wait it's 3s more.
+  const singed = { champion: "Singed", level: 6, items: ["Sunfire Aegis"], target: { maxHp: 2000, armor: 0, mr: 0 } };
+  const ticks = (r: { events: { flags: { aura?: boolean } }[] }) => r.events.filter((e) => e.flags.aura).length;
+  const run = (base: Scenario, item: string, combo: string) => simulate(data, { ...base, items: [...base.items!, item], combo });
+  const rank = (base: Scenario, item: string) => rankItems(data, base, { candidates: [item] }).items[0];
+  const bolt = "item:Hextech_Gunblade";
+  assert.equal(ticks(run({ ...singed, combo: "" }, "Hextech Gunblade", "AA " + bolt)), ticks(run({ ...singed, combo: "" }, "Hextech Gunblade", "AA")));
+  // A combo that's a wait: after it, the burn is twice as long, more than the bolt deals and all a
+  // Crescent with no attack to follow would add. First, the bolt alone; the Crescent, not cast.
+  const wait = { ...singed, combo: "wait{3s}" };
+  const after = run(wait, "Hextech Gunblade", "wait{3s} " + bolt);
+  assert.equal(ticks(after), 2 * ticks(simulate(data, wait)));
+  const gunblade = rank(wait, "Hextech Gunblade");
   assert.equal(gunblade.active?.at, 0);
-  near(gunblade.totalDamage, simulate(data, { ...base, items: [...base.items, "Hextech Gunblade"], combo: "item:Hextech_Gunblade wait{3s}" }).totalDamage, 0.1);
+  near(gunblade.totalDamage, run(wait, "Hextech Gunblade", bolt + " wait{3s}").totalDamage, 0.1);
   assert.ok(gunblade.totalDamage < after.totalDamage - 50);
-  assert.equal(titanic.active, undefined);
+  assert.equal(rank(wait, "Titanic Hydra").active, undefined);
+  // Nor between two waits, nor before a cast that waits on its cooldown: Garen's second Q.
+  const waits = { ...singed, combo: "AA wait{2s} wait{1s}" };
+  assert.equal(rank(waits, "Hextech Gunblade").active?.at, 0);
+  assert.ok(ticks(run(waits, "Hextech Gunblade", "AA wait{2s} " + bolt + " wait{1s}")) > ticks(simulate(data, waits)));
+  const garen = { champion: "Garen", level: 11, items: ["Sunfire Aegis"], combo: "Q wait{1s} Q", target: { maxHp: 3000, armor: 50, mr: 50 } };
+  const held = rank(garen, "Hextech Gunblade");
+  assert.equal(held.active?.at, 0);
+  assert.ok(run(garen, "Hextech Gunblade", "Q wait{1s} " + bolt + " Q").totalDamage > held.totalDamage + 10);
+  // After a wait an attack or a cast follows at once, it's a place like any other: Actualizer's 8s of
+  // Mana Made Real are for the abilities, not the wait before them.
+  const ahri: Scenario = { champion: "Ahri", level: 11, items: ["Luden's Echo"], combo: "wait{8s} E Q W R", target: { preset: "squishy" } };
+  const real = rank(ahri, "Actualizer");
+  assert.equal(real.active?.at, 1);
+  assert.ok(real.totalDamage > run(ahri, "Actualizer", "item:Actualizer wait{8s} E Q W R").totalDamage + 100);
+  // And after the last step, where that's an attack or a cast: Zed's Death Mark alone, the bolt after it.
+  const zed: Scenario = { champion: "Zed", level: 11, items: ["Youmuu's Ghostblade"], combo: "R", target: { preset: "squishy" } };
+  const last = rank(zed, "Hextech Gunblade");
+  assert.equal(last.active?.at, 1);
+  near(last.totalDamage, run(zed, "Hextech Gunblade", "R " + bolt).totalDamage, 0.1);
+  assert.ok(last.totalDamage > run(zed, "Hextech Gunblade", bolt + " R").totalDamage + 10);
+});
+
+test("rank items, item sets and optimize without actives: an item's active only where the combo has its step", () => {
+  const base = { champion: "Ahri", level: 11, items: ["Luden's Echo"], combo: "E Q W R AA", target: { preset: "squishy" as const } };
+  const candidates = ["Hextech Gunblade", "Hextech Rocketbelt", "Rabadon's Deathcap", "Shadowflame"];
+  const was = simulate(data, base).totalDamage;
+  const plain = (items: (number | string)[], combo = base.combo) => simulate(data, { ...base, items: [...base.items, ...items], combo }).totalDamage - was;
+  const rows = rankItems(data, base, { candidates, actives: false }).items;
+  for (const row of rows) {
+    assert.equal(row.active, undefined);
+    near(row.gain, plain([row.id]), 0.1);
+  }
+  assert.equal(rows.find((x) => x.item === "Hextech Gunblade")!.itemDamage, 0);
+  assert.ok(rankItems(data, base, { candidates }).items.find((x) => x.item === "Hextech Gunblade")!.gain > plain([3146]) + 100);
+  // The combo's own step still casts it.
+  const own = base.combo + " item:Hextech_Gunblade";
+  const cast = rankItems(data, { ...base, combo: own }, { candidates: ["Hextech Gunblade"], actives: false }).items[0];
+  near(cast.gain, plain([3146], own), 0.1);
+  assert.ok(cast.itemDamage > 100);
+  const sets = rankItemSets(data, base, { size: 2, candidates, actives: false }).sets;
+  assert.equal(sets.length, 6);
+  for (const s of sets) {
+    assert.equal(s.actives, undefined);
+    near(s.gain, plain(s.items.map((x) => x.id)), 0.1);
+  }
+  const best = optimizeItems(data, base, { slots: 2, pool: candidates, actives: false }).best;
+  for (const b of best) {
+    assert.equal(b.actives, undefined);
+    near(b.summary.totalDamage, simulate(data, { ...base, items: b.ids }).totalDamage, 0.1);
+  }
 });
 
 test("actives' steps go in a combo where they were ranked, but those the combo has", () => {
@@ -793,6 +848,7 @@ test("actives' steps go in a combo where they were ranked, but those the combo h
   // In words, among a combo's steps.
   assert.equal(activePlace({ at: 0 }, 4), "first");
   assert.equal(activePlace({ at: 2 }, 4), "as step 3");
+  assert.equal(activePlace({ at: 4 }, 4), "last");
   assert.equal(activePlace({ at: 0 }, 0), "");
 });
 

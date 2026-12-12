@@ -36,6 +36,15 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
           Components in Item value
           <input type="checkbox" checked={st.components} onChange={(e) => upd({ components: e.target.checked })} />
         </label>
+        {/* An item ranked is ranked with its active cast, in the combo or not: unchecked, only by the combo's own step for it */}
+        <label
+          className="row small"
+          style={{ justifyContent: "space-between" }}
+          title="An item is ranked with its active cast (Hextech Gunblade's Lightning Bolt), before the step of the combo where it adds the most, and bought from Item value its step goes there. Unchecked, an active counts only where the combo has its step."
+        >
+          Actives cast in Item value
+          <input type="checkbox" checked={st.actives} onChange={(e) => upd({ actives: e.target.checked })} />
+        </label>
       </div>
     </Card>
   );

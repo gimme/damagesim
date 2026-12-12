@@ -38,7 +38,7 @@ Commands
                --size <n>: of sets of n items instead.  damagesim rank-items -c Ahri -l 11 -i "Luden's Echo" --size 3
   optimize     Best N items from a pool.               damagesim optimize -c Syndra -l 16 --slots 3 --combo "Q E W R"
                rank-items and optimize cast an item's active (Hextech Gunblade's, a Hydra's) though the combo has no
-               item:<name> step for it: before the step where it adds the most, which they name.
+               item:<name> step for it: where it adds the most, which they name. --no-actives: only the combo's own steps.
   combo-order  Best ordering of the given combo steps. damagesim combo-order -c Ahri -l 11 --combo "E Q W R"
   sweep        Damage vs. target armor or MR.          damagesim sweep -c Ahri --combo "E Q W" --stat mr
   champion     Abilities, formulas and kit details.    damagesim champion Ahri -l 11
@@ -63,6 +63,7 @@ Other options
   --slots <n> --pool <a,b,c> --top <n>                                (optimize)
   --size <n> --pool <a,b,c> --top <n>  --metric damage|damagePerGold|dps  (rank-items)
   --components                          every component too, one item at a time, without --pool  (rank-items)
+  --no-actives                          an item's active only where the combo has its step       (rank-items/optimize)
   --stat armor|mr --from 0 --to 300 --step 10                         (sweep)
 `;
 
@@ -91,6 +92,7 @@ const { values: o, positionals } = parseArgs({
     size: { type: "string" },
     pool: { type: "string" },
     components: { type: "boolean" },
+    "no-actives": { type: "boolean" },
     top: { type: "string" },
     stat: { type: "string" },
     from: { type: "string" },
@@ -242,6 +244,8 @@ async function main() {
   await loadAllKits();
   const out = (v: unknown, human: () => void) => (o.json ? console.log(JSON.stringify(v, null, 2)) : human());
   const metric = (o.metric as Metric) ?? "damage";
+  // An item ranked has its active cast though the combo has no step for it, unless told not to.
+  const actives = !o["no-actives"];
 
   switch (cmd) {
     case "simulate":
@@ -281,7 +285,7 @@ async function main() {
         // The sets that add the most damage, or with dps the most damage per second: a search of its own.
         const dps = metric === "dps";
         const sc = buildScenario();
-        const res = rankItemSets(data, sc, { size, candidates: pool, limit: top, metric: dps ? "dps" : "damage" });
+        const res = rankItemSets(data, sc, { size, candidates: pool, limit: top, metric: dps ? "dps" : "damage", actives });
         const perGold = metric === "damagePerGold";
         const by = perGold || dps ? metric : "damage";
         const sets = perGold ? [...res.sets].sort((a, b) => b.gainPerGold - a.gainPerGold).slice(0, top) : res.sets.slice(0, top);
@@ -295,7 +299,7 @@ async function main() {
         });
       }
       const sc = buildScenario();
-      const res = rankItems(data, sc, { metric, limit: Number(o.top ?? 25), candidates: pool, components: o.components });
+      const res = rankItems(data, sc, { metric, limit: Number(o.top ?? 25), candidates: pool, components: o.components, actives });
       return out(res, () => {
         console.log(`Base: ${baseOf(res.base, metric === "dps")}. Adding one item (ranked by ${metric}):`);
         res.items.forEach((x, i) =>
@@ -313,6 +317,7 @@ async function main() {
         metric,
         top: Number(o.top ?? 10),
         fixed: list(o.items),
+        actives,
       });
       return out(res, () => {
         console.log(`Evaluated ${res.evaluated} builds from a pool of ${res.poolSize} (metric ${metric}):`);

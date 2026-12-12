@@ -2,7 +2,7 @@
 // rank for (the card's own, for the next change to the build), the ranking sorted two ways, Show more, buying from a row or by dragging its item onto
 // a slot, the gold map, the ranking in DPS (the list, its cards, the map and the sets), every pair of boots for the boots slot (those that add
 // nothing, or take damage away, too), what a card calls a hit, the components, ranked with their setting, and an item's active, which it's
-// ranked with and bought with, its step where it adds the most.
+// ranked with and bought with, its step where it adds the most, unless its setting is off.
 
 import { test, expect, attrs, num, texts, DATA, type UI } from "./ui.ts";
 import { defaultCandidates } from "../../src/engine/analysis.ts";
@@ -1162,6 +1162,33 @@ test("an item is ranked with its active cast, and bought here its step goes in t
     async () => {
       expect((await build())[3]).toBe("Profane Hydra");
       expect(await combo()).toBe("E Q AA W AA item:Profane_Hydra AA R AA");
+    },
+  );
+  const actives = ui.card("Settings").getByRole("checkbox", { name: "Actives cast in Item value" });
+  await step(
+    "Zed again, the actives' setting off: the Hydra without its Cleave, worth less, and bought, no step with it; the address keeps it",
+    async () => {
+      await ui.open({ champion: "Zed", items: [3142, null, null, null, null, null], combo: "R W E Q AA" });
+      await card.getByRole("button", { name: "Show more" }).click();
+      await expect(actives).toBeChecked();
+      await actives.click();
+      await ui.settle();
+      await row("Profane Hydra").locator(".iv-track").hover();
+    },
+    async () => {
+      expect((await ui.state()).settings.actives).toBe(false);
+      await expect(ui.tooltip).not.toContainText("Heretical Cleave");
+      expect(await gainOf("Profane Hydra")).toBeLessThan(gain - 50);
+      await expect(row("Profane Hydra").getByRole("button")).toHaveAccessibleName(/^Buy Profane Hydra in slot 2(?!, with)/);
+      // In DPS too, from the one ranking.
+      await card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "DPS" }).click();
+      await ui.settle();
+      await row("Profane Hydra").locator(".iv-track").hover();
+      await expect(ui.tooltip).not.toContainText("Heretical Cleave");
+      await row("Profane Hydra").click();
+      await ui.settle();
+      expect((await build())[1]).toBe("Profane Hydra");
+      expect(await combo()).toBe("R W E Q AA");
     },
   );
   await step(

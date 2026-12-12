@@ -3,6 +3,7 @@
 // damage per second, ranked by it per gold or in all, as a list or a gold-vs-damage map. Recomputed
 // live as the build changes, in the ranking worker (ranking.ts). An item is ranked with its active
 // cast, in the combo or not (ActiveUse): its card says where, and bought here, its step goes there.
+// Not with the actives setting off: an active counts only where the combo has its step.
 
 import {
   useEffect,
@@ -220,6 +221,8 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   );
   // An item's active goes where it adds the most damage, or the most DPS (a Hydra's reset, the attack
   // after it sooner): a ranking for each, both kept current, so the switch between them doesn't wait.
+  // With the actives setting off there's none to place: one ranking has both of every candidate.
+  const { actives } = state.settings;
   const itemsJobs = useMemo(() => {
     if (count > 1) return { damage: null, dps: null };
     const base: Scenario = { ...scenario, items: buildItems(state.items.map((x, i) => (i === slot ? null : x))) };
@@ -235,15 +238,15 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
       candidates: current != null && !fit.includes(current) ? [...fit, current] : fit,
       ...(current != null ? { held: current } : {}),
     };
-    return { damage: { ...job, metric: "damage" as const }, dps: { ...job, metric: "dps" as const } };
-  }, [scenario, state.items, slot, current, pool, components, count]);
+    return actives ? { damage: { ...job, metric: "damage" as const }, dps: { ...job, metric: "dps" as const } } : { damage: { ...job, actives }, dps: null };
+  }, [scenario, state.items, slot, current, pool, components, count, actives]);
   // Sets fill the build's empty slots, a pair of boots the boots slot, and an item built from one of the
   // build's takes its place (Youmuu's Ghostblade, the Dirk's); of legendaries and boots, components or not.
   // Searched for by the card's metric: the best sets by DPS aren't among the best by damage. One item's
   // ranking has both of every candidate.
   const setsJob = useMemo(
-    () => (count > 1 ? { kind: "sets" as const, base: scenario, size: count, slots: state.items.length, candidates: pool, metric } : null),
-    [scenario, state.items.length, pool, count, metric],
+    () => (count > 1 ? { kind: "sets" as const, base: scenario, size: count, slots: state.items.length, candidates: pool, metric, actives } : null),
+    [scenario, state.items.length, pool, count, metric, actives],
   );
   const most = useMemo(() => room(DATA, state), [state.champion, state.items, state.settings.questBoots, state.excluded]);
 
@@ -252,7 +255,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   // ~120 simulations for the next item (~180 with the components) and a combo's steps more for each
   // active to place, some 800 to 7,000 for a set.
   const itemsBy = { damage: useRanking(itemsJobs.damage, 250), dps: useRanking(itemsJobs.dps, 250) };
-  const items = itemsBy[metric];
+  const items = itemsBy[actives ? metric : "damage"];
   const sets = useRanking(setsJob, 250);
   const ranked = count > 1 ? sets : items;
 

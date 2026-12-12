@@ -42,7 +42,7 @@ const ALL: UIState = {
   options: { stacks: 3, distance: 500.5, frac: 0.333333, neg: -2 },
   combo: "Q:empowered{0.5s} AA*3 E W R{14} AA! ignite energize wait{1.5s} item:3152  ",
   target: { mode: "custom", base: { hp: 1500, armor: 70.25, mr: 32 }, bonus: { hp: 0, armor: -5, mr: 1e9 }, hpPercent: 37, damageReduction: 0.07 },
-  settings: { finishDots: false, executes: false, castDuration: false, questBoots: true, components: true },
+  settings: { finishDots: false, executes: false, castDuration: false, questBoots: true, components: true, actives: false },
   excluded: [3089, 4645],
   next: 3,
   // Sorcerer's Shoes, no longer the build's: none (see settled).
@@ -100,8 +100,12 @@ test("a full build's address: letters and digits, a + between its codes, under 1
   // As written today, pinned: a change to the fields' numbers, their codecs or the reset state would
   // read it otherwise, and so every link shared so far. A field added is read as before it was.
   const pinned =
-    "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+2TMoQIhLHSODIhZsmCHCezfCkLC5X5aC2m95hf8nePmOrpZcQUeDM7ZSUjSt7C3rTqvntiu5oZmx7IRV60n";
+    "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+gAksO1dXDJZjYHYA1SrhPIbTeSpmjJGEViuYXZoMlcozWXzvGvMb0Znlws6yZQsUToRc5KWiIzH31Z3nmQUsb";
   assert.equal(address, pinned);
+  // As it was written before the actives setting, a field added since: the same page.
+  const before =
+    "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+2TMoQIhLHSODIhZsmCHCezfCkLC5X5aC2m95hf8nePmOrpZcQUeDM7ZSUjSt7C3rTqvntiu5oZmx7IRV60n";
+  assert.deepEqual(decodeState(data, before), full);
 });
 
 test("a field a code has that the app doesn't know is passed over; one the code hasn't is the reset's", () => {
@@ -147,7 +151,7 @@ test("a build's code alone opens at the reset setup, the shared part's alone wit
   assert.equal(decodeState(data, `#${build}`), null);
 });
 
-test("the bot lane role quest's boots slot comes back, empty or with boots; the tier 3 boots and components settings too", () => {
+test("the bot lane role quest's boots slot comes back, empty or with boots; the tier 3 boots, components and actives settings too", () => {
   for (const items of [
     [6655, 3020, null, null, null, null, null],
     [3031, null, null, null, null, null, 3006],
@@ -156,6 +160,8 @@ test("the bot lane role quest's boots slot comes back, empty or with boots; the 
     assert.deepEqual(roundTrip({ ...DEMO_STATE, items })?.items, items);
   assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, questBoots: true } })?.settings.questBoots, true);
   assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, components: true } })?.settings.components, true);
+  assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, actives: false } })?.settings.actives, false);
+  assert.equal(roundTrip(DEMO_STATE)?.settings.actives, true);
   assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, castDuration: false } })?.settings.castDuration, false);
   assert.equal(roundTrip(DEMO_STATE)?.settings.castDuration, true);
   assert.equal(decodeState(data, encodeState(data, { ...DEMO_STATE, items: [...DEMO_STATE.items, null, null] })), null);
@@ -349,7 +355,7 @@ test("builds' names: after = where a name isn't its place's, escaped what the ad
   assert.equal(decodePage(data, encodePage(data, on, underscored))!.page.builds[1].name, "Burst_poke now");
 });
 
-test("a state simulates alike, as one scenario simulated once, with its items in other slots, its combo spaced otherwise, the tier 3 boots and components settings, items Item value leaves out, how many it ranks or the item it ranks in place of; not at another target health", () => {
+test("a state simulates alike, as one scenario simulated once, with its items in other slots, its combo spaced otherwise, the tier 3 boots, components and actives settings, items Item value leaves out, how many it ranks or the item it ranks in place of; not at another target health", () => {
   const key = (s: UIState) => scenarioKey(toScenario(data, s));
   const base: UIState = { ...DEMO_STATE, items: [6655, 3020, 3089, null, 4645, null], combo: "E Q W R AA*2 R" };
   const alike: UIState[] = [
@@ -357,6 +363,7 @@ test("a state simulates alike, as one scenario simulated once, with its items in
     { ...base, combo: " E  Q,W R 2AA R " },
     { ...base, settings: { ...base.settings, questBoots: true } },
     { ...base, settings: { ...base.settings, components: true } },
+    { ...base, settings: { ...base.settings, actives: false } },
     { ...base, excluded: [3089] },
     { ...base, next: 3 },
     { ...base, replace: 3089 },

@@ -43,8 +43,8 @@ passives or actives, the rest stats only), as are all live runes and Ignite. See
 - **Item value ranking.** See which item adds the most damage to your build, or the most DPS, either
   per gold or in total, for your next slot or in place of an item you already own. It can also rank
   sets of several items bought together. An item with an active, such as Hextech Gunblade or a Hydra,
-  is ranked with the active cast, before the step of your combo where it adds the most, and brings
-  that step to the combo when you buy it from the ranking.
+  is ranked with the active cast where in your combo it adds the most, and brings that step to the
+  combo when you buy it from the ranking. A setting turns this off.
 - **Build comparison.** Keep several builds side by side as tabs and compare their damage, time to kill
   and gold.
 - **Shareable links.** The page's address encodes the whole setup, so you can bookmark or share a
@@ -89,7 +89,7 @@ The page is made of cards:
 | **Target**     | A preset, an enemy champion with items, or raw stats                                       |
 | **Result**     | Health bar, timeline, breakdown by source and a resist sweep, for one build or all of them |
 | **Item value** | Live ranking of the items, or sets of items, that add the most damage or DPS, as a list or a gold-vs-damage map |
-| **Settings** | What the duration counts to, whether DoTs are cut short and executes kill, tier 3 boots, and components in Item value |
+| **Settings** | What the duration counts to, whether DoTs are cut short and executes kill, tier 3 boots, and components and actives in Item value |
 
 Builds open as tabs in the top bar. Each tab has its own items and runes and shares the level, target
 and settings with the others. The combo is shared too, unless you give each build its own.
@@ -154,9 +154,11 @@ Add `--json` to any command for machine-readable output, `--events` to list ever
 `--scenario <file.json>` to load a full scenario. Run `damagesim --help` for every option.
 
 `rank-items` and `optimize` value an item with its active cast, even when the combo has no step for
-it: they try the step before each of the combo's steps, keep the one that adds the most, and name it
+it: they try the step before each of the combo's steps and after the last, keep the one that adds the
+most, and name it
 (`casting Lightning Bolt first`, `active` in the JSON). Put `item:<name>` in the combo yourself to
-choose where it's cast instead. `simulate` and `compare` run the combo exactly as given.
+choose where it's cast instead, or pass `--no-actives` to count an active only where the combo has
+its step. `simulate` and `compare` run the combo exactly as given.
 
 ### Scenario format
 
