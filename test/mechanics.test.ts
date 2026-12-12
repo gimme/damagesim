@@ -7,7 +7,7 @@ import { loadAllKits } from "../src/node/kits.ts";
 import { Sim, simulate, type Scenario, type TargetSpec } from "../src/engine/sim.ts";
 import type { DamageInstance } from "../src/engine/effects.ts";
 import { findItem } from "../src/engine/gamedata.ts";
-import { clampCombo, formatCombo, parseCombo } from "../src/engine/combo.ts";
+import { clampCombo, fitCombo, formatCombo, parseCombo } from "../src/engine/combo.ts";
 import { rankItems } from "../src/engine/analysis.ts";
 import { getKit, curatedChampionIds } from "../src/kits/index.ts";
 
@@ -712,19 +712,6 @@ test("A channel ended early lands the hits fired by then, not the one at its end
     simulate(data, { champion: "Fiddlesticks", level: 11, combo, target: dummy }).events.filter((e) => e.label === "Bountiful Harvest (final)").length;
   assert.equal(fiddle("W"), 1);
   assert.equal(fiddle("W{1s}"), 0);
-  // Jhin R: the shots in the order they're fired, the 4th (its own component) last.
-  const jhin = (combo: string) => simulate(data, { champion: "Jhin", level: 11, combo, target: dummy });
-  const shots = (r: ReturnType<typeof simulate>) => r.events.filter((e) => e.source === "R").map((e) => e.label);
-  assert.deepEqual(shots(jhin("R")), ["Curtain Call", "Curtain Call", "Curtain Call", "Curtain Call (4th shot)"]);
-  assert.deepEqual(shots(jhin("R{2}")), ["Curtain Call", "Curtain Call"]);
-  assert.ok(jhin("R{2} AA").timeline[1].start < jhin("R AA").timeline[1].start, "free once the 2nd shot is fired");
-  assert.deepEqual(new Sim(data, { champion: "Jhin", level: 11, combo: [] }).castSetting({ slot: "R" }), {
-    kind: "count",
-    value: 4,
-    min: 1,
-    max: 4,
-    unit: "shots",
-  });
   // Bel'Veth E: another ability ends it.
   const belveth = simulate(data, { champion: "Belveth", level: 11, combo: "E{0.5s} Q", target: dummy });
   assert.ok(belveth.events.filter((e) => e.source === "E").every((e) => e.time <= 0.5));
@@ -745,7 +732,7 @@ test("A cast counts what it doesn't fire by itself: the step's number, which its
   // Each cast has its own.
   assert.equal(bolts("W{3} W{2}").length, 5);
   assert.equal(
-    formatCombo(clampCombo(parseCombo("W{9} W{0} W"), (st) => new Sim(data, { champion: "Mel", level: 11, combo: [] }).castSetting(st))),
+    formatCombo(clampCombo(parseCombo("W{9} W{0} W"), (st) => new Sim(data, { champion: "Mel", level: 11, combo: [] }).stepSetting(st))),
     "W{7} W{0} W",
   );
   // Jax's Counter Strike deals 20% more for each attack it dodges, none by default.
@@ -1315,9 +1302,113 @@ test("A ranged attack lands after its missile's flight (attack range / the game'
 });
 
 test("Jhin reloads after his 4th shot: the 5th waits P.dv.ReloadTime from when the 4th was fired", () => {
-  const sim = new Sim(data, { champion: "Jhin", level: 11, combo: "AA*5", target: dummy });
-  const steps = sim.run(parseCombo("AA*5")).timeline;
+  const sim = new Sim(data, { champion: "Jhin", level: 11, combo: "AA*3 AA:4th AA", target: dummy });
+  const steps = sim.run(parseCombo("AA*3 AA:4th AA")).timeline;
   assert.ok(Math.abs(steps[4].start - (steps[3].end + 2.5)) < 1e-6, `4th fired at ${steps[3].end}, 5th started at ${steps[4].start}`);
+});
+
+test("Jhin's 4th shot is the combo's to name, of his attacks and of Curtain Call's shots: nothing counts them", () => {
+  const jhin = (combo: string) => simulate(data, { champion: "Jhin", level: 11, combo, target: dummy });
+  const attacks = (combo: string) => bySource(jhin(combo), "AA").map((e) => e.label);
+  // Plain attacks never become the 4th, nor reload; the one named is, wherever it comes.
+  assert.deepEqual(attacks("AA*6"), Array(6).fill("Attack"));
+  const six = jhin("AA*6").timeline;
+  near2(six[5].start - six[4].start, six[1].start - six[0].start);
+  assert.deepEqual(attacks("AA:4th AA"), ["Attack (crit)", "Attack"]);
+  const fourth = jhin("AA:4th AA");
+  assert.equal(fourth.events.filter((e) => e.label === "Whisper (4th shot)").length, 1);
+  assert.deepEqual(
+    fourth.timeline.map((t) => t.step),
+    ["AA:4th", "AA"],
+  );
+  // The variant in any case, as typed; one he hasn't is warned about and runs plain.
+  assert.deepEqual(attacks("aa:4TH"), ["Attack (crit)"]);
+  assert.deepEqual(jhin("AA:5th").warnings, ['Basic attacks have no variant "5th" (available: 4th)']);
+  assert.deepEqual(simulate(data, { champion: "Ahri", level: 11, combo: "AA:4th", target: dummy }).warnings, [
+    'Basic attacks have no variant "4th" (available: none)',
+  ]);
+  // Curtain Call: a shot a step, a second apart after the cast, the 4th the one named.
+  const shots = (combo: string) => bySource(jhin(combo), "R").map((e) => [e.label, Math.round((e.time - bySource(jhin(combo), "R")[0].time) * 1000) / 1000]);
+  assert.deepEqual(shots("R"), [["Curtain Call", 0]]);
+  assert.deepEqual(shots("R R R R:4th"), [
+    ["Curtain Call", 0],
+    ["Curtain Call", 1],
+    ["Curtain Call", 2],
+    ["Curtain Call (4th shot)", 3],
+  ]);
+  const [plain, last] = [bySource(jhin("R"), "R")[0], bySource(jhin("R:4th"), "R")[0]];
+  near2(last.raw / plain.raw, 2);
+  assert.equal(new Sim(data, { champion: "Jhin", level: 11, combo: [] }).castSetting({ slot: "R" }), null);
+  // The 4th ends the ultimate, wherever it comes: the next R is another cast of it, after its cooldown.
+  const again = jhin("R R:4th R").timeline;
+  assert.ok(again[2].start - again[1].start > 60, `${again[2].start}`);
+  const five = jhin("R R R R R").timeline;
+  assert.ok(five[4].start - five[3].start > 60, "four shots at most");
+});
+
+test("An attack's step takes its champion's variant and number: Graves's pellets that hit", () => {
+  const steps = parseCombo("AA:4th AA{2} 3AA:4th{2}! AA{3}*2?");
+  assert.deepEqual(steps, [
+    { type: "attack", count: 1, variant: "4th" },
+    { type: "attack", count: 1, number: 2 },
+    { type: "attack", count: 3, variant: "4th", number: 2, crit: true },
+    { type: "attack", count: 2, number: 3, crit: false },
+  ]);
+  assert.equal(formatCombo(steps), "AA:4th AA{2} AA:4th{2}*3! AA{3}*2?");
+  assert.throws(() => parseCombo("AA{2s}"), /expected a number like \{2\}/);
+  const graves = (combo: string) => simulate(data, { champion: "Graves", level: 11, combo, target: dummy });
+  const sim = new Sim(data, { champion: "Graves", level: 11, combo: [] });
+  assert.deepEqual(sim.attackSetting(), { kind: "count", value: 4, min: 1, max: 4, unit: "pellets" });
+  assert.equal(getKit(data.champions.Graves).options, undefined);
+  const [four, two, one] = bySource(graves("AA AA{2} AA{1}"), "AA").map((e) => e.raw);
+  const [single, multi] = [sim.evalExpr("P.calc.SingleBulletDamage", { slot: "P" }), sim.evalExpr("P.calc.MultiBulletDamage", { slot: "P" })];
+  near2(one, single);
+  near2(two, single + multi);
+  near2(four, single + 3 * multi);
+  // A crit lands 6 pellets only point blank.
+  const crit = (combo: string) => bySource(graves(combo), "AA")[0].raw;
+  near2(crit("AA!") / crit("AA"), ((1 + sim.evalExpr("P.calc.CritDamageMult", { slot: "P" })) * (single + 5 * multi)) / (single + 3 * multi));
+  near2(crit("AA{2}!") / crit("AA{2}"), 1 + sim.evalExpr("P.calc.CritDamageMult", { slot: "P" }));
+  // Past what it takes, and where attacks take none.
+  assert.deepEqual(graves("AA{9}").warnings, ["Basic attacks take 1 to 4 pellets, so AA{9} takes 4"]);
+  assert.deepEqual(simulate(data, { champion: "Ahri", level: 11, combo: "AA{2}", target: dummy }).warnings, ["Basic attacks take no number: AA{2} runs as AA"]);
+  assert.equal(formatCombo(clampCombo(parseCombo("AA{9} AA{2} AA"), (st) => sim.stepSetting(st))), "AA{4} AA{2} AA");
+  const ahri = new Sim(data, { champion: "Ahri", level: 11, combo: [] });
+  assert.equal(formatCombo(clampCombo(parseCombo("AA{2}"), (st) => ahri.stepSetting(st))), "AA");
+  // A champion switch keeps what the new one's attacks take.
+  const fit = (combo: string, id: string) => formatCombo(fitCombo(parseCombo(combo), getKit(data.champions[id])));
+  assert.equal(fit("AA:4th AA{2}*2", "Jhin"), "AA:4th AA*2");
+  assert.equal(fit("AA:4th AA{2}*2", "Graves"), "AA AA{2}*2");
+  assert.equal(fit("AA:4th AA{2}*2", "Ahri"), "AA AA*2");
+});
+
+test("What the player does with one cast is a variant of its step, not a parameter: Olaf's axe, Nocturne's trail, Qiyana's element", () => {
+  const run = (champion: string, combo: string) => simulate(data, { champion, level: 11, combo, target: dummy });
+  // Olaf picks the axe up by default: Undertow's short cooldown, or its full one.
+  const gap = (combo: string) => {
+    const [a, b] = run("Olaf", combo).timeline;
+    return b.start - a.start;
+  };
+  const olaf = new Sim(data, { champion: "Olaf", level: 11, combo: [] });
+  near2(gap("Q Q"), olaf.evalExpr("Q.dv.MinimumCooldown", { slot: "Q" }));
+  near2(gap("Q:nopickup Q"), olaf.evalExpr("Q.cooldown", { slot: "Q" }));
+  // Nocturne fights on Duskbringer's trail by default: its AD on the next attack, or not.
+  const attack = (combo: string) => bySource(run("Nocturne", combo), "AA")[0].raw;
+  assert.ok(attack("Q AA") > attack("Q:offtrail AA") + 1);
+  near2(attack("Q:offtrail AA"), attack("AA"));
+  // Qiyana's W picks a new element by default, which resets Royal Privilege; the same one doesn't.
+  const privilege = (combo: string) => run("Qiyana", combo).events.filter((e) => e.label === "Royal Privilege").length;
+  assert.equal(privilege("AA W AA"), 2);
+  assert.equal(privilege("AA W:same AA"), 1);
+  for (const [id, keys] of [
+    ["Olaf", ["self.hpPercent"]],
+    ["Qiyana", ["enchanted"]],
+  ] as const)
+    assert.deepEqual(
+      getKit(data.champions[id]).options!.map((o) => o.key),
+      keys,
+    );
+  assert.equal(getKit(data.champions.Nocturne).options, undefined);
 });
 
 test("What kit buffs add to an attack is decided at launch: a cast while it flies empowers the next one (Vayne Q, Kog'Maw W)", () => {

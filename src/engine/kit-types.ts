@@ -20,7 +20,8 @@
 //   seconds         seconds the slot's cast lasts, or the target stays in it (AbilitySpec.variableDuration):
 //                   the step's, else its default; 0 for a cast without them
 //   count           how many the slot's cast counts of what it doesn't fire by itself (AbilitySpec.variableCount's
-//                   object form: the projectiles Mel's Rebuttal destroys): the step's, else its default
+//                   object form: the projectiles Mel's Rebuttal destroys): the step's, else its default; in
+//                   the kit's `attack`, the number the attack takes (attack.variableCount)
 
 import type { DamageType } from "./damage.ts";
 import type { StatMods } from "./stats.ts";
@@ -289,6 +290,18 @@ export interface VariantSpec {
   variableDistance?: boolean;
   /** Its own variableDuration, where not the ability's (Heimerdinger's Apex Turret, of his R's casts). */
   variableDuration?: boolean | "target";
+  /** Its cast is the last of the ability's recasts, however many came before (Jhin's 4th shot): the cooldown starts. */
+  endsRecasts?: boolean;
+  note?: string;
+}
+
+/**
+ * An alternate basic attack the combo picks (`AA:4th`, Jhin's fourth shot), where which attack is that
+ * one goes by what came before the combo: nothing counts the attacks to tell. The kit's hooks make it
+ * what it is, reading `atk.variant`.
+ */
+export interface AttackVariantSpec {
+  label: string;
   note?: string;
 }
 
@@ -354,7 +367,7 @@ export interface AbilitySpec {
   /** The fewest seconds, when it can't be ended sooner (a recast allowed after 0.5s); never less than until its first hit is fired. */
   minDuration?: Expr;
   /**
-   * The player chooses how many of its hits to fire, called this ("shots": Xerath R, Jhin R): a combo
+   * The player chooses how many of its hits to fire, called this ("shots": Xerath R): a combo
    * step sets the count (`R{3}`), the first that many in the order they're fired, and its lockout
    * ends when the last of them is fired.
    *
@@ -484,6 +497,14 @@ export interface ChampionKit {
      * items or runes (it doesn't use Spellblade). What the kit's own buffs add to it still applies.
      */
     ability?: boolean;
+    /** Alternate attacks an attack step names (`AA:4th`); the Combo card offers them on the step. */
+    variants?: Record<string, AttackVariantSpec>;
+    /**
+     * A number each attack takes, which an attack step sets (`AA{2}`), as a cast's count is
+     * (AbilitySpec.variableCount's object form): the pellets of Graves's attack that hit. The attack's
+     * expressions (damageMult, critMultiplier, onHit) read it as `count`, hooks as `atk.count`.
+     */
+    variableCount?: { unit: string; default: Expr; min?: Expr; max: Expr };
   };
   stats?: KitStatsFn;
   /** Stacking marks on the target (see MarkSpec). */

@@ -7,31 +7,21 @@ import type { Sim } from "../../engine/sim.ts";
 // Modeled as one attack instance (only the first pellet applies on-hit) via damageMult/critMultiplier.
 // Hook: each pellet hit reduces Quickdraw's cooldown.
 
-const PELLETS = "P.calc.SingleBulletDamage + (opt.bullets - 1) * P.calc.MultiBulletDamage";
+// `count`: the pellets of the attack that hit, which its step sets (AA{2}); all 4 by default.
+const PELLETS = "P.calc.SingleBulletDamage + (count - 1) * P.calc.MultiBulletDamage";
 // Point-blank (all 4 pellets hit) crits land all 6 pellets; otherwise assume the same pellet count.
-const CRIT_PELLETS = "P.calc.SingleBulletDamage + (opt.bullets >= 4 ? 5 : opt.bullets - 1) * P.calc.MultiBulletDamage";
+const CRIT_PELLETS = "P.calc.SingleBulletDamage + (count >= 4 ? 5 : count - 1) * P.calc.MultiBulletDamage";
 
 const kit: ChampionKit = {
   id: "Graves",
   status: "curated",
-  options: [
-    {
-      key: "bullets",
-      icon: "P",
-      label: "Pellets hitting per attack",
-      default: 4,
-      min: 1,
-      max: 4,
-      step: 1,
-      description: "4 = point blank (crits then land all 6 pellets).",
-    },
-  ],
   notes: [
-    "Attacks assume opt.bullets pellets hit (default 4, point blank); a crit then lands 6 pellets with +50% × (crit damage − 1) each (≈2× a normal attack).",
+    "An attack's step says how many of its pellets hit (AA{2}): all 4 by default, point blank; a crit then lands 6 pellets with +50% × (crit damage − 1) each (≈2× a normal attack).",
     "The two-shell reload is not modeled: attacks follow the normal attack speed timing.",
-    "Each pellet hit (opt.bullets per attack, 6 on a point-blank crit) reduces Quickdraw's cooldown by E.dv.CooldownPerHit s.",
+    "Each pellet that hits (6 on a point-blank crit) reduces Quickdraw's cooldown by E.dv.CooldownPerHit s.",
   ],
   attack: {
+    variableCount: { unit: "pellets", default: 4, min: 1, max: 4 },
     damageMult: `(${PELLETS}) / ad`,
     critMultiplier: `(1 + P.calc.CritDamageMult) * (${CRIT_PELLETS}) / (${PELLETS})`,
   },
@@ -67,7 +57,7 @@ const kit: ChampionKit = {
   hooks: {
     onAttack(sim: Sim, atk) {
       if (atk.fromAbility || atk.phantom) return;
-      const bullets = sim.opt.bullets ?? 4;
+      const bullets = atk.count ?? 4;
       const pellets = atk.crit && bullets >= 4 ? 6 : bullets;
       const remaining = sim.cooldownReadyAt("ability:E") - sim.time;
       if (remaining > 0) sim.startCooldown("ability:E", Math.max(0, remaining - pellets * sim.evalExpr("E.dv.CooldownPerHit", { slot: "E" })));

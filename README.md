@@ -190,9 +190,11 @@ target's items count, because the target never acts.
 | `AA!`, `Q!`             | Every hit of the step that can crit does                             |
 | `AA?`, `Q?`             | No hit of the step crits                                             |
 | `Q:variant`             | Cast a named variant of the ability                                  |
+| `AA:4th`                | A named variant of the attack, where the champion has one (Jhin's 4th shot; his R's is `R:4th`) |
 | `Q{out:1,back:0}`       | Set how many times each part of the ability hits                     |
 | `E{0.5s}`               | How long a channel, toggle or charge lasts, or the target stays in a zone or aura |
-| `R{3}`                  | How many shots or waves an ability lands (Xerath R, Jhin R, Yuumi R), or how many it counts of what the target does to it (the projectiles Mel W destroys, the attacks Jax E dodges) |
+| `R{3}`                  | How many shots or waves an ability lands (Xerath R, Yuumi R), or how many it counts of what the target does to it (the projectiles Mel W destroys, the attacks Jax E dodges) |
+| `AA{2}`                 | The number an attack takes, where the champion's do (how many of Graves's 4 pellets hit) |
 | `ignite`                | Cast Ignite                                                          |
 | `item:rocketbelt`       | Use an item's active                                                 |
 | `energize`              | Become Energized, so the next attack fires your Energized items      |

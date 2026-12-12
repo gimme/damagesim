@@ -849,6 +849,90 @@ test("how many times the target does it is its step's number, not a parameter", 
   );
 });
 
+test("an attack's step has its champion's variant and number: Jhin's 4th shot, Graves's pellets", async ({ ui }) => {
+  const { step } = ui;
+  const { card, chips, steps, type } = parts(ui);
+  const variant = card.locator(".step-variant > button");
+  const menu = card.getByRole("listbox");
+  const pellets = card.getByRole("spinbutton", { name: "AA pellets" });
+  let plain = 0;
+
+  await step("load", () => ui.open());
+  await step(
+    "Jhin, AA R typed: each has a variant to pick, no number",
+    async () => {
+      await pickChampion(ui, "jhin");
+      await type("AA R");
+    },
+    async () => {
+      await expect(variant).toHaveCount(2);
+      await expect(variant.nth(0)).toHaveAttribute("aria-label", "AA variant: AA");
+      await expect(variant.nth(1)).toHaveAttribute("aria-label", "R variant: R");
+      await expect(chips.getByRole("spinbutton")).toHaveCount(0);
+      plain = await ui.total();
+    },
+  );
+  await step(
+    "the attack's variant picked: the 4th shot",
+    async () => {
+      await variant.nth(0).click();
+      await expect(menu.getByRole("option")).toHaveText(["AA", "AA: 4th shot"]);
+      await menu.getByRole("option", { name: "AA: 4th shot" }).click();
+    },
+    async () => {
+      expect(await steps()).toEqual(["AA:4th", "R"]);
+      expect(await ui.total()).toBeGreaterThan(plain);
+      plain = await ui.total();
+    },
+  );
+  await step(
+    "R's variant picked: Curtain Call's 4th shot",
+    async () => {
+      await variant.nth(1).click();
+      await expect(menu.getByRole("option")).toHaveText(["R", "R: 4th shot"]);
+      await menu.getByRole("option", { name: "R: 4th shot" }).click();
+    },
+    async () => {
+      expect(await steps()).toEqual(["AA:4th", "R:4th"]);
+      expect(await ui.total()).toBeGreaterThan(plain);
+    },
+  );
+  await step(
+    "Graves: the attack loses the variant, and takes the pellets that hit, all 4 by default",
+    () => pickChampion(ui, "graves"),
+    async () => {
+      expect((await steps())[0]).toBe("AA");
+      await expect(card.getByRole("button", { name: /^AA variant/ })).toHaveCount(0);
+      await expect(pellets).toHaveValue("");
+      await expect(pellets).toHaveAttribute("placeholder", "4");
+      await expect(pellets).toHaveAttribute("min", "1");
+      await expect(pellets).toHaveAttribute("max", "4");
+      await expect(pellets.locator("..")).toHaveAttribute("title", "How many pellets: 1 to 4");
+      await expect(ui.card("Champion").getByText("Pellets hitting per attack")).toHaveCount(0);
+      plain = await ui.total();
+    },
+  );
+  await step(
+    "2 pellets",
+    async () => {
+      await pellets.fill("2");
+      await pellets.press("Enter");
+    },
+    async () => {
+      expect((await steps())[0]).toBe("AA{2}");
+      expect(await ui.total()).toBeLessThan(plain);
+    },
+  );
+  await step(
+    "Ahri: a plain attack again",
+    () => pickChampion(ui, "ahri"),
+    async () => {
+      expect((await steps())[0]).toBe("AA");
+      await expect(pellets).toHaveCount(0);
+    },
+  );
+});
+
 test("forms: keys and steps as cast, unchanged while dragged", async ({ ui }) => {
   const { step } = ui;
   const { chips, key, steps } = parts(ui);

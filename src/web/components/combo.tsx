@@ -15,6 +15,7 @@ import {
   parseCombo,
   settingKey,
   type AbilityStep,
+  type AttackStep,
   type ComboStep,
   type CritMode,
 } from "../../engine/combo.ts";
@@ -94,23 +95,42 @@ const SETTING_TITLE: Record<Exclude<CastSetting["kind"], "count">, string> = {
   distance: "How far the target stands, in units",
 };
 
-/** A cast's setting in its step (see CastSetting). */
-function CastSettingField({ step, setting, onChange }: { step: AbilityStep; setting: CastSetting; onChange: (s: AbilityStep) => void }) {
-  const key = settingKey(setting.kind);
+/** A cast's setting in its step (see CastSetting), or the number an attack takes in its. */
+function CastSettingField({
+  step,
+  setting,
+  onChange,
+}: {
+  step: AbilityStep | AttackStep;
+  setting: CastSetting;
+  onChange: (s: AbilityStep | AttackStep) => void;
+}) {
   const num = (x: number) => String(Math.round(x * 100) / 100);
-  const { duration: _d, count: _c, distance: _x, ...rest } = step;
+  // An ability step's number goes by what its cast sets; an attack's is its own field.
+  let value: number | undefined;
+  let withValue: (v?: number) => AbilityStep | AttackStep;
+  if (step.type === "attack") {
+    const { number, ...rest } = step;
+    value = number;
+    withValue = (v) => (v === undefined ? rest : { ...rest, number: v });
+  } else {
+    const key = settingKey(setting.kind);
+    const { duration: _d, count: _c, distance: _x, ...rest } = step;
+    value = step[key];
+    withValue = (v) => (v === undefined ? rest : { ...rest, [key]: v });
+  }
   return (
     <StepNumber
-      value={step[key]}
+      value={value}
       placeholder={setting.value}
       min={setting.min}
       max={setting.max}
       step={setting.kind === "count" ? 1 : setting.kind === "distance" ? 25 : 0.25}
       unit={setting.unit}
-      label={`${step.slot} ${setting.unit === "s" ? "seconds" : setting.unit === "u" ? "distance" : setting.unit}`}
+      label={`${step.type === "attack" ? "AA" : step.slot} ${setting.unit === "s" ? "seconds" : setting.unit === "u" ? "distance" : setting.unit}`}
       // A count is of what its unit names: the shots it fires, the projectiles it destroys.
       title={`${setting.kind === "count" ? `How many ${setting.unit}` : SETTING_TITLE[setting.kind]}: ${num(setting.min)} to ${num(setting.max)}`}
-      onChange={(v) => onChange(v === undefined ? rest : { ...rest, [key]: v })}
+      onChange={(v) => onChange(withValue(v))}
     />
   );
 }
@@ -296,7 +316,13 @@ export function ComboBuilder({
   };
   // A step's label in its chip, without the number its field shows.
   const chipLabel = (st: ComboStep) =>
-    st.type === "ability" ? label({ ...st, duration: undefined, count: undefined, distance: undefined }) : st.type === "wait" ? "wait" : label(st);
+    st.type === "ability"
+      ? label({ ...st, duration: undefined, count: undefined, distance: undefined })
+      : st.type === "attack"
+        ? label({ ...st, number: undefined })
+        : st.type === "wait"
+          ? "wait"
+          : label(st);
   // A step's icon, as its damage shows it in the results; none for a wait or an item not found.
   const icon = (source: string, name: string, size: "xs" | "sm", castPath?: string) => (
     <Icon src={sourceMark(source, name, state.champion, castPath).icon} label={name} size={size} />
@@ -439,10 +465,16 @@ export function ComboBuilder({
           aria-label="Combo sequence"
         >
           {shown.map((st, i) => {
-            // Not those cast by themselves in a state (Yunara's W and E in Transcendent State).
-            const variants = st.type === "ability" ? Object.entries(kit.abilities[st.slot]?.variants ?? {}).filter(([, v]) => v.when === undefined) : [];
+            // Not those cast by themselves in a state (Yunara's W and E in Transcendent State). An
+            // attack has its champion's (Jhin's 4th shot).
+            const variants: [string, { label: string }][] =
+              st.type === "ability"
+                ? Object.entries(kit.abilities[st.slot]?.variants ?? {}).filter(([, v]) => v.when === undefined)
+                : st.type === "attack"
+                  ? Object.entries(kit.attack?.variants ?? {})
+                  : [];
             const cast = asCast(st, i);
-            const setting = cast.type === "ability" ? sim?.castSetting(cast) : null;
+            const setting = cast.type === "ability" ? sim?.castSetting(cast) : cast.type === "attack" ? sim?.attackSetting() : null;
             const replace = (next: ComboStep) => commit(steps.map((x, j) => (j === i ? next : x)));
             // A step that does nothing now (its item sold, a P the champion hasn't) stays, muted, for when it applies again.
             const skip = sim?.skipReason(st);
@@ -464,9 +496,9 @@ export function ComboBuilder({
                 })}
               >
                 {stepIcon(st, i)}
-                {variants.length > 0 && st.type === "ability" ? (
+                {variants.length > 0 && (st.type === "ability" || st.type === "attack") ? (
                   <VariantMenu
-                    label={`${st.slot} variant`}
+                    label={`${st.type === "ability" ? st.slot : "AA"} variant`}
                     value={st.variant ?? ""}
                     options={[
                       { value: "", label: chipLabel({ ...st, variant: undefined }) },
@@ -489,7 +521,7 @@ export function ComboBuilder({
                     {chipLabel(st)}
                   </span>
                 )}
-                {st.type === "ability" && setting && <CastSettingField step={st} setting={setting} onChange={replace} />}
+                {(st.type === "ability" || st.type === "attack") && setting && <CastSettingField step={st} setting={setting} onChange={replace} />}
                 {st.type === "wait" && (
                   <StepNumber
                     value={st.seconds}

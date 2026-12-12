@@ -16,7 +16,7 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     "Royal Privilege procs on the first attack or ability against the target, then has a 25s per-target cooldown (tooltip text).",
-    'Terrashape to a different element resets Royal Privilege (option "wNewElement", on by default).',
+    "Terrashape to a different element resets Royal Privilege, as W does by default; W:same picks the element she already has. Which element it is shows on Q's step (Q, Q:ice, Q:grass).",
     "Default Elemental Wrath is the Rock enchantment (bonus damage below 50% health); use Q:ice / Q:grass / Q:vanilla for the others.",
   ],
   options: [
@@ -27,14 +27,6 @@ const kit: ChampionKit = {
       default: 1,
       toggle: true,
       description: "Terrashape passive (attack speed + on-hit) is active before the first cast.",
-    },
-    {
-      key: "wNewElement",
-      icon: "W",
-      label: "Terrashape picks a new element",
-      default: 1,
-      toggle: true,
-      description: "Resets Royal Privilege on the target when Terrashape is cast.",
     },
   ],
   marks: [
@@ -99,6 +91,7 @@ const kit: ChampionKit = {
       // abilities during the dash (wiki).
       attackLockout: "dv.TravelDistance / (dv.DashSpeed + ms)",
       components: [],
+      variants: { same: { label: "same element", components: [], note: "The element she already has: Royal Privilege isn't reset." } },
     },
     E: {
       dash: true,
@@ -152,7 +145,7 @@ const kit: ChampionKit = {
     onCast(sim, cast) {
       if (cast.slot !== "W") return;
       sim.startCooldown("ability:Q", 0);
-      if (sim.opt.wNewElement) {
+      if (cast.variant !== "same") {
         sim.setMarkStacks("royalPrivilege", 0);
         sim.setMarkCooldown("royalPrivilege", 0);
       }

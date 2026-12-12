@@ -184,6 +184,10 @@ export interface AttackInfo {
   phantomHit?: boolean;
   /** When a basic attack was launched (its windup ended), when its missile flew before it hit. */
   launched?: number;
+  /** A basic attack's variant, where its step names one (kit.attack.variants: Jhin's "4th"). */
+  variant?: string;
+  /** The number a basic attack takes (kit.attack.variableCount: the pellets of Graves's that hit): its step's, else the default. */
+  count?: number;
 }
 
 /**

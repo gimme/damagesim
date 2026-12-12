@@ -1,4 +1,4 @@
-import type { BuffSpec, ChampionKit } from "../../engine/kit-types.ts";
+import type { BuffSpec, ChampionKit, ComponentSpec } from "../../engine/kit-types.ts";
 
 // Nocturne — patch 16.20.
 
@@ -10,20 +10,24 @@ const trail: BuffSpec = {
   stats: { ad: "dv.BonusTrailAD", msPercent: "dv.MoveSpeed / 100" },
 };
 
+// {{Effect at cast time start}} (wiki): the blade flies from the start of the cast, through the target.
+const BLADE: ComponentSpec[] = [
+  { id: "blade", label: "Duskbringer", type: "physical", amount: "calc.TotalDamage", aoe: true, travel: "reach / missileSpeed - castTime" },
+];
+
 const kit: ChampionKit = {
   id: "Nocturne",
   status: "curated",
   notes: [
     "Umbra Blades: the first attack procs (ready at combat start); the proc attack deals 120% AD instead of its normal damage, or 110% AD × crit damage on a crit. Every attack reduces the 12 s cooldown by 3 s.",
-    'Option "onTrail": Nocturne fights on the Duskbringer trail (bonus AD for the trail duration after Q hits).',
+    "Nocturne fights on Duskbringer's trail by default (bonus AD for the trail's duration once Q hits); Q:offtrail for a cast whose trail he doesn't stand on.",
   ],
-  options: [{ key: "onTrail", icon: "Q", label: "Stand on the Dusk Trail after Q", default: 1, min: 0, max: 1, toggle: true }],
   stats: ({ ranks, evalExpr }) => (ranks.W > 0 ? { attackSpeed: evalExpr("W.dv.ActiveAS") / 100 } : {}),
   abilities: {
     Q: {
       notes: ["Duskbringer's own damage is not increased by the trail's bonus AD (the trail buff starts when it hits)."],
-      // {{Effect at cast time start}} (wiki): the blade flies from the start of the cast, through the target.
-      components: [{ id: "blade", label: "Duskbringer", type: "physical", amount: "calc.TotalDamage", aoe: true, travel: "reach / missileSpeed - castTime" }],
+      components: BLADE,
+      variants: { offtrail: { label: "off the trail", components: BLADE, note: "He doesn't stand on the trail: no bonus AD from it." } },
     },
     W: {
       noTarget: true,
@@ -59,9 +63,14 @@ const kit: ChampionKit = {
     },
   },
   hooks: {
+    onCast(sim, cast) {
+      // A cast whose trail he doesn't stand on (Q:offtrail).
+      if (cast.slot === "Q" && cast.variant === "offtrail") sim.setCounter(`nocturne.offtrail:${cast.castId}`, 1);
+    },
     afterDamage(sim, inst) {
       // Dusk Trail starts once Duskbringer has hit.
-      if (inst.flags.slot === "Q" && inst.flags.kind === "ability" && !inst.flags.attack && sim.opt.onTrail && !sim.getBuff("duskTrail"))
+      const onTrail = !sim.counter(`nocturne.offtrail:${inst.castId}`);
+      if (inst.flags.slot === "Q" && inst.flags.kind === "ability" && !inst.flags.attack && onTrail && !sim.getBuff("duskTrail"))
         sim.applyBuff(trail, "Q", sim.spellFor("Q"), sim.rankOf("Q"));
     },
     onAttack(sim, atk) {

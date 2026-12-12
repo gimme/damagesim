@@ -51,7 +51,7 @@ function atAddress(): { state: UIState; page: Page } | null {
 function clampShorthand(combo: string, sim: Sim): string {
   try {
     const steps = parseCombo(combo);
-    const clamped = clampCombo(steps, (st) => sim.castSetting(st));
+    const clamped = clampCombo(steps, (st) => sim.stepSetting(st));
     return clamped.some((st, i) => st !== steps[i]) ? formatCombo(clamped) : combo;
   } catch {
     return combo;

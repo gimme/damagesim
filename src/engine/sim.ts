@@ -23,7 +23,17 @@ import {
   type SetupCtx,
   type Slot,
 } from "./effects.ts";
-import { findVariant, hasPassiveStep, parseCombo, formatCombo, rollsCrits, type AbilityStep, type ComboStep, type CritMode } from "./combo.ts";
+import {
+  findAttackVariant,
+  findVariant,
+  hasPassiveStep,
+  parseCombo,
+  formatCombo,
+  rollsCrits,
+  type AbilityStep,
+  type ComboStep,
+  type CritMode,
+} from "./combo.ts";
 import { getKit } from "../kits/index.ts";
 import { createItemEffect, energize, ENERGIZED_ITEMS, groupRivals, itemGroups } from "./items.ts";
 import { bonusSkillPoints, createRuneEffects } from "./runes.ts";
@@ -253,6 +263,10 @@ export interface AttackHit {
   launched?: number;
   /** Its launch, when launchAttack launched it; else it's launched as it hits. */
   launch?: AttackLaunch;
+  /** A basic attack's variant, where its step names one (kit.attack.variants). */
+  variant?: string;
+  /** The number a basic attack takes, where its step sets it (kit.attack.variableCount); else the default. */
+  count?: number;
 }
 
 /** What a buff adds to an attack, decided when it's launched: its on-hit components, and its
@@ -1812,12 +1826,15 @@ export class Sim {
       for (const e of effects) e.onLaunch?.(this, launch);
     }
     const st = this.stats;
+    // The number a basic attack takes (Graves's pellets), which the kit's attack reads as `count`.
+    const count = o.fromAbility ? undefined : (o.count ?? this.attackSetting()?.value);
     // The champion's crit rules are its basic attacks'; an ability's attack hit crits by its own.
     const canCrit = (!!o.fromAbility || this.kit.attack?.canCrit !== false) && (o.comp ? o.comp.canCrit !== false : true);
     const c = canCrit ? this.critFactor() : { crit: false, factor: 1 };
     const expected = this.critMode() === "expected";
     let critMult = st.critDamage;
-    if (canCrit && this.kit.attack?.critMultiplier !== undefined && !o.fromAbility) critMult = this.evalExpr(this.kit.attack.critMultiplier, { slot: "P" });
+    if (canCrit && this.kit.attack?.critMultiplier !== undefined && !o.fromAbility)
+      critMult = this.evalExpr(this.kit.attack.critMultiplier, { slot: "P", count });
     const factor = !canCrit ? 1 : c.crit ? critMult : expected ? 1 + st.critChance * (critMult - 1) : 1;
     const naturalCrit = !canCrit ? 0 : c.crit ? 1 : expected ? Math.min(1, st.critChance) : 0;
 
@@ -1835,6 +1852,8 @@ export class Sim {
       onAttack: o.fromAbility ? !!o.comp?.onAttack : !abilityAttack,
       ...(o.comp?.areaOnHit ? { areaOnHit: true } : {}),
       ...(o.launched !== undefined ? { launched: o.launched } : {}),
+      ...(o.variant !== undefined && !o.fromAbility ? { variant: o.variant } : {}),
+      ...(count !== undefined ? { count } : {}),
     };
     /** Its parts that land later (critAttack). */
     const later: DamageRequest[] = [];
@@ -1842,15 +1861,17 @@ export class Sim {
     // Champion passive on-hits, every-Nth procs and empowered attacks from buffs.
     const kitAtk = this.kit.attack;
     const pushCompsTo = (target: AttackInfo, comps: ComponentSpec[], sourceLabel: string, from: Slot = "P", empowered = false, distance?: number) => {
+      // The kit's own attack components read the attack's number; a buff's read its cast's.
+      const own = comps === kitAtk?.onHit || comps === kitAtk?.everyNth?.components ? count : undefined;
       for (const comp of comps) {
         const slot = comp.slot ?? from;
         const spell = this.spellFor(slot);
         const rank = this.abilityRank(slot);
-        const hits = Math.max(0, Math.round(this.evalExpr(comp.hits ?? 1, { slot, spell, rank, distance })));
+        const hits = Math.max(0, Math.round(this.evalExpr(comp.hits ?? 1, { slot, spell, rank, distance, count: own })));
         for (let h = 0; h < hits; h++) {
-          let amount = this.evalExpr(comp.amount, { slot, spell, rank, hit: h, hits, distance });
-          if (comp.min !== undefined) amount = Math.max(amount, this.evalExpr(comp.min, { slot, spell, rank, distance }));
-          if (comp.max !== undefined) amount = Math.min(amount, this.evalExpr(comp.max, { slot, spell, rank, distance }));
+          let amount = this.evalExpr(comp.amount, { slot, spell, rank, hit: h, hits, distance, count: own });
+          if (comp.min !== undefined) amount = Math.max(amount, this.evalExpr(comp.min, { slot, spell, rank, distance, count: own }));
+          if (comp.max !== undefined) amount = Math.min(amount, this.evalExpr(comp.max, { slot, spell, rank, distance, count: own }));
           if (!(amount > 0)) continue;
           const flags = componentFlags(comp, slot);
           const req: DamageRequest = {
@@ -1962,7 +1983,7 @@ export class Sim {
       atk.extra.push(...again.extra.map((x) => ({ ...x, hitId: x.hitId ?? repeated })));
     }
 
-    const plain = (o.amount ?? st.ad * (kitAtk?.damageMult !== undefined ? this.evalExpr(kitAtk.damageMult, { slot: "P" }) : 1)) * atk.baseMult;
+    const plain = (o.amount ?? st.ad * (kitAtk?.damageMult !== undefined ? this.evalExpr(kitAtk.damageMult, { slot: "P", count }) : 1)) * atk.baseMult;
     this.critAttack(atk, o.onHitOnly ? 0 : plain, later);
     const base = plain * atk.critFactor;
     const label = o.label ?? (atk.crit ? "Attack (crit)" : expected && st.critChance > 0 && st.critChance < 1 && atk.canCrit ? "Attack (avg. crit)" : "Attack");
@@ -2075,9 +2096,21 @@ export class Sim {
   /** A slot's `count` before it's cast: its default (0 for a cast that counts nothing, and in what the
    *  count's own range is worked out from). */
   private defaultCount(slot: Slot): number {
-    const c = this.abilitySpec(slot).variableCount;
+    // The passive's slot is the kit's attack's: outside an attack, the number its attacks take by default.
+    const c = this.abilitySpec(slot).variableCount ?? (slot === "P" ? this.kit.attack?.variableCount : undefined);
     if (typeof c !== "object" || this.askingCount) return 0;
     return this.countOf(c, { slot, spell: this.spellFor(slot), rank: this.abilityRank(slot) })?.value ?? 0;
+  }
+
+  /** What an attack step can set, where the champion's attacks take a number (kit.attack.variableCount). */
+  attackSetting(): CastSetting | null {
+    const c = this.kit.attack?.variableCount;
+    return c ? this.countOf(c, { slot: "P", spell: this.spellFor("P"), rank: this.abilityRank("P") }) : null;
+  }
+
+  /** What a step can set: a cast's (castSetting) or an attack's (attackSetting); nothing for the others. */
+  stepSetting(step: ComboStep): CastSetting | null {
+    return step.type === "ability" ? this.castSetting(step) : step.type === "attack" ? this.attackSetting() : null;
   }
 
   /** What a step can set of a cast that counts what it doesn't fire by itself (variableCount's object
@@ -2248,7 +2281,7 @@ export class Sim {
   }
 
   /** When each of a cast's hits is fired after its cast time, in that order and as many as there can
-   *  be (a step's count fires the first so many: Jhin R's 4th shot after the other three); and how
+   *  be (a step's count fires the first so many); and how
    *  many there are by default. */
   private firedTimes(comps: ComponentSpec[], ctx: CastCtx) {
     const times: number[] = [];
@@ -2475,7 +2508,7 @@ export class Sim {
       const recasts = spec.recasts ?? 1;
       const used = (this.recastCount.get(slot) ?? 0) + 1;
       this.counters.set(`lastcast:${slot}`, this.time);
-      if (used >= recasts) {
+      if (used >= recasts || variant?.endsRecasts) {
         const firstCast = this.counters.get(`firstcast:${slot}`) ?? this.time;
         this.cooldownReady.set(cdKey, this.cooldownEnd(slot, recasts > 1 ? firstCast : this.time, cdAfter));
         this.recastCount.set(slot, 0);
@@ -2772,6 +2805,23 @@ export class Sim {
   /** Attack `count` times; as `ability`, a step that is an attack its buff empowers (AbilitySpec.attack). */
   attack(step: Extract<ComboStep, { type: "attack" }>, timeline: SimResult["timeline"], ability?: AbilityStep) {
     const count = Math.max(1, step.count ?? 1);
+    // The step's variant of the champion's attack, and the number its attacks take, within what they allow.
+    const shown = (s: typeof step) => formatCombo([{ ...s, count: undefined }]);
+    let variant = step.variant && findAttackVariant(this.kit, step.variant)?.[0];
+    if (step.variant && !variant) {
+      this.warn(`Basic attacks have no variant "${step.variant}" (available: ${Object.keys(this.kit.attack?.variants ?? {}).join(", ") || "none"})`);
+      variant = undefined;
+    }
+    const setting = ability ? null : this.attackSetting();
+    let number: number | undefined;
+    if (setting && step.number !== undefined) {
+      number = Math.max(setting.min, Math.min(Math.round(step.number), setting.max));
+      if (number !== step.number) {
+        const within = step.number >= setting.min && step.number <= setting.max;
+        const range = within ? `whole ${setting.unit}` : `${setting.min} to ${setting.max} ${setting.unit}`;
+        this.warn(`Basic attacks take ${range}, so ${shown(step)} takes ${number}`);
+      }
+    } else if (step.number !== undefined) this.warn(`Basic attacks take no number: ${shown(step)} runs as ${shown({ ...step, number: undefined })}`);
     for (let i = 0; i < count; i++) {
       const attackFree = () => Math.max(this.freeAt, this.attackReadyAt, this.attackLockedUntil);
       let start = Math.max(this.time, attackFree());
@@ -2792,9 +2842,10 @@ export class Sim {
         for (const b of Array.isArray(buffs) ? buffs : buffs ? [buffs] : [])
           this.applyBuff(b, ability.slot, this.spellFor(ability.slot), this.abilityRank(ability.slot));
       }
-      const label = ability ? formatCombo([ability]) : step.crit === true ? "AA!" : step.crit === false ? "AA?" : "AA";
+      // As it ran: without a variant the champion hasn't.
+      const label = ability ? formatCombo([ability]) : shown({ ...step, variant: variant || undefined, number });
       timeline.push({ step: label, start, end: start + windup });
-      this.scheduleAt(start + windup, () => this.launchAttack({ castId }));
+      this.scheduleAt(start + windup, () => this.launchAttack({ castId, ...(variant ? { variant } : {}), ...(number !== undefined ? { count: number } : {}) }));
     }
   }
 

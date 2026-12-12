@@ -1,7 +1,7 @@
 // Combo steps and the shorthand parser ("E Q AA W R AA ignite").
 
 import type { Slot } from "./effects.ts";
-import type { AbilitySpec, ChampionKit, VariantSpec } from "./kit-types.ts";
+import type { AbilitySpec, AttackVariantSpec, ChampionKit, VariantSpec } from "./kit-types.ts";
 import type { CastSetting } from "./sim.ts";
 
 export type ComboStep =
@@ -14,7 +14,7 @@ export type ComboStep =
       hits?: Record<string, number>;
       /** Seconds the cast lasts, where the player chooses it (Smolder E's flight, Karthus E's toggle), or is held to charge (Sion Q). */
       duration?: number;
-      /** How many of its hits it fires, the first in the order they're fired, where the player chooses it (Xerath R's and Jhin R's shots). */
+      /** How many of its hits it fires, the first in the order they're fired, where the player chooses it (Xerath R's shots, Yuumi R's waves). */
       count?: number;
       /** How far the target stands for the cast, in units, where what it deals goes by it (Nidalee's Javelin Toss). */
       distance?: number;
@@ -25,7 +25,12 @@ export type ComboStep =
     }
   | {
       type: "attack";
+      /** How many attacks (AA*3). */
       count?: number;
+      /** Variant key from the kit's attack (Jhin's 4th shot: "4th"): each attack of the step is that one. */
+      variant?: string;
+      /** What each attack of the step counts, where the champion's attacks take a number (the pellets of Graves's that hit). */
+      number?: number;
       /**
        * Crit mark ("AA!", "AA?"): true crits, false doesn't, unset deals the expected value. It holds
        * for every crit the step causes, follow-up attacks included (Akshan's second shot).
@@ -43,10 +48,16 @@ export type ComboStep =
     };
 
 export type AbilityStep = Extract<ComboStep, { type: "ability" }>;
+export type AttackStep = Extract<ComboStep, { type: "attack" }>;
 
 /** `spec`'s variant called `key` in any case (Q:Tornado for Q:tornado), and its own key. */
 export function findVariant(spec: AbilitySpec | undefined, key: string): [string, VariantSpec] | undefined {
   return Object.entries(spec?.variants ?? {}).find(([k]) => k.toLowerCase() === key.toLowerCase());
+}
+
+/** The variant of `kit`'s attack called `key` in any case, and its own key. */
+export function findAttackVariant(kit: ChampionKit, key: string): [string, AttackVariantSpec] | undefined {
+  return Object.entries(kit.attack?.variants ?? {}).find(([k]) => k.toLowerCase() === key.toLowerCase());
 }
 
 /** Whether `kit` makes something of a P step: hits, variants or a buff (Kha'Zix's Unseen Threat). */
@@ -63,9 +74,11 @@ const SLOTS = new Set(["P", "Q", "W", "E", "R"]);
  *   Q:empowered        cast a variant
  *   Q{out:1,back:0}    override component hit counts
  *   E{0.5s}  R{3}      how long the cast lasts (a channel ended early, a toggle left on, a
- *                      charge held), or how many hits it fires (Xerath R's and Jhin R's shots)
+ *                      charge held), or how many hits it fires (Xerath R's shots)
  *   Q{1300u}           how far the target stands for the cast (Nidalee's Javelin Toss)
  *   AA  A  AA*3  3AA   basic attacks;  AA! = forced crit,  AA? = forced non-crit
+ *   AA:4th  AA{2}      an attack's variant (Jhin's 4th shot), or the number it takes (the pellets of
+ *                      Graves's that hit)
  *   Q!  Q?             a cast whose hits that can crit all crit, or none do
  *   ignite             Ignite
  *   energize           you're Energized: the next attack fires your Energized items
@@ -81,10 +94,18 @@ export function parseCombo(src: string): ComboStep[] {
   for (const raw of tokens) {
     const tok = raw.trim();
     let m: RegExpExecArray | null;
-    if ((m = /^(?:(\d+)\s*[x*]?\s*)?(AA|A)(?:\s*[x*]\s*(\d+))?([!?])?$/i.exec(tok))) {
-      const count = Number(m[1] ?? m[3] ?? 1);
+    if ((m = /^(?:(\d+)\s*[x*]?\s*)?(AA|A)(?:[:.]([A-Za-z0-9_-]+))?(\{[^}]*\})?(?:\s*[x*]\s*(\d+))?([!?])?$/i.exec(tok))) {
+      const count = Number(m[1] ?? m[5] ?? 1);
       if (count < 1) throw new Error(`"${tok}" attacks 0 times (expected 1 or more)`);
-      steps.push({ type: "attack", count, ...(m[4] === "!" ? { crit: true } : m[4] === "?" ? { crit: false } : {}) });
+      const n = m[4] ? /^\{(\d*\.?\d+)\}$/.exec(m[4]) : null;
+      if (m[4] && !n) throw new Error(`bad "${m[4]}" in "${tok}" (expected a number like {2})`);
+      steps.push({
+        type: "attack",
+        count,
+        ...(m[3] ? { variant: m[3] } : {}),
+        ...(n ? { number: Number(n[1]) } : {}),
+        ...(m[6] === "!" ? { crit: true } : m[6] === "?" ? { crit: false } : {}),
+      });
       continue;
     }
     if ((m = /^wait(?:\{(\d*\.?\d+)s?\})?$/i.exec(tok))) {
@@ -151,7 +172,13 @@ export function formatCombo(steps: ComboStep[]): string {
           return t + critSuffix(s.crit);
         }
         case "attack":
-          return (s.count && s.count > 1 ? `AA*${s.count}` : "AA") + critSuffix(s.crit);
+          return (
+            "AA" +
+            (s.variant ? ":" + s.variant : "") +
+            (s.number !== undefined ? `{${s.number}}` : "") +
+            (s.count && s.count > 1 ? `*${s.count}` : "") +
+            critSuffix(s.crit)
+          );
         case "item":
           return `item:${String(s.item).replace(/\s+/g, "_")}`;
         case "summoner":
@@ -169,7 +196,7 @@ const critSuffix = (crit?: boolean) => (crit === true ? "!" : crit === false ? "
 
 /**
  * The steps as `kit`'s champion takes them, for a champion switch: another champion's variants,
- * durations, counts, hit counts and crit marks are dropped.
+ * durations, counts, hit counts and crit marks are dropped, its attacks' variants and numbers too.
  */
 export function fitCombo(steps: ComboStep[], kit: ChampionKit): ComboStep[] {
   // A crit mark stays where the step can still crit.
@@ -179,7 +206,12 @@ export function fitCombo(steps: ComboStep[], kit: ChampionKit): ComboStep[] {
     return rest;
   };
   return steps.map((step) => {
-    if (step.type === "attack") return critFit(step);
+    if (step.type === "attack") {
+      if (step.variant === undefined && step.number === undefined) return critFit(step);
+      const { variant: key, number, ...rest } = step;
+      const variant = key ? findAttackVariant(kit, key)?.[0] : undefined;
+      return critFit({ ...rest, ...(variant ? { variant } : {}), ...(number !== undefined && kit.attack?.variableCount ? { number } : {}) });
+    }
     if (step.type !== "ability") return step;
     const spec = kit.abilities[step.slot];
     const { variant: key, duration, count, distance, hits, ...rest } = step;
@@ -200,10 +232,18 @@ export function fitCombo(steps: ComboStep[], kit: ChampionKit): ComboStep[] {
 /**
  * The steps with each number they set kept within what its cast allows now (`range`, a CastSetting),
  * and dropped where it takes none: after a lower rank, Xerath's R{5} fires 4 shots and says so, and
- * Ahri's Q{3} is a plain Q.
+ * Ahri's Q{3} is a plain Q. An attack's number likewise (Graves's AA{9} hits with 4 pellets).
  */
-export function clampCombo(steps: ComboStep[], range: (step: AbilityStep) => Pick<CastSetting, "kind" | "min" | "max"> | null): ComboStep[] {
+export function clampCombo(steps: ComboStep[], range: (step: AbilityStep | AttackStep) => Pick<CastSetting, "kind" | "min" | "max"> | null): ComboStep[] {
   return steps.map((step) => {
+    if (step.type === "attack") {
+      if (step.number === undefined) return step;
+      const r = range(step);
+      const c = r ? Math.max(r.min, Math.min(Math.round(step.number), r.max)) : undefined;
+      if (c === step.number) return step;
+      const { number: _n, ...rest } = step;
+      return c === undefined ? rest : { ...rest, number: c };
+    }
     if (step.type !== "ability" || (step.duration === undefined && step.count === undefined && step.distance === undefined)) return step;
     const r = range(step);
     const key = settingKey(r?.kind ?? "lasts");

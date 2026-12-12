@@ -18,8 +18,10 @@ auto-generated one (`src/engine/autokit.ts`) that is only a rough guess.
    Ignore minion/monster damage, healing and shields on yourself.
 3. **Default = typical full cast.** Components that normally hit are on by default. A conditional extra
    ("if the target is isolated", "sweet spot", "if the Ball passes through the enemy") is a `variant`,
-   which the Combo card offers on the step; a number of times for one cast is the step's count
-   (`variableCount`), and a state the champion is in, an option.
+   which the Combo card offers on the step, and so is what the player does with one cast (Olaf
+   picking up his axe or not, `Q:nopickup`; Nocturne off his trail, `Q:offtrail`; Qiyana's W to the
+   element she has, `W:same`); a number of times for one cast is the step's count (`variableCount`),
+   and a state the champion is in, an option.
 4. **Write down assumptions** in `notes` (kit-level or ability-level). Users and AI agents read them.
 5. **Check your work**: `node scripts/check-kits.ts <Id> --verbose` must pass, and a simulated combo
    must match the rendered tooltip numbers (see "Workflow").
@@ -186,12 +188,11 @@ fear only for a tether that wasn't broken (Nocturne E: `'seconds >= dv.LeashDura
 swing lasts (Akshan E: `'castTime + seconds'`). Hooks get them as `cast.seconds`. The hits and timing
 the default is worked out from can't read it.
 
-When the player chooses how many hits it fires rather than for how long (Xerath R's and Jhin R's
-shots), mark it `variableCount: 'shots'` instead: a step sets the count (`R{3}`, at least 1), the
-first that many of its hits in the order they're fired (Jhin's 4th shot, its own component, is
-always the last), and its lockout ends when the last of them is fired. So is a cast of a few
-separate hits that a target takes only some of (Yuumi R's waves, `variableCount: 'waves'`), where a
-zone that ticks takes seconds.
+When the player chooses how many hits it fires rather than for how long (Xerath R's shots), mark it
+`variableCount: 'shots'` instead: a step sets the count (`R{3}`, at least 1), the first that many of
+its hits in the order they're fired, and its lockout ends when the last of them is fired. So is a
+cast of a few separate hits that a target takes only some of (Yuumi R's waves,
+`variableCount: 'waves'`), where a zone that ticks takes seconds.
 
 When what a cast deals goes by a number of something it doesn't fire by itself, give `variableCount`
 as an object, not an option: `{ unit: 'projectiles', default: 1, max: 'dv.MaxRetaliation' }` (Mel's
@@ -267,6 +268,17 @@ Inside buffs/marks/attack hooks, refer to formulas with an explicit slot (`Q.cal
 `buff: { id, label, duration, stats: { attackSpeed: 'dv.AS' }, onHit: [{ id, label, type: 'magic', amount: 'W.dv.PctMaxHp * target.maxHp' }] }`.
 `stats` keys are StatMods keys: `ad ap attackSpeed critChance lethality armor mr hp msPercent abilityHaste …`
 (fractions for percentages).
+
+**An attack only the combo can tell** (`kit.attack.variants`): where which attack is the special one
+goes by what came before the combo (the shots Jhin had left), don't count the attacks: declare a
+variant, `variants: { '4th': { label: '4th shot' } }`, which an attack step names (`AA:4th`) and the
+Combo card offers on the step, and make it what it is in a hook that reads `atk.variant`. An ability
+whose casts are told apart the same way has an ordinary variant (`R:4th`, each R step one shot of
+Curtain Call; Corki's `R:big`); one that is always the last of its recasts sets `endsRecasts`.
+
+**A number an attack takes** (`kit.attack.variableCount`, as a cast's object form): Graves's
+`{ unit: 'pellets', default: 4, min: 1, max: 4 }`. An attack step sets it (`AA{2}`), the attack's
+expressions (`damageMult`, `critMultiplier`, `onHit`) read it as `count`, and hooks as `atk.count`.
 
 **Passive on-hit / every N-th attack** (`kit.attack`):
 ```ts
