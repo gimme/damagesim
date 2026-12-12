@@ -1,5 +1,6 @@
-// The Items card: the shop and its categories, buying, the slots' drags, selling, undo and redo, Clear,
-// the bot lane quest's boots slot, boots that upgrade the build's and the mid lane quest's tier 3 boots.
+// The Items card: the shop and its categories, buying, the slots' drags, selling (an item dragged out
+// of the slots too), undo and redo, Clear, the bot lane quest's boots slot, boots that upgrade the
+// build's and the mid lane quest's tier 3 boots.
 
 import { test, expect, attrs, num, pageAddressOf, texts, type UI } from "./ui.ts";
 
@@ -264,6 +265,7 @@ test("slots: drags, selling, undo and redo", async ({ ui }) => {
         : -1,
     );
   let was: (number | null)[] = [];
+  let cost = 0;
 
   // Luden's Echo, Sorcerer's Shoes, Rabadon's Deathcap and Void Staff.
   await step(
@@ -305,15 +307,51 @@ test("slots: drags, selling, undo and redo", async ({ ui }) => {
     async () => expect(await items()).toEqual([was[0], null, was[2], was[3], null, was[1]]),
   );
   await step(
-    "drag slot 1 away from the slots: it goes back",
+    "drag slot 1 out of the slots: marked as sold while held there, no slot outlined; let go, sold, its gold with it",
     async () => {
       was = await items();
+      cost = await gold();
       await ui.drag(slots.nth(0), { x: 200, y: 900 }, async () => {
-        await expect(card.locator(".slot.dragging")).toHaveCount(1);
+        await expect(card.locator(".slot.dragging.selling")).toHaveCount(1);
         await expect(card.locator(".slot.landing")).toHaveCount(0);
+        expect(await items()).toEqual(was);
       });
     },
+    async () => {
+      expect(await items()).toEqual([null, ...was.slice(1)]);
+      expect(await gold()).toBeLessThan(cost);
+      // Faded away, and gone.
+      await expect(card.locator(".slot.sold, .slot.selling, .slot.dragging")).toHaveCount(0);
+    },
+  );
+  await step(
+    "Undo: back in its slot",
+    () => undo.click(),
     async () => expect(await items()).toEqual(was),
+  );
+  await step(
+    "dragged out, then back over the slots: no longer marked, and not sold",
+    async () => {
+      const b = (await slots.nth(0).boundingBox())!;
+      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 200, { steps: 8 });
+      await expect(card.locator(".slot.dragging.selling")).toHaveCount(1);
+      await page.mouse.move(x + 4, y + 4, { steps: 8 });
+      await expect(card.locator(".slot.dragging")).toHaveCount(1);
+      await expect(card.locator(".slot.selling")).toHaveCount(0);
+      await page.mouse.up();
+    },
+    async () => expect(await items()).toEqual(was),
+  );
+  await step(
+    "dragged out, then Escape: back in its slot",
+    () => ui.drag(slots.nth(0), { x: 200, y: 900 }, () => page.keyboard.press("Escape")),
+    async () => {
+      expect(await items()).toEqual(was);
+      await expect(card.locator(".slot.dragging")).toHaveCount(0);
+    },
   );
   await step(
     "open slot 1's shop and drag slot 1 onto slot 5: the shop follows",
@@ -329,7 +367,6 @@ test("slots: drags, selling, undo and redo", async ({ ui }) => {
       await shop.getByRole("button", { name: "Close item picker" }).click();
     },
   );
-  let cost = 0;
   await step(
     "✕ on slot 6 sells it",
     async () => {

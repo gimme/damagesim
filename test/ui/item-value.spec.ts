@@ -1104,6 +1104,14 @@ test("a row's item dragged onto a slot is bought there alone", async ({ ui }) =>
     },
     async () => expect(await build()).toEqual(was),
   );
+  await step(
+    "drag slot 2's item out of the card's slots: marked as sold, and let go there, sold, as from Items' slots",
+    async () => {
+      const b = (await slots.nth(1).boundingBox())!;
+      await ui.drag(slots.nth(1), { x: b.x + 70, y: b.y - 50 }, () => expect(slots.nth(1)).toHaveClass(/dragging selling/));
+    },
+    async () => expect(await build()).toEqual([was[0], null, ...was.slice(2)]),
+  );
 });
 
 test("an item's icon leaves it out of the ranking; that, putting it back, the item ranked in place of sold and another empty slot rank nothing again", async ({

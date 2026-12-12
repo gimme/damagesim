@@ -1,6 +1,8 @@
-// Drag and drop: a box's children reordered with a pointer or the keyboard, and a build's item slots built on it.
+// Drag and drop: a box's children reordered with a pointer or the keyboard, or dragged out of it, and a
+// build's item slots built on it.
 
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { DATA } from "../data.ts";
 import { mergeProps } from "./common.tsx";
 import { ItemIcon } from "./icons.tsx";
@@ -12,8 +14,8 @@ export type Place = { x: number; y: number; w: number; h: number };
 /** A press on a child (or on a key that brings a new one in, with `bring`), then a drag once the
  *  pointer moves: what was pressed, where the pointer went down (x, y) and is (px, py), where it holds
  *  the child (fx, fy, fractions of its size: where it was pressed, a brought child's middle), the
- *  child's transform, the index it would drop at (null until it moves), and whether a brought child
- *  is away from the box, where it lands nowhere. */
+ *  child's transform, the index it would drop at (null until it moves), and whether it's away, where
+ *  it lands nowhere: a brought child off the box, one of the box's own where it's taken out. */
 type Grab = {
   el: HTMLElement;
   from: number;
@@ -48,8 +50,8 @@ const inField = (el: Element) => {
  * place, and the others it moved glide into theirs. While dragging, the children are laid out by flex
  * or grid `order` rather than moved in the DOM, so the dragged one keeps the pointer captured: a
  * finger's drag doesn't scroll the page (with touch-action: none) and it follows the pointer outside
- * the box. Escape, a cancelled touch or a lost pointer capture puts it back. Arrow keys move a focused
- * child, and focus follows it.
+ * the box. Escape, whatever has the focus, a cancelled touch or a lost pointer capture puts it back.
+ * Arrow keys move a focused child, and focus follows it.
  *
  * A key outside the box (`source`) drags a new child in the same way: picked up, it's rendered last in
  * the box, out of the flow while the pointer is away from the box; over it, it lands among the others.
@@ -57,21 +59,30 @@ const inField = (el: Element) => {
  * - `arrange(from, to)`: the children's indices in their new order, with `from` moved to `to`.
  * - `landAt(x, y, cells, at, from)`: where the dragged child lands with its middle (or, `byPointer`,
  *   the pointer) at (x, y) in the box, from the places of the children in their order as laid out;
- *   it is at `at` among them.
+ *   it is at `at` among them. Null: nowhere, away from them all.
  * - `move(from, to)`: makes the move; for a child brought in, `from` is its index as the last one.
+ * - `takeOut(from, at)`: takes child `from` out of the box, let go at `at` on screen. With it, a child
+ *   dragged to where it lands nowhere is away: let go there, it's taken out rather than put back.
+ * - `makeWay`: "shift" where `order` doesn't lay the children out (a table's cells), and they're as
+ *   large each: the others make way by their transforms.
+ * - `along`: the one axis the dragged child moves along, between the first's place and the last's: a
+ *   column's "x", for a row as wide as the box "y".
+ * - `withIt(i)`: what moves with child i: a table column's cells, with its header.
  * - `movable(i)`: whether child i is dragged and glides; one that isn't (an empty slot) just moves.
  * - `canMove(from, to)`: whether child `from` may go to `to`; dragged over a place it may not, it
  *   lands back where it was, and the keyboard doesn't move it there.
  * - `onPick(i)`: when child i is picked up.
- * - `drag`, returned: the child being dragged, where it would land, and whether it's brought in and
- *   away from the box.
+ * - `drag`, returned: the child being dragged, where it would land, and whether it's away.
  */
-export function useDragOrder({
+export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
   count,
   arrange,
   landAt,
   move,
+  takeOut,
   makeWay = true,
+  along,
+  withIt,
   byPointer = false,
   movable = () => true,
   canMove = () => true,
@@ -79,16 +90,24 @@ export function useDragOrder({
 }: {
   count: number;
   arrange: (from: number, to: number) => number[];
-  landAt: (x: number, y: number, cells: Place[], at: number, from: number) => number;
+  landAt: (x: number, y: number, cells: Place[], at: number, from: number) => number | null;
   move: (from: number, to: number) => void;
-  makeWay?: boolean;
+  takeOut?: (from: number, at: DOMRect) => void;
+  makeWay?: boolean | "shift";
+  along?: "x" | "y";
+  withIt?: (i: number) => Iterable<HTMLElement>;
   byPointer?: boolean;
   movable?: (i: number) => boolean;
   canMove?: (from: number, to: number) => boolean;
   onPick?: (i: number) => void;
 }) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<Box>(null);
   const child = (k: number) => box.current?.children[k] as HTMLElement | undefined;
+  /** Child k and what moves with it. */
+  const group = (k: number) => {
+    const el = child(k);
+    return el ? [el, ...(withIt?.(k) ?? [])] : [];
+  };
   const grab = useRef<Grab | null>(null);
   const [drag, setDrag] = useState<{ from: number; to: number; away?: boolean } | null>(null);
   /** Whether the last press picked its child up: its click isn't one. */
@@ -102,8 +121,22 @@ export function useDragOrder({
   const glide = useRef<{ from: (DOMRect | undefined)[]; settle?: { at: number; lift: Keyframe } } | null>(null);
   const onScreen = (order: number[], skip?: number) => order.map((j) => (j === skip || !movable(j) ? undefined : child(j)?.getBoundingClientRect()));
   const indices = () => Array.from({ length: count }, (_, j) => j);
-  /** The children's order as laid out while child `from` is dragged to `to`. */
-  const laidOut = (from: number, to: number) => (makeWay ? arrange(from, to) : indices());
+  /** How far each child is shifted from its home to make way ("shift"). */
+  const shifts = useRef<[number, number][]>([]);
+  /** Shifts the children to where they'd be in `order`, each to the home of the one whose place it
+   *  takes; the dragged one follows the pointer instead. */
+  const shiftTo = (order: number[], dragged?: number) =>
+    order.forEach((j, k) => {
+      const h = homes.current;
+      const [x, y] = (shifts.current[j] = j === k ? [0, 0] : [h[k].x - h[j].x, h[k].y - h[j].y]);
+      if (j !== dragged) for (const el of group(j)) el.style.transform = x || y ? `translate(${x}px, ${y}px)` : "";
+    });
+  /** The children's places, in their order as laid out while child `from` is dragged to `to`. */
+  const places = (from: number, to: number): Place[] => {
+    const h = homes.current;
+    if (makeWay === "shift") return arrange(from, to).map((j, k) => ({ ...h[j], x: h[k].x, y: h[k].y }));
+    return (makeWay ? arrange(from, to) : indices()).map((j) => h[j]);
+  };
   /** How a dragged child looks, to fade from as it lands; over the others meanwhile. */
   const lift = (el: Element): Keyframe => {
     const c = getComputedStyle(el);
@@ -115,30 +148,30 @@ export function useDragOrder({
     const [el, home] = [g && child(g.from), g && homes.current[g.from]];
     if (!g || g.to == null || !el || !home) return;
     const b = box.current!.getBoundingClientRect();
-    const [x, y] = [g.px - g.fx * home.w - b.left, g.py - g.fy * home.h - b.top];
+    // Held where it was pressed; along its one axis, no farther than the first's place or the last's.
+    const held = { x: g.px - g.fx * home.w - b.left, y: g.py - g.fy * home.h - b.top };
+    const within = (at: "x" | "y", size: "w" | "h") => {
+      const all = homes.current.filter((_, k) => k < count && movable(k));
+      return Math.max(Math.min(...all.map((h) => h[at])), Math.min(held[at], Math.max(...all.map((h) => h[at] + h[size])) - home[size]));
+    };
+    const [x, y] = along === "x" ? [within("x", "w"), home.y] : along === "y" ? [home.x, within("y", "h")] : [held.x, held.y];
     [g.tx, g.ty] = [x - home.x, y - home.y];
-    el.style.transform = `translate(${g.tx}px, ${g.ty}px)`;
+    for (const e of group(g.from)) e.style.transform = `translate(${g.tx}px, ${g.ty}px)`;
     // A brought child lands only over the box. Coming over it, it first joins the others, last, to
     // land from where it's laid out among them.
-    const away = !!g.bring && !(g.px >= b.left && g.px < b.right && g.py >= b.top && g.py < b.bottom);
+    const off = !!g.bring && !(g.px >= b.left && g.px < b.right && g.py >= b.top && g.py < b.bottom);
     const [lx, ly] = byPointer ? [g.px - b.left, g.py - b.top] : [x + home.w / 2, y + home.h / 2];
-    const at =
-      away || g.away
-        ? g.from
-        : landAt(
-            lx,
-            ly,
-            laidOut(g.from, g.to).map((j) => homes.current[j]),
-            makeWay ? g.to : g.from,
-            g.from,
-          );
-    const to = at === g.from || canMove(g.from, at) ? at : g.from;
+    const at = off || (g.bring && g.away) ? g.from : landAt(lx, ly, places(g.from, g.to), makeWay ? g.to : g.from, g.from);
+    // One of the box's own that lands nowhere is taken out, where it can be.
+    const away = off || (at == null && !g.bring && !!takeOut);
+    const to = at == null || at === g.from || !canMove(g.from, at) ? g.from : at;
     if (to !== g.to || away !== !!g.away) reorder(to, away);
   };
   const reorder = (to: number, away = false) => {
     const g = grab.current!;
     [g.to, g.away] = [to, away];
     glide.current = { from: onScreen(indices(), g.from) };
+    if (makeWay === "shift") shiftTo(arrange(g.from, to), g.from);
     setDrag({ from: g.from, to, away });
   };
   /** Picks up what was pressed, which captures the pointer: a child, or the new one a key brings in. */
@@ -152,12 +185,13 @@ export function useDragOrder({
       return reorder(count, true);
     }
     // Picked up mid-glide: from where it is on screen.
-    e.currentTarget.getAnimations().forEach((a) => a.cancel());
+    for (const el of group(g.from)) el.getAnimations().forEach((a) => a.cancel());
     onPick?.(g.from);
     reorder(g.from);
   };
   /** Ends a drag: the child glides from where it was let go to its new place, or back on a cancel. A
-   *  child brought in goes away instead, unless it's let go over the box. */
+   *  child brought in goes away instead, unless it's let go over the box; one of the box's own let go
+   *  away from it is taken out. */
   const drop = (keep: boolean) => {
     const g = grab.current;
     grab.current = null;
@@ -166,9 +200,13 @@ export function useDragOrder({
     const el = child(g.from);
     if (g.bring && (!keep || g.away || !el)) return g.bring(false);
     if (!el) return;
+    const out = keep && g.away;
     const to = keep ? g.to : g.from;
-    glide.current = { from: onScreen(arrange(g.from, to)), settle: { at: to, lift: lift(el) } };
-    el.style.transform = "";
+    const at = el.getBoundingClientRect();
+    if (!out) glide.current = { from: onScreen(arrange(g.from, to)), settle: { at: to, lift: lift(el) } };
+    for (const e of group(g.from)) e.style.transform = "";
+    if (makeWay === "shift") shiftTo(indices());
+    if (out) return takeOut!(g.from, at);
     if (to === g.from && !g.bring) return;
     if (el.contains(document.activeElement)) refocus.current = to;
     move(g.from, to);
@@ -189,28 +227,44 @@ export function useDragOrder({
     for (let k = 0; k < count; k++) {
       const el = child(k);
       if (!el) continue;
+      const all = group(k);
       const f = g.from[k];
-      if (f) el.getAnimations().forEach((a) => a.cancel());
+      if (f) for (const e of all) e.getAnimations().forEach((a) => a.cancel());
       const r = el.getBoundingClientRect();
-      const [tx, ty] = k === drag?.from ? [grab.current?.tx ?? 0, grab.current?.ty ?? 0] : [0, 0];
+      // Where its own transform has it, from its home: under the pointer, or shifted to make way.
+      const [tx, ty] = k === drag?.from ? [grab.current?.tx ?? 0, grab.current?.ty ?? 0] : (shifts.current[k] ?? [0, 0]);
       homes.current[k] = { x: r.left - tx - b.left, y: r.top - ty - b.top, w: r.width, h: r.height };
       const [dx, dy] = f ? [f.left - r.left, f.top - r.top] : [0, 0];
       const settle = g.settle?.at === k;
       if (still || !f || (!settle && Math.abs(dx) + Math.abs(dy) < 0.5)) continue;
-      const [a, z] = settle ? [g.settle!.lift, lift(el)] : [{}, {}];
-      el.animate(
-        [
-          { transform: `translate(${dx}px, ${dy}px)`, ...a },
-          { transform: "none", ...z },
-        ],
-        { duration: settle ? 180 : 160, easing: "cubic-bezier(0.2, 0, 0, 1)" },
-      );
+      for (const e of all) {
+        const [a, z] = settle ? [g.settle!.lift, lift(e)] : [{}, {}];
+        e.animate(
+          [
+            { transform: `translate(${tx + dx}px, ${ty + dy}px)`, ...a },
+            { transform: tx || ty ? `translate(${tx}px, ${ty}px)` : "none", ...z },
+          ],
+          { duration: settle ? 180 : 160, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+        );
+      }
     }
     track();
   });
   useEffect(() => {
     if (refocus.current != null) child(refocus.current)?.focus();
     refocus.current = null;
+  });
+  // Escape puts a dragged child back, whatever has the focus: a press on a child that takes none
+  // leaves it where it was. The key does nothing else then.
+  useEffect(() => {
+    if (!drag) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || grab.current?.to == null) return;
+      e.stopPropagation();
+      drop(false);
+    };
+    addEventListener("keydown", onKey, true);
+    return () => removeEventListener("keydown", onKey, true);
   });
 
   /** A press's handlers, on child `from` or on a key that brings a new child in. */
@@ -252,14 +306,13 @@ export function useDragOrder({
       e.stopPropagation();
     },
   });
-  const cancel = (e: KeyboardEvent<HTMLElement>) => e.key === "Escape" && grab.current?.to != null && (drop(false), true);
-  const placed = drag && makeWay ? arrange(drag.from, drag.to) : null;
+  const placed = drag && makeWay === true ? arrange(drag.from, drag.to) : null;
   /** Props for child i. */
   const item = (i: number) => ({
     style: placed ? { order: placed.indexOf(i) } : undefined,
     ...press(i),
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-      if (cancel(e) || !movable(i) || e.target !== e.currentTarget) return;
+      if (!movable(i) || e.target !== e.currentTarget) return;
       const to = e.key === "ArrowLeft" ? i - 1 : e.key === "ArrowRight" ? i + 1 : null;
       if (to == null || to < 0 || to >= count || !canMove(i, to)) return;
       e.preventDefault();
@@ -271,7 +324,7 @@ export function useDragOrder({
    * `bring(true)` must render that child last in the box (`count` counting it); let go over the box,
    * it's placed by `move`, and otherwise (or cancelled) `bring(false)` takes it out.
    */
-  const source = (bring: (on: boolean) => void) => ({ ...press(-1, bring), onKeyDown: cancel });
+  const source = (bring: (on: boolean) => void) => press(-1, bring);
   /** Focuses child k after the next render. */
   const focusLater = (k: number) => {
     refocus.current = k;
@@ -303,22 +356,47 @@ export function landInLines(x: number, y: number, cells: Place[], at: number): n
   return above + lines[n].filter((k) => k !== at && (own && k > at ? x + d.w / 2 : x - d.w / 2) > cells[k].x + cells[k].w / 2).length;
 }
 
+/**
+ * Where a child dragged among children laid out one under another (the compared builds' bars) lands,
+ * for useDragOrder's landAt: after those whose middle its top edge is past, or its bottom edge for
+ * one after the gap it leaves. So one it's dragged over makes way once half covered, either way.
+ */
+export function landInColumn(_x: number, y: number, cells: Place[], at: number): number {
+  const d = cells[at];
+  return cells.filter((c, k) => k !== at && (k > at ? y + d.h / 2 : y - d.h / 2) > c.y + c.h / 2).length;
+}
+
+/** The indices of `n` children with child `from` moved to `to`, for useDragOrder's arrange. */
+export function movedTo(n: number, from: number, to: number): number[] {
+  const at = Array.from({ length: n }, (_, j) => j);
+  at.splice(to, 0, ...at.splice(from, 1));
+  return at;
+}
+
+/** A press's handlers (a child's, a source's) for a mouse or a pen alone: a finger there scrolls what it's in, or taps it. */
+export const notByFinger = <P extends { onPointerDown: (e: PointerEvent<HTMLElement>) => void }>(own: P): P => ({
+  ...own,
+  onPointerDown: (e: PointerEvent<HTMLElement>) => e.pointerType !== "touch" && own.onPointerDown(e),
+});
+
 type Slots = (number | null)[];
 
 /**
  * A build's item slots, as in the client's inventory (the Items card, Item value's slots): an item is
  * dragged to another slot, whose outline shows where it will land; nothing else moves meanwhile.
- * Dropped on an item, the two swap; on an empty slot, it moves there. Arrow keys swap a focused item
- * with its neighbour; its ✕ in the corner, or Delete, sells it. With the boots slot, the boots stay
- * in it and the other items out of it (slotFits). An item dragged in from outside (Item value's
- * rankings) is bought in the slot it's dropped on, in place of what's there, where the shop would put
- * it: boots in the boots slot or in place of the build's, an upgrade in place of what it's built from.
+ * Dropped on an item, the two swap; on an empty slot, it moves there. Dragged out of the slots, more
+ * than half a slot from them all, it's marked as sold, and let go there it is, fading away; back over
+ * them, or with Escape, it isn't. Arrow keys swap a focused item with its neighbour; its ✕ in the
+ * corner, or Delete, sells it. With the boots slot, the boots stay in it and the other items out of
+ * it (slotFits). An item dragged in from outside (Item value's rankings) is bought in the slot it's
+ * dropped on, in place of what's there, where the shop would put it: boots in the boots slot or in
+ * place of the build's, an upgrade in place of what it's built from.
  *
  * - `slot(i, own)`: props for slot i, the box's child i, with the panel's own merged in.
  * - `remove(i)`: slot i's ✕, when it has an item.
- * - `vacated`: while an item is dragged, the empty slot it left, to render after the slots.
- * - `source(id)`: props for what, dragged, brings item `id` in to buy; `incoming`, the item it brings
- *   while it's dragged, to render after the slots; `bringing`, whether one is.
+ * - `more`: what else the box has, to render after the slots: the item dragged in to buy, the empty
+ *   slot a dragged item left, and an item sold by its drag, as it fades.
+ * - `source(id)`: props for what, dragged, brings item `id` in to buy; `bringing`, whether one is.
  * - `onMove(from, to)`, `onSell(i)`: after a move, before a sale, for what goes with the slots.
  * - `focusLater(i)`: focuses slot i after the next render.
  */
@@ -329,6 +407,15 @@ export function useItemSlots(
 ) {
   // The item dragged in, the box's child after the slots meanwhile.
   const [incoming, setIncoming] = useState<number | null>(null);
+  // An item sold by its drag, and where in the box it was let go: it fades away there.
+  const [sold, setSold] = useState<{ id: number; at: { left: number; top: number; width: number; height: number } } | null>(null);
+  const fading = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const fade = fading.current?.animate({ opacity: 0, transform: "scale(0.5)" }, { duration: 160, easing: "ease-in" });
+    // Gone before the next frame, not a render later.
+    if (fade) fade.onfinish = () => flushSync(() => setSold(null));
+    return () => fade?.cancel();
+  }, [sold]);
   const n = items.length;
   const swap = (from: number, to: number) => {
     const next = items.map((_, j) => j);
@@ -340,12 +427,13 @@ export function useItemSlots(
   const order = useDragOrder({
     count: n + (incoming != null ? 1 : 0),
     arrange: swap,
-    // The slot the pointer is nearest, within a slot's size; farther away, it goes back. By the
-    // pointer, not the item's middle, as the item is held wherever it was grabbed.
-    landAt: (x, y, cells, _at, from) => {
+    // The slot the pointer is nearest, within a slot's size; farther away, none: an item of the build
+    // is sold there, one dragged in isn't bought. By the pointer, not the item's middle, as the item
+    // is held wherever it was grabbed.
+    landAt: (x, y, cells) => {
       const d = cells.map((c, k) => (k === n ? Infinity : Math.hypot((x - c.x) / c.w - 0.5, (y - c.y) / c.h - 0.5)));
       const k = d.indexOf(Math.min(...d));
-      return d[k] < 1 ? k : from;
+      return d[k] < 1 ? k : null;
     },
     move: (from, to) => {
       if (from === n) {
@@ -355,6 +443,12 @@ export function useItemSlots(
       }
       change((xs) => swap(from, to).map((j) => xs[j]));
       onMove?.(from, to);
+    },
+    takeOut: (from, at) => {
+      const [id, b] = [items[from], order.box.current!.getBoundingClientRect()];
+      if (id != null && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+        setSold({ id, at: { left: at.left - b.left, top: at.top - b.top, width: at.width, height: at.height } });
+      sell(from);
     },
     makeWay: false,
     byPointer: true,
@@ -382,7 +476,7 @@ export function useItemSlots(
       },
       own,
     ),
-    className: `slot ${items[i] != null ? "filled" : ""} ${order.drag?.from === i ? "dragging" : ""} ${landing === i ? "landing" : ""} ${className}`,
+    className: `slot ${items[i] != null ? "filled" : ""} ${order.drag?.from === i ? `dragging ${order.drag.away ? "selling" : ""}` : ""} ${landing === i ? "landing" : ""} ${className}`,
     role: "button",
     tabIndex: 0,
   });
@@ -411,10 +505,21 @@ export function useItemSlots(
     </div>
   );
   const source = (id: number) => order.source((on) => setIncoming(on ? id : null));
-  const brought = incoming != null && (
-    <div className="slot filled dragging incoming" aria-hidden>
-      <ItemIcon id={incoming} />
-    </div>
+  // The item dragged in first, the box's child after the slots.
+  const more = (
+    <>
+      {incoming != null && (
+        <div className="slot filled dragging incoming" aria-hidden>
+          <ItemIcon id={incoming} />
+        </div>
+      )}
+      {vacated}
+      {sold && (
+        <div ref={fading} className="slot filled dragging selling sold" aria-hidden style={sold.at}>
+          <ItemIcon id={sold.id} />
+        </div>
+      )}
+    </>
   );
-  return { box: order.box, drag: order.drag, slot, remove, vacated, source, incoming: brought, bringing: incoming != null, focusLater: order.focusLater };
+  return { box: order.box, drag: order.drag, slot, remove, more, source, bringing: incoming != null, focusLater: order.focusLater };
 }

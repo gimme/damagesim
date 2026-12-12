@@ -1,5 +1,5 @@
 // The Items card: the build's six slots, and the bot lane quest's for boots, with the shop, drags
-// between slots, and undo.
+// between slots and out of them to sell, and undo.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { DATA } from "../data.ts";
@@ -28,8 +28,8 @@ export function ItemsPanel({ state, set, gold, sim, buildName }: { state: UIStat
     set((s) => withItems(s, buyItem(s.items, picking ?? 0, id)));
     setPicking(null);
   };
-  // Items are dragged between the slots and sold as in Item value's; the picker stays with what it
-  // was opened for.
+  // Items are dragged between the slots, and out of them to sell, as in Item value's; the picker
+  // stays with what it was opened for.
   const slots = useItemSlots(items, (fn) => set((s) => withItems(s, fn(s.items))), {
     onPick: hover.hide,
     onMove: (from, to) => setPicking((p) => (p === from ? to : p === to ? from : p)),
@@ -172,7 +172,7 @@ export function ItemsPanel({ state, set, gold, sim, buildName }: { state: UIStat
                 </div>
               );
             })}
-            {slots.vacated}
+            {slots.more}
           </div>
           {!bootsSlot && (
             <button ref={addButton} className="add-boots-slot" aria-label="Add an extra boots slot" title="Extra boots slot" onClick={addSlot}>

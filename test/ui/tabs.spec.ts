@@ -5,9 +5,10 @@
 // and another champion. The Result card compares them: a bar each, a click on its row opening its
 // build, the table under them until it's all shown, against the first build, a click in a column
 // opening its build, a fade where the columns scroll; or, the comparison turned off, the one on
-// screen alone. A build alone has its tab, to name.
+// screen alone. A bar's row, or a column by its header, dragged to another place moves its build as
+// its tab's drag does. A build alone has its tab, to name.
 
-import { test, expect, num, pageAddressOf, texts, type UI } from "./ui.ts";
+import { test, expect, attrs, num, pageAddressOf, texts, type UI } from "./ui.ts";
 
 const bar = (ui: UI) => ui.page.getByRole("group", { name: "Builds" });
 const tab = (ui: UI, name: string) => bar(ui).getByRole("button", { name, exact: true });
@@ -437,6 +438,115 @@ test("compared: over each bar its build's total, duration, DPS and gold, and at 
       await expect(card.locator(".compare-head")).toHaveCount(0);
       await expect(card.getByText(/^1,400 HP/)).toHaveText(/^1,400 HP · overkill [\d,]+$/);
     },
+  );
+});
+
+test("compared: a bar's row dragged up or down, or a column by its header to a side, moves its build among the others", async ({ ui }) => {
+  const { page, step } = ui;
+  const card = ui.card("Result");
+  const table = card.getByRole("table", { name: "Compared builds" });
+  const rows = card.locator(".compare-bar");
+  const heads = table.getByRole("columnheader");
+  /** The builds in the bars' order and in the columns', which are the tabs'. */
+  const orders = async () => [await attrs(rows, "aria-label"), (await texts(heads)).slice(1), (await tabs(ui)).map((t) => t.replace(" *", ""))];
+  const all = (order: string[]) => [order, order, order];
+  /** The scale's end, under the last bar. */
+  const scale = (name: string) => card.getByRole("group", { name }).getByText(/^[\d,]+ HP$/);
+  const middle = async (name: string) => {
+    const b = (await card.getByRole("group", { name }).boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+
+  await step(
+    "three builds, Build 2 on screen: the scale under the last bar, Boots'",
+    () => ui.open(pageAddressOf({}, [{}, { items: [6655, 3020, 3089, null, null, null] }, { items: [3020, null, null, null, null, null], name: "Boots" }], 1)),
+    async () => {
+      expect(await orders()).toEqual(all(["Build 1", "Build 2", "Boots"]));
+      await expect(scale("Boots")).toHaveCount(1);
+    },
+  );
+  await step(
+    "Boots' row dragged up over Build 2's: lifted, Build 2's making way under it, the scale's now, and no tooltip; let go, second, its column and its tab too",
+    async () =>
+      ui.drag(rows.nth(2), await middle("Build 2"), async () => {
+        await expect(rows.nth(2)).toHaveClass(/dragging/);
+        const [boots, two] = [(await rows.nth(2).boundingBox())!, (await rows.nth(1).boundingBox())!];
+        expect(two.y).toBeGreaterThan(boots.y + boots.height / 2);
+        await expect(scale("Build 2")).toHaveCount(1);
+        await expect(scale("Boots")).toHaveCount(0);
+        await expect(ui.tooltip).toHaveCount(0);
+        expect(await orders()).toEqual(all(["Build 1", "Build 2", "Boots"]));
+      }),
+    async () => {
+      expect(await orders()).toEqual(all(["Build 1", "Boots", "Build 2"]));
+      // Build 2 still on screen: the drag's end isn't a click on Boots' row.
+      expect(await tabs(ui)).toEqual(["Build 1", "Boots", "Build 2 *"]);
+      await expect(scale("Build 2")).toHaveCount(1);
+      await expect(card.locator(".dragging")).toHaveCount(0);
+    },
+  );
+  await step(
+    "Build 1's column dragged by its header past Boots': its cells with it, lifted, Boots' making way to its left; let go, second",
+    async () => {
+      const [from, to] = [(await heads.nth(1).boundingBox())!, (await heads.nth(2).boundingBox())!];
+      await ui.drag(heads.nth(1), { x: to.x + to.width * 0.6, y: to.y + to.height / 2 }, async () => {
+        await expect(table.locator("thead th.dragging")).toHaveCount(1);
+        // The three rows shown.
+        await expect(table.locator("td.dragging")).toHaveCount(3);
+        const [head, cell, boots] = [
+          (await heads.nth(1).boundingBox())!,
+          (await table.locator("td.dragging").last().boundingBox())!,
+          (await heads.nth(2).boundingBox())!,
+        ];
+        // Held by its middle.
+        expect(Math.abs(head.x + head.width / 2 - (to.x + to.width * 0.6))).toBeLessThan(1);
+        expect(Math.abs(cell.x - head.x)).toBeLessThan(1);
+        expect(Math.abs(boots.x - from.x)).toBeLessThan(1);
+      });
+    },
+    async () => {
+      expect(await orders()).toEqual(all(["Boots", "Build 1", "Build 2"]));
+      expect(await tabs(ui)).toEqual(["Boots", "Build 1", "Build 2 *"]);
+      await expect(card.locator(".dragging")).toHaveCount(0);
+      // Against the first build, now Boots: its column has no difference, Build 1's is more.
+      const totals = table.locator("tr").filter({ has: page.getByRole("rowheader", { name: "Total damage", exact: true }) });
+      await expect(totals.getByRole("cell").nth(0)).not.toContainText(/[+−]/);
+      await expect(totals.getByRole("cell").nth(1)).toContainText("+");
+    },
+  );
+  await step(
+    "Build 2's column dragged first, then Escape, nothing focused: back where it was",
+    async () => {
+      const to = (await heads.nth(1).boundingBox())!;
+      await ui.drag(heads.nth(3), { x: to.x + 10, y: to.y + to.height / 2 }, async () => {
+        const [two, boots] = [(await heads.nth(3).boundingBox())!, (await heads.nth(1).boundingBox())!];
+        expect(boots.x).toBeGreaterThan(two.x + two.width / 2);
+        await page.keyboard.press("Escape");
+      });
+    },
+    async () => {
+      expect(await orders()).toEqual(all(["Boots", "Build 1", "Build 2"]));
+      await expect(card.locator(".dragging")).toHaveCount(0);
+    },
+  );
+  await step(
+    "Build 2's row, the one on screen's, dragged first: first, still on screen, through a reload",
+    async () => {
+      const first = (await rows.nth(0).boundingBox())!;
+      await ui.drag(rows.nth(2), { x: first.x + first.width / 2, y: first.y + 4 });
+      await ui.settle();
+      expect(await tabs(ui)).toEqual(["Build 2 *", "Boots", "Build 1"]);
+      await page.reload();
+    },
+    async () => {
+      expect(await orders()).toEqual(all(["Build 2", "Boots", "Build 1"]));
+      expect(await tabs(ui)).toEqual(["Build 2 *", "Boots", "Build 1"]);
+    },
+  );
+  await step(
+    "a click on Build 1's column header still opens it",
+    () => heads.nth(3).click(),
+    async () => expect(await tabs(ui)).toEqual(["Build 2", "Boots", "Build 1 *"]),
   );
 });
 

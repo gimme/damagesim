@@ -1,9 +1,10 @@
 // A phone: one column that fits the screen, the shards inside their column, Item value's phone layout
 // and its tapped cards, a row's item bought or excluded from its card and a set's excluded from its
-// own, a finger held on an item for its card, and a step dragged by a finger.
+// own, a finger held on an item for its card, an item dragged out of the slots by a finger to sell
+// it, and a step dragged by one; the compared builds' rows and columns, which a finger scrolls by.
 
 import type { Locator } from "@playwright/test";
-import { test, expect, type UI } from "./ui.ts";
+import { test, expect, pageAddressOf, type UI } from "./ui.ts";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, itemValue: true });
 
@@ -186,6 +187,23 @@ test("phone width", async ({ ui }) => {
     },
   );
 
+  await step(
+    "a finger drags slot 1's item out of the slots: marked as sold; let go there, sold",
+    async () => {
+      const m = await middle(slot);
+      await f.down(m.x, m.y);
+      await f.move(m.x, m.y, m.x + 30, m.y + 140);
+      await ui.settle();
+      await expect(slot).toHaveClass(/dragging selling/);
+      expect((await ui.state()).items[0]).not.toBeNull();
+      await f.up();
+    },
+    async () => {
+      expect((await ui.state()).items[0]).toBeNull();
+      await expect(ui.card("Items").locator(".slot.sold, .slot.dragging")).toHaveCount(0);
+    },
+  );
+
   const chips = ui.card("Combo").getByRole("listitem");
   await step(
     "a finger drags step 1 after step 3",
@@ -208,4 +226,32 @@ test("phone width", async ({ ui }) => {
       await fits();
     },
   );
+});
+
+test("a finger on the compared builds' rows and columns doesn't drag them", async ({ ui }) => {
+  const { page, step } = ui;
+  const card = ui.card("Result");
+  const names = () =>
+    page
+      .getByRole("group", { name: "Builds" })
+      .locator("button[aria-pressed]")
+      .evaluateAll((els) => els.map((e) => e.textContent));
+  const f = await finger(ui);
+  await step("two builds", () => ui.open(pageAddressOf({}, [{}, { items: [3020, null, null, null, null, null], name: "Boots" }])));
+  for (const [what, part, dx, dy] of [
+    ["Boots' row, up", card.locator(".compare-bar").nth(1).locator(".compare-head"), 0, -70],
+    ["Boots' column's header, to the left", card.getByRole("columnheader", { name: "Boots" }), -90, 0],
+  ] as const)
+    await step(
+      `a finger on ${what}: nothing picked up, the builds as they were`,
+      async () => {
+        const m = await middle(part);
+        await f.down(m.x, m.y);
+        await f.move(m.x, m.y, m.x + dx, m.y + dy);
+        await ui.settle();
+        await expect(card.locator(".dragging")).toHaveCount(0);
+        await f.up();
+      },
+      async () => expect(await names()).toEqual(["Build 1", "Boots"]),
+    );
 });

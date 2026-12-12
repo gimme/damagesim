@@ -688,6 +688,42 @@ a.picker-option {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* An item dragged out of the slots, sold when let go: red-edged, its icon greyed, tagged Sell over its
+   top edge, clear of the pointer and of a finger */
+.slot.selling {
+  border-color: var(--critical);
+  box-shadow:
+    0 0 0 1px var(--critical),
+    var(--shadow);
+  opacity: 1;
+}
+.slot.dragging.selling .icon,
+.slot.dragging.selling img {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.slot.selling::after {
+  content: "Sell";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -55%;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--critical);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+}
+/* Sold by its drag: fading away where it was let go, over the slots */
+.slot.sold {
+  position: absolute;
+  z-index: 3;
+  aspect-ratio: auto;
+  pointer-events: none;
+}
 /* An item dragged in to buy, from Item value's rankings: in the first slot's place, over the slots,
    following the pointer by its transform */
 .slot.incoming {
@@ -984,7 +1020,8 @@ input.combo-text {
 /* The builds compared, in the Result card (compare.tsx): a health bar each, the one on screen's
    tinted, another's row shaded under the pointer, all of it to click; then the table: the rows'
    names as they were in the corner, staying as its columns, as wide each, scroll under them; the
-   one on screen's tinted, another's under the pointer shaded. */
+   one on screen's tinted, another's under the pointer shaded. A row, or a column by its header, is
+   dragged to another place: lifted over the others, opaque, edged in the accent. */
 .compare-fold {
   display: inline-flex;
   align-items: center;
@@ -1010,12 +1047,28 @@ input.combo-text {
   padding: 5px 8px 6px;
   border-radius: 8px;
   cursor: pointer;
-  /* A tap on a row doesn't flash it */
+  /* A tap on a row doesn't flash it, a drag doesn't mark its text */
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .compare-bar.on {
   background: var(--accent-wash);
   cursor: auto;
+}
+.compare-bar.dragging {
+  z-index: 2;
+  box-shadow:
+    0 0 0 1px var(--accent),
+    var(--shadow);
+  cursor: grabbing;
+  will-change: transform;
+}
+.compare-bar.dragging:not(.on) {
+  background: var(--surface-2);
+}
+.compare-bar.on.dragging {
+  background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--surface);
 }
 @media (hover: hover) {
   .compare-bar:not(.on):hover {
@@ -1118,12 +1171,13 @@ input.combo-text {
 .compare-table col.names {
   width: var(--names);
 }
-/* The row's name stays as the columns scroll under it, the corner over them too */
+/* The row's name stays as the columns scroll under it, the corner over them too, and over a column
+   dragged or gliding to its place */
 .compare-table table.data th[scope="row"],
 .compare-table thead th:first-child {
   position: sticky;
   left: 0;
-  z-index: 1;
+  z-index: 3;
   background: var(--surface);
 }
 .compare-table table.data th[scope="row"] {
@@ -1139,6 +1193,39 @@ input.combo-text {
   color: var(--text-primary);
   white-space: normal;
   vertical-align: bottom;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* A dragged column's cells: over the others', which show through none of them, the rows' lines its own */
+.compare-table .dragging {
+  z-index: 1;
+  box-shadow:
+    inset 1px 0 var(--accent),
+    inset -1px 0 var(--accent),
+    inset 0 -1px var(--grid);
+  cursor: grabbing;
+}
+.compare-table .pick.dragging {
+  background: var(--surface-2);
+}
+.compare-table td.dragging {
+  position: relative;
+}
+.compare-table thead th.dragging {
+  box-shadow:
+    inset 1px 0 var(--accent),
+    inset -1px 0 var(--accent),
+    inset 0 1px var(--accent),
+    inset 0 -1px var(--grid);
+}
+.compare-table tbody tr:last-child td.dragging {
+  box-shadow:
+    inset 1px 0 var(--accent),
+    inset -1px 0 var(--accent),
+    inset 0 -1px var(--accent);
+}
+.compare-table .on.dragging {
+  background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--surface);
 }
 .compare-table th.on,
 .compare-table td.on {

@@ -22,7 +22,7 @@ import {
 import { DATA } from "../data.ts";
 import { BootsGlyph, Icon, ItemIcon, sourceMark } from "./icons.tsx";
 import { ItemTip, useHoverCard } from "./hover.tsx";
-import { useItemSlots } from "./drag.tsx";
+import { notByFinger, useItemSlots } from "./drag.tsx";
 import { Card, Chevron, fmt } from "./common.tsx";
 import { GoldScatter, useTooltip, type GoldPoint } from "./charts.tsx";
 import { CountPicker, Excluded, SetItems, setKey, setList, setName } from "./item-sets.tsx";
@@ -340,10 +340,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   const slots = useItemSlots(state.items, (fn) => set((s) => bought(s, fn(s.items))), { onPick: hover.hide, onSell: hover.hide });
   // A row's item, or a set's, dragged onto a slot is bought there alone; with a mouse or a pen, as a
   // finger on a row scrolls the list or opens its card.
-  const dragOut = (id: number) => {
-    const own = slots.source(id);
-    return { ...own, onPointerDown: (e: PointerEvent<HTMLElement>) => e.pointerType !== "touch" && own.onPointerDown(e) };
-  };
+  const dragOut = (id: number) => notByFinger(slots.source(id));
 
   const slotLabel = (r: Row) => {
     // The item ranked in place of, and the build's items the row's is built from.
@@ -380,8 +377,9 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
       }
     >
       {/* The slot being ranked, picked from the build's slots, which are also the build's inventory:
-          an item is dragged to another slot, and sold with its ✕. A set fills the empty ones, an item
-          of it built from one of the build's in that one's place; a slot picked then ranks one item for it. */}
+          an item is dragged to another slot, and sold with its ✕ or dragged out of them. A set fills
+          the empty ones, an item of it built from one of the build's in that one's place; a slot
+          picked then ranks one item for it. */}
       <div className="iv-for">
         <div
           className="slots compact"
@@ -427,8 +425,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
               </div>
             );
           })}
-          {slots.incoming}
-          {slots.vacated}
+          {slots.more}
         </div>
         <div className="iv-caption small secondary">
           {count > 1 ? (

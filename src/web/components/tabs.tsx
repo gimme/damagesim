@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, ty
 import { DATA } from "../data.ts";
 import { resetState, settled, withQuestBoots, type UIState } from "../state.ts";
 import { addTab, closeTab, moveTab, renameTab, selectTab, setOwnCombos, single, track, withBuild, type Page } from "../tabs.ts";
-import { landInLines, useDragOrder } from "./drag.tsx";
+import { landInLines, movedTo, useDragOrder } from "./drag.tsx";
 
 /** The page's builds and what they share, for the top bar, the cards and the address. */
 export interface Tabs {
@@ -115,11 +115,7 @@ export function BuildTabs({ tabs }: { tabs: Tabs }) {
   const [renaming, setRenaming] = useState<number | null>(null);
   const order = useDragOrder({
     count: page.builds.length,
-    arrange: (from, to) => {
-      const at = page.builds.map((_, j) => j);
-      at.splice(to, 0, ...at.splice(from, 1));
-      return at;
-    },
+    arrange: (from, to) => movedTo(page.builds.length, from, to),
     landAt: landInLines,
     move: tabs.move,
   });

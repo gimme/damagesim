@@ -2,9 +2,11 @@
 // tinted, a click anywhere on another's row opening it, over each its total, duration, DPS and gold,
 // and at the row's end its kill and overkill; then a table of their items and keystones,
 // totals, time to kill, gold and damage by source, each against the first build, its top rows until
-// it's shown all, its columns as wide each and a click on one opening its build. What the builds
-// share (the champion, the target…) is the screen's, so they're all against one target. Folded (the
-// page's, see encodePage), the card has the build on screen alone.
+// it's shown all, its columns as wide each and a click on one opening its build. A bar's row dragged
+// up or down, or a column by its header to a side, moves its build among the others, its tab with
+// it: the others make way, as the tabs do. What the builds share (the champion, the target…) is the
+// screen's, so they're all against one target. Folded (the page's, see encodePage), the card has the
+// build on screen alone.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DATA } from "../data.ts";
@@ -16,6 +18,7 @@ import { simulate, type SimResult } from "../../engine/sim.ts";
 import type { RunePage } from "../../engine/rune-page.ts";
 import { withBuild } from "../tabs.ts";
 import type { Tabs } from "./tabs.tsx";
+import { landInColumn, landInLines, movedTo, notByFinger, useDragOrder } from "./drag.tsx";
 
 /** The table's rows shown until all are: the top ones, fading. */
 const PEEK = 3;
@@ -106,10 +109,30 @@ export function Compared({
       else was.most = Math.max(was.most, s.damage);
     }
   const dealt = (c: Column, key: string) => c.result?.bySource.find((s) => `${s.source}|${s.label}` === key)?.damage;
-  /** A column's cell's props: the one on screen tinted, another's shaded under the mouse and opened by a click (see the table's handlers); figures right-aligned ("r"), its name and its items to the left as the rows' names are. */
+  // A build is dragged to another place among them, as its tab is: its bar's row up or down, the
+  // others making way, or its column by its header, the column's cells with it. With a mouse or a
+  // pen: a finger on them scrolls the page or the table, and drags the tabs.
+  const n = columns.length;
+  const bars = useDragOrder({ count: n, arrange: (from, to) => movedTo(n, from, to), landAt: landInColumn, move: tabs.move, along: "y" });
+  // The scale goes under the bar laid out last, a dragged one's while it's there.
+  const lowest = bars.drag ? movedTo(n, bars.drag.from, bars.drag.to)[n - 1] : n - 1;
+  // The header's cells: the corner over the rows' names first, which stays (over the columns scrolled
+  // under it, so they land among themselves), then a build's each.
+  const table = useRef<HTMLTableElement>(null);
+  const heads = useDragOrder<HTMLTableRowElement>({
+    count: n + 1,
+    arrange: (from, to) => movedTo(n + 1, from, to),
+    landAt: (x, y, cells, at) => 1 + landInLines(x, y, cells.slice(1), at - 1),
+    move: (from, to) => tabs.move(from - 1, to - 1),
+    makeWay: "shift",
+    along: "x",
+    movable: (i) => i > 0,
+    withIt: (i) => table.current!.querySelectorAll<HTMLElement>(`td[data-col="${i - 1}"]`),
+  });
+  /** A column's cell's props: the one on screen tinted, another's shaded under the mouse and opened by a click (see the table's handlers), a dragged one's lifted; figures right-aligned ("r"), its name and its items to the left as the rows' names are. */
   const col = (c: Column, i: number, className = "") => ({
     "data-col": i,
-    className: `${className}${c.on ? " on" : " pick"}${hot === i ? " hot" : ""}`.trim(),
+    className: `${className}${c.on ? " on" : " pick"}${hot === i ? " hot" : ""}${heads.drag?.from === i + 1 ? " dragging" : ""}`.trim(),
   });
   /** The column of what's under the pointer, none on the rows' names. */
   const at = (e: { target: EventTarget }) => {
@@ -194,12 +217,19 @@ export function Compared({
   ];
   return (
     <div className="stack" style={{ gap: 10, marginTop: 14 }}>
-      <div className="compare-bars">
+      <div ref={bars.box} className="compare-bars">
         {columns.map((c, i) => (
           // The whole row opens its build, its name the keys' way to: the button's click is the row's.
-          <div key={c.id} className={`compare-bar${c.on ? " on" : ""}`} role="group" aria-label={c.name} onClick={c.on ? undefined : () => tabs.select(i)}>
+          <div
+            key={c.id}
+            className={`compare-bar${c.on ? " on" : ""}${bars.drag?.from === i ? " dragging" : ""}`}
+            role="group"
+            aria-label={c.name}
+            {...notByFinger(bars.item(i))}
+            onClick={c.on ? undefined : () => tabs.select(i)}
+          >
             <div className="row compare-head">
-              <button className="compare-name" aria-pressed={c.on} title={c.on ? "On screen" : `Open ${c.name}`}>
+              <button className="compare-name" aria-pressed={c.on} title={`${c.on ? "On screen" : `Open ${c.name}`}; drag its row to move it`}>
                 {c.name}
               </button>
               {c.result && (
@@ -223,7 +253,7 @@ export function Compared({
                 startHp={c.result.target.startHp}
                 champion={c.result.champion.id}
                 executes={c.result.executeLines}
-                axis={i === columns.length - 1}
+                axis={i === lowest}
                 overkill={false}
               />
             ) : (
@@ -236,6 +266,7 @@ export function Compared({
       <div className={`compare-scroll${more.left ? " more-left" : ""}${more.right ? " more-right" : ""}`}>
         <div ref={scroller} className="table-scroll compare-table" onScroll={measure}>
           <table
+            ref={table}
             className="data"
             aria-label="Compared builds"
             style={{ "--builds": columns.length } as CSSProperties}
@@ -253,10 +284,15 @@ export function Compared({
               ))}
             </colgroup>
             <thead>
-              <tr>
+              <tr ref={heads.box}>
                 <th />
                 {columns.map((c, i) => (
-                  <th key={c.id} {...col(c, i)} title={c.on ? undefined : `Open ${c.name}`}>
+                  <th
+                    key={c.id}
+                    {...col(c, i)}
+                    {...notByFinger(heads.item(i + 1))}
+                    title={`${c.on ? "On screen" : `Open ${c.name}`}; drag it to move its column`}
+                  >
                     {c.name}
                   </th>
                 ))}
