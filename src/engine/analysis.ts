@@ -700,7 +700,7 @@ export interface ItemSet extends GainParts {
 export type GainParts = ReturnType<typeof gainParts>;
 
 export interface ItemSetOptions {
-  /** How many items each set adds. */
+  /** How many items each set adds: fewer, where no set of as many has each of its items adding (see searchItemSets). */
   size: number;
   /** The items to choose from (by default the legendaries and boots, defaultCandidates). */
   candidates?: (number | string)[];
@@ -714,8 +714,6 @@ export interface ItemSetOptions {
   limit?: number;
   /** Whether a set has its items' actives used where the combo has no steps for them (true), or only by the combo's own steps. */
   actives?: boolean;
-  /** An item the sets are filled with where no candidate adds anything to them: Boots, for the boots slot. None by default, and no sets there. */
-  filler?: number | string;
 }
 
 /** Progress, in simulations: those run, and a guess at how many the search takes in all (the buy order's aside), which can go up as well as down. */
@@ -815,12 +813,12 @@ const LIST_SWAPS = 5;
  * set's to name (actives), not the search's to place again: two actives of a set go where each would
  * alone. None with `actives` false.
  *
- * No set at all, where none of `size` items has each of them adding: the bot lane quest's boots slot
- * takes only a pair of boots, and a build of seven from nothing has none where no pair adds damage
- * (on a target without magic resist, Sorcerer's Shoes don't). `most` is how many items the largest
- * sets have in which each adds: 6 there. With a `filler`, the sets kept of a size no candidate adds
- * anything to are each filled with it instead, where it can be bought: Boots, the pair every other
- * is built from and the least a pair costs, for that slot: the best sets of 6, and Boots.
+ * Sets of fewer items than `size`, where none of as many has each of them adding: of as many as
+ * there are such sets of, the search ending at the first size it finds none of. The bot lane quest's
+ * boots slot takes only a pair of boots, and no pair adds damage on a target without magic resist
+ * (Sorcerer's Shoes neither): a build of seven from nothing is the best sets of six there, the same a
+ * search for six finds, as for any size from theirs to the one asked for. None where no item adds
+ * anything.
  *
  * With `metric` "dps" the same search is for damage per second: what a set adds, alone or to another,
  * is what it adds to that, in all and per gold, so an item that only makes the combo shorter (attack
@@ -832,7 +830,7 @@ export function* searchItemSets(
   data: GameData,
   base: Scenario,
   opts: ItemSetOptions,
-): Generator<SearchProgress, { base: Summary; sets: ItemSet[]; evaluated: number; most: number }> {
+): Generator<SearchProgress, { base: Summary; sets: ItemSet[]; evaluated: number }> {
   const beam = opts.beam ?? 6;
   const fits = opts.fits ?? ((items: ItemData[]) => items.length <= 6);
   const steps = stepsOf(base);
@@ -842,7 +840,6 @@ export function* searchItemSets(
   type Node = { added: ItemData[]; replaced: ItemData[]; build: ItemData[]; gold: number; r?: SimResult; gain: number; perGold: number };
   const root: Node = { added: [], replaced: [], build: (base.items ?? []).map((q) => findItem(data, q)), gold: 0, r: baseRes, gain: 0, perGold: 0 };
   const candidates = opts.candidates ? opts.candidates.map((q) => findItem(data, q)) : defaultCandidates(data, base);
-  const filler = opts.filler != null ? findItem(data, opts.filler) : null;
 
   /** The set with one more item, as the shop buys it; null where it can't be bought. */
   const buy = (n: Node | null, it: ItemData): Node | null => {
@@ -940,7 +937,6 @@ export function* searchItemSets(
   };
   let kept = [root];
   let found: Node[] = [];
-  let most = 0;
   for (let size = 1; size <= opts.size; size++) {
     const leads = best(kept, 1);
     const tries = leads.flatMap((from) => idle.map((it) => ({ from, it, set: buy(from, it) })));
@@ -949,8 +945,8 @@ export function* searchItemSets(
     // damage wakes, alone, or after that with its set among those kept: one that adds a little to the
     // best sets, as many do, isn't tried with the others but again with the next size's best.
     const none = new Set(tries.filter((t) => t.set && totals.get(keyOf(t.set.build))! - value(t.from.r!) <= 0.5).map((t) => t.set));
-    found = fresh.filter((n) => !none.has(n));
-    const keep = new Set(size === 1 ? found : leading(found));
+    const larger = fresh.filter((n) => !none.has(n));
+    const keep = new Set(size === 1 ? larger : leading(larger));
     const wakes = new Set(tries.filter((t) => t.set && keep.has(t.set)).map((t) => t.it));
     const woke = idle.filter((it) => wakes.has(it));
     if (woke.length) {
@@ -961,15 +957,11 @@ export function* searchItemSets(
         kept.flatMap((n) => woke.map((it) => buy(n, it))),
         after(size),
       );
-      found.push(...more);
+      larger.push(...more);
     }
-    if (found.length) most = size;
-    // No candidate adds anything to the sets kept: each with the filler, where there's one to buy.
-    else if (filler)
-      found = yield* run(
-        kept.map((n) => buy(n, filler)),
-        after(size),
-      );
+    // No set of this many in which each item adds: those of the size before are the largest there are.
+    if (!larger.length) break;
+    found = larger;
     kept = leading(found);
   }
   /** A set with each of its items swapped for each of `items`: the sets one item from it. */
@@ -1064,7 +1056,7 @@ export function* searchItemSets(
       ...(n.r!.killTime !== undefined ? { killTime: round(n.r!.killTime, 2) } : {}),
     };
   });
-  return { base: summarize(baseRes, "current build"), sets, evaluated: done + ordering, most };
+  return { base: summarize(baseRes, "current build"), sets, evaluated: done + ordering };
 }
 
 /** The `n` best by damage and the `n` best per gold (or by one of them), by damage. */

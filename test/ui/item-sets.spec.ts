@@ -5,9 +5,9 @@
 // shop), to one at least; a sale leaves it. The count is the build's, in its address, and undo and
 // redo in Items carry it with the items. A set can be of more items than the empty slots, as many as
 // it buys in place of the build's components. While sets are searched for, the list's skeleton where
-// the last sets were of another size; a count gone back to has its sets at once. A set that fills the
-// empty boots slot has plain Boots there where no pair adds anything; and where there's no set of as
-// many items, the card says so, the largest there are a click away.
+// the last sets were of another size; a count gone back to has its sets at once. The sets are of as
+// many items as each add, fewer than the count where the boots slot's pair would add nothing; where
+// no item adds anything, the card says so.
 
 import { test, expect, attrs, holdAnswers, jobsSent, num, texts, watchWorker, DATA, type UI } from "./ui.ts";
 import type { Locator } from "@playwright/test";
@@ -293,72 +293,91 @@ test("sets awaited: the list's skeleton, not the last sets, of another size; a c
   });
 });
 
-test("a set that fills the empty boots slot has plain Boots there where no pair adds anything; where there's no set of as many items, the card says so", async ({
+test("sets of as many items as each add, fewer than asked for where the boots slot's pair would add nothing; where no item adds anything, the card says so", async ({
   ui,
 }) => {
-  const { step } = ui;
+  const { page, step } = ui;
   const { card, rows, items, names, picker, caption } = parts(ui);
   const count = (n: number) => picker.getByRole("button", { name: String(n), exact: true });
   const value = card.getByRole("group", { name: "Value in" });
   const none = card.locator(".iv-none");
-  // Five items, a slot and the boots slot, on a target with no magic resist: no pair of boots adds
-  // damage there, Sorcerer's Shoes' magic penetration neither, and a set of 2 has a pair. Berserker's
-  // Greaves add DPS, the second attack sooner.
-  const page = {
-    combo: "E Q W R AA AA",
-    next: 2,
-    target: { mode: "custom", base: { hp: 2000, armor: 0, mr: 0 }, bonus: { hp: 0, armor: 0, mr: 0 } },
+  const BOOTS = Object.values(DATA.items)
+    .filter((i) => i.tags.includes("Boots"))
+    .map((i) => i.name);
+  await page.addInitScript(watchWorker);
+  // Three items, three slots and the boots slot, on a target with no magic resist: no pair of boots
+  // adds damage there, Sorcerer's Shoes' magic penetration neither, and a set of 4 has a pair.
+  // Berserker's Greaves add DPS, the second attack sooner.
+  const bare = { mode: "custom", base: { hp: 2000, armor: 0, mr: 0 }, bonus: { hp: 0, armor: 0, mr: 0 } };
+  let threes: string[][] = [];
+  const listed = async () => {
+    const sets: string[][] = [];
+    for (let i = 0; i < (await rows.count()); i++) sets.push(await names(rows.nth(i)));
+    return sets;
   };
-  let top: string[] = [];
   await step(
-    "load at 2 items, a slot and the boots slot empty: the best items for the slot, each with plain Boots",
-    () => ui.open({ ...page, items: [6655, 3089, 4645, 3135, 3157, null, null] }),
+    "load at 4 items: the best sets of 3, the slots' own, none with a pair of boots",
+    () => ui.open({ items: [6655, 3089, 4645, null, null, null, null], combo: "E Q W R AA AA", next: 4, target: bare }),
     async () => {
-      await expect(count(2)).toHaveAttribute("aria-pressed", "true");
+      await expect(count(4)).toHaveAttribute("aria-pressed", "true");
+      await expect(caption).toHaveText("Next 4 items");
       await expect(none).toHaveCount(0);
-      const shown = await rows.count();
-      expect(shown).toBeGreaterThan(1);
-      for (let i = 0; i < shown; i++) expect((await names(rows.nth(i)))[1]).toBe("Boots");
-      top = await names(rows.first());
+      threes = await listed();
+      expect(threes.length).toBeGreaterThan(1);
+      for (const set of threes) expect(set.filter((n) => !BOOTS.includes(n))).toHaveLength(3);
+      for (const set of threes) expect(set).toHaveLength(3);
     },
   );
   await step(
-    "DPS: a pair that adds it in the boots slot, for its attack speed",
-    () => value.getByRole("button", { name: "DPS" }).click(),
+    "3 items: the same sets, which the search for 4 found; nothing searched for",
     async () => {
-      expect(await names(rows.first())).toContain("Berserker's Greaves");
-      expect(await names(rows.first())).not.toContain("Boots");
+      const ran = await jobsSent(page);
+      await count(3).click();
+      await ui.settle();
+      expect(await jobsSent(page)).toBe(ran);
+    },
+    async () => expect(await listed()).toEqual(threes),
+  );
+  await step(
+    "4 items in DPS: sets of 4, a pair of boots in each, for its attack speed",
+    async () => {
+      await count(4).click();
+      await value.getByRole("button", { name: "DPS" }).click();
+    },
+    async () => {
+      const fours = await listed();
+      expect(fours.length).toBeGreaterThan(0);
+      for (const set of fours) expect(set.filter((n) => BOOTS.includes(n))).toHaveLength(1);
+      for (const set of fours) expect(set).toHaveLength(4);
+      expect(fours[0]).toContain("Berserker's Greaves");
     },
   );
   await step(
-    "Damage again, and a click on the top set: its item in the slot, Boots in the boots slot",
+    "Damage again, and a click on the top set: its 3 bought, the boots slot left, ranked next",
     async () => {
       await value.getByRole("button", { name: "Damage" }).click();
       await ui.settle();
       await rows.first().locator(".iv-track").click();
     },
-    // By the page's address: Items names the boots slot's item another way than the others'.
-    async () => expect((await ui.state()).items.slice(5).map((x) => x && DATA.items[x].name)).toEqual(top),
-  );
-  // Boots in the boots slot: a set of 2 has a pair in their place, and none adds anything.
-  await step(
-    "load with Boots in the boots slot, at 2 items: no set of 2 in which each adds, and the card says so",
-    () => ui.open({ ...page, items: [6655, 3089, 4645, 3135, 3157, null, 1001] }),
     async () => {
-      await expect(count(2)).toHaveAttribute("aria-pressed", "true");
-      await expect(rows).toHaveCount(0);
-      await expect(none).toContainText("No set of 2 items in which each adds damage: the largest is of one.");
+      const bought = (await ui.state()).items.map((x) => x && DATA.items[x].name);
+      expect([...bought.slice(3, 6)].sort()).toEqual([...threes[0]].sort());
+      expect(bought[6]).toBeNull();
+      await expect(count(1)).toHaveAttribute("aria-pressed", "true");
+      await expect(caption).toHaveText("Boots");
     },
   );
+  // A combo of no steps, and no active cast: nothing for an item to add to.
   await step(
-    "Rank one item: the next item, ranked",
-    () => none.getByRole("button", { name: "Rank one item" }).click(),
+    "load with no combo and the actives off: no item adds anything, and the card says so, for one item and for 3",
+    () => ui.open({ combo: "", settings: { actives: false } }),
     async () => {
-      await expect(count(1)).toHaveAttribute("aria-pressed", "true");
-      await expect(caption).toHaveText("Next item");
-      await expect(none).toHaveCount(0);
-      expect(await rows.count()).toBeGreaterThan(0);
-      await expect(items(rows.first())).toHaveCount(1);
+      await expect(rows).toHaveCount(0);
+      await expect(none).toHaveText("No item adds any damage here.");
+      await count(3).click();
+      await ui.settle();
+      await expect(rows).toHaveCount(0);
+      await expect(none).toHaveText("No item adds any damage here.");
     },
   );
 });

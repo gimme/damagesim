@@ -1140,7 +1140,7 @@ test("item sets: an item that adds nothing alone, tried with the best sets until
   assert.ok(threes.every((s) => !names(s).includes("Boots of Swiftness")));
 });
 
-test("item sets: none where no set of as many has each item adding, and how many the largest have; filled with the filler instead, where there's one: Boots for the boots slot, on a target without magic resist", () => {
+test("item sets: of as many items as each add, where that's fewer than asked for, as a search for as many finds them: the boots slot's pair, on a target without magic resist", () => {
   // A slot and the boots slot: a set of two has a pair of boots. Sorcerer's Shoes add their magic
   // penetration's worth, and nothing on a target with no magic resist, as Boots of Swiftness do on any.
   const base = { champion: "Ahri", level: 11, combo: "E Q W R AA R" };
@@ -1148,30 +1148,26 @@ test("item sets: none where no set of as many has each item adding, and how many
   const fits = (b: ItemData[]) => b.length <= 2 && b.filter((it) => !it.tags.includes("Boots")).length <= 1;
   const names = (s: ItemSet) => s.items.map((x) => x.item);
   const resisting = rankItemSets(data, { ...base, target: { preset: "squishy" as const } }, { size: 2, candidates, fits });
-  assert.equal(resisting.most, 2);
   assert.ok(resisting.sets.length > 0);
-  assert.ok(resisting.sets.every((s) => names(s).includes("Sorcerer's Shoes")));
+  assert.ok(resisting.sets.every((s) => names(s).length === 2 && names(s).includes("Sorcerer's Shoes")));
+  // No pair adds anything: the sets of one, each item that adds damage.
   const target = { maxHp: 2000, armor: 0, mr: 0 };
   const bare = rankItemSets(data, { ...base, target }, { size: 2, candidates, fits });
-  assert.deepEqual(bare.sets, []);
-  assert.equal(bare.most, 1);
-  // With Boots to fill the sets with: each item that adds damage and Boots, for what the item adds
-  // alone and 300 gold more. The largest sets in which each adds are still of one.
-  const filled = rankItemSets(data, { ...base, target }, { size: 2, candidates, fits, filler: "Boots" });
-  const alone = rankItems(data, { ...base, target }, { candidates: ["Rabadon's Deathcap", "Shadowflame"] }).items;
-  assert.deepEqual(
-    filled.sets.map((s) => [names(s), s.gain, s.gold]),
-    alone.map((r) => [[r.item, "Boots"], r.gain, r.gold + 300]),
-  );
-  assert.equal(filled.most, 1);
-  // Not where a candidate adds: the pair that does.
-  assert.deepEqual(
-    rankItemSets(data, { ...base, target: { preset: "squishy" as const } }, { size: 2, candidates, fits, filler: "Boots" }).sets,
-    resisting.sets,
-  );
-  // Nothing at all adds to a combo of nothing, Boots neither.
-  const idle = rankItemSets(data, { ...base, combo: "", target: { preset: "squishy" as const } }, { size: 2, candidates, fits, filler: "Boots" });
-  assert.deepEqual([idle.sets, idle.most], [[], 0]);
+  const ones = rankItemSets(data, { ...base, target }, { size: 1, candidates, fits });
+  assert.deepEqual(bare.sets.map(names).sort(), [["Rabadon's Deathcap"], ["Shadowflame"]]);
+  assert.deepEqual(bare.sets, ones.sets);
+  assert.ok(bare.evaluated > ones.evaluated);
+  // None where nothing adds anything: a combo of nothing.
+  assert.deepEqual(rankItemSets(data, { ...base, combo: "", target }, { size: 2, candidates, fits }).sets, []);
+  // A build of seven from nothing, the seventh the boots slot's: the sets of six, the same a search
+  // for six finds, their order and their parts too.
+  const more = ["Luden's Echo", "Lich Bane", "Stormsurge", "Malignance", "Hextech Gunblade", "Void Staff", "Berserker's Greaves"];
+  const seven = { candidates: [...candidates, ...more], fits: (b: ItemData[]) => b.length <= 7 && b.filter((it) => !it.tags.includes("Boots")).length <= 6 };
+  const full = rankItemSets(data, { ...base, target }, { size: 7, ...seven });
+  assert.ok(full.sets.length > 0);
+  assert.ok(full.sets.every((s) => s.items.length === 6));
+  assert.deepEqual(full.sets, rankItemSets(data, { ...base, target }, { size: 6, ...seven }).sets);
+  assert.notDeepEqual(full.sets, rankItemSets(data, { ...base, target }, { size: 5, ...seven }).sets);
 });
 
 test("item sets: a build of the other kind than the best smaller sets': Yunara's AP items, behind her AD ones up to five and ahead at six", () => {

@@ -102,8 +102,8 @@ type Answer<J extends RankJob> = { key: string; job: J; result?: RankResult<J>; 
 
 /**
  * A job's result from the worker. A change to the job stops the run under way; the last result stays
- * meanwhile, stale, where it's of a job like the new one (`alike`: any, unless told; not sets of 4
- * while sets of 2 are searched for), and the new one runs `delay` ms after the job last changed, so
+ * meanwhile, stale, where it's of a job like the new one (`alike`: any, unless told; not sets for 4
+ * items while sets for 2 are searched for), and the new one runs `delay` ms after the job last changed, so
  * a run doesn't start on every keystroke. With no result to stand in there's none meanwhile, and the
  * job runs at once. `since` is when the wait for a result began (performance.now(), null when
  * there's none): the first run since the last result, so a job changed under way doesn't start it
@@ -112,9 +112,14 @@ type Answer<J extends RankJob> = { key: string; job: J; result?: RankResult<J>; 
  *
  * Results are remembered, by any user of this: a job that has run before (Item value back at a count
  * of items, a slot, a build's tab) has its result at once, in the render that asks for it, and isn't
- * run again.
+ * run again. Nor are the other jobs a result answers (`also`: a search for sets of 7 items that finds
+ * none of more than 6 is the search for 6's too).
  */
-export function useRanking<J extends RankJob>(job: J | null, delay: number, alike: (was: J, now: J) => boolean = () => true) {
+export function useRanking<J extends RankJob>(
+  job: J | null,
+  delay: number,
+  { alike = () => true, also }: { alike?: (was: J, now: J) => boolean; also?: (job: J, result: RankResult<J>) => J[] } = {},
+) {
   const key = useMemo(() => (job ? JSON.stringify(job) : null), [job]);
   const lane = useRef<Lane | null>(null);
   const [last, setLast] = useState<Answer<J> | null>(null);
@@ -155,6 +160,7 @@ export function useRanking<J extends RankJob>(job: J | null, delay: number, alik
             progress.current = { ...p, start, at, first };
           },
           result: (result) => {
+            for (const same of also?.(job, result) ?? []) remember(JSON.stringify(same), result);
             remember(key, result);
             done({ key, job, result });
           },

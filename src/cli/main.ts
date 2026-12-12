@@ -35,7 +35,7 @@ Commands
   simulate     Run a combo.          damagesim simulate -c Ahri -l 11 -i "Luden's Echo,Sorcerer's Shoes" -r Electrocute --combo "E Q W R AA" --target hp=2000,armor=80,mr=50
   compare      Compare item builds.  damagesim compare -c Jinx -l 13 --combo "AA*8" --build "Kraken Slayer,Infinity Edge" --build "Yun Tal Wildarrows,Infinity Edge"
   rank-items   Value of adding each item to a build.   damagesim rank-items -c Zed -l 11 -i "Youmuu's Ghostblade" --combo "W E Q AA R"
-               --size <n>: of sets of n items instead.  damagesim rank-items -c Ahri -l 11 -i "Luden's Echo" --size 3
+               --size <n>: of sets of n items instead, or of as many as each add.  damagesim rank-items -c Ahri -l 11 -i "Luden's Echo" --size 3
   optimize     Best N items from a pool.               damagesim optimize -c Syndra -l 16 --slots 3 --combo "Q E W R"
                rank-items and optimize cast an item's active (Hextech Gunblade's, a Hydra's) though the combo has no
                item:<name> step for it: where it adds the most, which they name. --no-actives: only the combo's own steps.
@@ -289,16 +289,13 @@ async function main() {
         const perGold = metric === "damagePerGold";
         const by = perGold || dps ? metric : "damage";
         const sets = perGold ? [...res.sets].sort((a, b) => b.gainPerGold - a.gainPerGold).slice(0, top) : res.sets.slice(0, top);
-        return out({ metric: by, base: res.base, evaluated: res.evaluated, most: res.most, sets }, () => {
-          console.log(`Base: ${baseOf(res.base, dps)}. Adding ${size} items (ranked by ${by}, ${res.evaluated} builds simulated):`);
-          // None of as many: an item of each would add nothing (most: how many the largest sets have).
+        return out({ metric: by, base: res.base, evaluated: res.evaluated, sets }, () => {
+          // Sets of fewer items than asked for, where none of as many has each item adding; none, where no item adds.
+          const n = sets[0]?.items.length ?? size;
           const unit = dps ? "DPS" : "damage";
-          if (!sets.length)
-            console.log(
-              res.most
-                ? `No set of ${size} items in which each adds ${unit}: the largest ${res.most > 1 ? `are of ${res.most}` : "is of one"}.`
-                : `No item adds any ${unit}.`,
-            );
+          const adding = n < size ? `${n} item${n === 1 ? "" : "s"}, the most that each add ${unit} of the ${size} asked for` : `${size} items`;
+          console.log(`Base: ${baseOf(res.base, dps)}. Adding ${adding} (ranked by ${by}, ${res.evaluated} builds simulated):`);
+          if (!sets.length) console.log(`No item adds any ${unit}.`);
           sets.forEach((x, i) =>
             console.log(
               `${pad(i + 1 + ".", 4)}${x.items.map((it) => it.item).join(" + ")}  ${gainOf(x, dps)}${partsOf(x)}${castsOf(x.actives, stepCount(sc))}`,

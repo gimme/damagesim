@@ -30,8 +30,8 @@ import { activePlace, componentCandidates, defaultCandidates, withActiveSteps, t
 import { formatCombo, parseCombo } from "../../engine/combo.ts";
 import type { Scenario, Sim } from "../../engine/sim.ts";
 import { buildItems, room, setPool, settled, type Set, type UIState } from "../state.ts";
-import { useRanking, type ItemRanking, type RunProgress } from "../ranking.ts";
-import { BOOTS_SLOT, PLAIN_BOOTS, buyItem, buyItems, isBoots, slotFits, withItems } from "../slots.ts";
+import { useRanking, type ItemRanking, type RunProgress, type SetRanking } from "../ranking.ts";
+import { BOOTS_SLOT, buyItem, buyItems, isBoots, slotFits, withItems } from "../slots.ts";
 
 /** In DPS, what the duration of a row's build adds or takes away beside the base's: the seconds it's
  *  longer by (shorter: negative), and the DPS that's worth (perSecond). */
@@ -84,6 +84,12 @@ const COMPONENT_IDS = componentCandidates(DATA).map((i) => i.id);
 const NO_IDS: number[] = [];
 /** Whether a search for sets is for sets of as many items as another: its result stands in for that one's. */
 const sameSize = (was: { size: number }, now: { size: number }) => was.size === now.size;
+/** The searches a search for sets answers too: where its sets are of fewer items than it was for (none
+ *  of as many has each item adding), those for as many as they have and up: they find the same. */
+const forFewer = <J extends { size: number }>(job: J, found: SetRanking): J[] => {
+  const n = found.sets[0]?.items.length ?? job.size;
+  return Array.from({ length: Math.max(0, job.size - n) }, (_, k) => ({ ...job, size: n + k }));
+};
 const SHOWN = 8;
 /** How far ahead of the next best an item has to be, per gold, to stand out. */
 const STANDOUT = 1.15;
@@ -247,25 +253,12 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   // Sets fill the build's empty slots, a pair of boots the boots slot, and an item built from one of the
   // build's takes its place (Youmuu's Ghostblade, the Dirk's); of legendaries and boots, components or not.
   // Searched for by the card's metric: the best sets by DPS aren't among the best by damage. One item's
-  // ranking has both of every candidate. The boots slot takes only a pair of boots, so where it's
-  // empty and no pair adds anything (to damage, mostly: on a target without magic resist, or for
-  // attacks), a set that has to fill it has plain Boots there (filler), unless they're left out.
-  const fill = bootsSlot && state.items[BOOTS_SLOT] == null && !state.excluded.includes(PLAIN_BOOTS);
+  // ranking has both of every candidate. The sets are of as many items as each add, the count at
+  // most: of 6 for 7 where the seventh would be a pair of boots, for the boots slot, and none adds
+  // anything (to damage, mostly: on a target without magic resist, or for attacks).
   const setsJob = useMemo(
-    () =>
-      count > 1
-        ? {
-            kind: "sets" as const,
-            base: scenario,
-            size: count,
-            slots: state.items.length,
-            candidates: pool,
-            metric,
-            actives,
-            ...(fill ? { filler: PLAIN_BOOTS } : {}),
-          }
-        : null,
-    [scenario, state.items.length, pool, count, metric, actives, fill],
+    () => (count > 1 ? { kind: "sets" as const, base: scenario, size: count, slots: state.items.length, candidates: pool, metric, actives } : null),
+    [scenario, state.items.length, pool, count, metric, actives],
   );
   const most = useMemo(() => room(DATA, state), [state.champion, state.items, state.settings.questBoots, state.excluded]);
 
@@ -279,7 +272,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   // Until a ranking is ready the last one stays on screen, dimmed: one item's for one item's, the
   // build's own item's row with the rest once both are ready; sets only for sets of as many, as sets
   // of 4 say nothing of the sets of 2 awaited. Else the list's skeleton (Skeleton).
-  const sets = useRanking(setsJob, 250, sameSize);
+  const sets = useRanking(setsJob, 250, { alike: sameSize, also: forFewer });
   const ranked =
     count > 1
       ? sets
@@ -312,9 +305,6 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   const shown: Entry[] = count > 1 ? setRows : rows;
   // The last ranking stands in only with rows to show.
   const listed = ranked.result != null && (!ranked.stale || shown.length > 0);
-  // Where nothing's ranked, the last resort, that it says so (Nothing): for sets, with how many items
-  // the largest sets have in which each adds.
-  const largest = count > 1 ? Math.min(sets.result?.most ?? 0, count - 1) : 0;
 
   // An item bought here comes as it's ranked, its active cast: its step goes in the combo, where it was
   // placed. By any route: a click on its row, its set's, or a drag from one to a slot.
@@ -474,7 +464,10 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
         {listed && (
           <div className="iv-body" style={{ opacity: ranked.stale ? 0.55 : 1 }} aria-busy={ranked.stale}>
             {!shown.length ? (
-              <Nothing count={count} largest={largest} forBoots={forBoots} unit={unit} onCount={setCount} />
+              // Nothing to list, said rather than left blank: no item adds anything (a combo of no steps), or for the boots slot, every pair is left out.
+              <div className="iv-none small secondary" role="status">
+                {forBoots ? "Every pair of boots is left out of the ranking." : `No item adds any ${unit} here.`}
+              </div>
             ) : view === "list" ? (
               <RankList
                 rows={shown}
@@ -600,41 +593,6 @@ function Skeleton({ count, by, view }: { count: number; by: By; view: "list" | "
             </div>
           </div>
         </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * In place of a list with nothing to list, rather than nothing: that no item adds any, or for sets
- * that there's none of as many items in which each adds (an upgrade of the build's Boots that adds
- * nothing, more items than add anything), with a button that ranks sets of as many as the largest
- * have. Seldom: a set that has to fill the empty boots slot has plain Boots there.
- */
-function Nothing({
-  count,
-  largest,
-  forBoots,
-  unit,
-  onCount,
-}: {
-  count: number;
-  largest: number;
-  forBoots: boolean;
-  unit: string;
-  onCount: (n: number) => void;
-}) {
-  return (
-    <div className="iv-none small secondary" role="status">
-      {forBoots
-        ? "Every pair of boots is left out of the ranking."
-        : !largest
-          ? `No item adds any ${unit} here.`
-          : `No set of ${count} items in which each adds ${unit}: the largest ${largest > 1 ? `are of ${largest}` : "is of one"}.`}
-      {largest > 0 && (
-        <button type="button" className="iv-clear" onClick={() => onCount(largest)}>
-          Rank {largest === 1 ? "one item" : `${largest} items`}
-        </button>
       )}
     </div>
   );

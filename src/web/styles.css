@@ -1588,12 +1588,9 @@ table.data .source-name {
   opacity: 0;
 }
 
-/* In place of a list with nothing to list: why, and for sets a button that ranks as many as there are */
+/* In place of a list with nothing to list: that no item adds anything */
 .iv-none {
   padding: 4px 0 2px;
-}
-.iv-none .iv-clear {
-  margin-left: 6px;
 }
 /* The list's outline while a ranking is awaited with none to stand in for it: its rows' icons, names,
    bars and numbers as blocks, laid out by the list's own grid, and the map's room; pulsing */
