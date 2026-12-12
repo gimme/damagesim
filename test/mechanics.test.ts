@@ -992,6 +992,31 @@ test("Ultimate damage of other slots: Karma's Mantra abilities, Udyr's Awakened 
   assert.ok(storms.every((e) => e.amps.length === (e.castId === awakened ? 1 : 0)) && storms.some((e) => e.castId === first));
 });
 
+test("What casting the ultimate sets off, Udyr's Awakened casts do, of any stance, and his R doesn't (wiki)", () => {
+  const udyr = (combo: string, item: string) => simulate(data, { champion: "Udyr", level: 13, items: [item], combo, target: dummy });
+  // Zeke's Convergence: the storm.
+  const storm = (combo: string) => udyr(combo, "Zeke's Convergence").events.filter((e) => e.label === "Frostfire Tempest").length;
+  assert.deepEqual([storm("R AA"), storm("Q AA"), storm("R R:awakened AA"), storm("W W:awakened AA")], [0, 0, 5, 5]);
+  // Fiendhunter Bolts: the next attacks crit.
+  const crits = (combo: string) => bySource(udyr(combo, "Fiendhunter Bolts"), "AA").filter((e) => e.flags.crit).length;
+  assert.deepEqual([crits("R AA AA"), crits("E E:awakened AA AA")], [0, 2]);
+  // Experimental Hexplate: Overdrive's attack speed, by the time between the attacks after Monk
+  // Training's two. W and R give none of their own.
+  const gap = (casts: string) => {
+    const t = udyr(`${casts} AA AA AA AA`, "Experimental Hexplate").timeline;
+    return t.at(-1)!.start - t.at(-2)!.start;
+  };
+  near2(gap("R"), gap("W"));
+  assert.ok(gap("R R:awakened") < gap("R") - 0.05 && gap("W W:awakened") < gap("W") - 0.05);
+  // Another champion's is its R's cast, as ever.
+  assert.equal(
+    simulate(data, { champion: "Garen", level: 13, items: ["Zeke's Convergence"], combo: "R", target: dummy }).events.filter(
+      (e) => e.label === "Frostfire Tempest",
+    ).length,
+    5,
+  );
+});
+
 test("Spear of Shojin: innate damage grants no stacks; empowered attacks (Garen Q) are amplified", () => {
   const darius = simulate(data, { champion: "Darius", level: 18, items: ["Spear of Shojin"], combo: "AA wait{2s} Q", target: dummy });
   assert.ok(bySource(darius, "Q").every((e) => !e.amps.some((a) => a.source === "Spear of Shojin")));

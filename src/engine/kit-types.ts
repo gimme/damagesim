@@ -286,6 +286,11 @@ export interface VariantSpec {
    * its cast isn't the ultimate's (Experimental Hexplate).
    */
   ultimateHaste?: boolean;
+  /**
+   * Its cast is the ultimate's for what casting the ultimate sets off (Experimental Hexplate,
+   * Fiendhunter Bolts, Zeke's Convergence), though the ability isn't one: Udyr's Awakened casts (wiki).
+   */
+  ultimateCast?: boolean;
   components: ComponentSpec[];
   resetsAttack?: boolean;
   dash?: boolean;
@@ -409,8 +414,9 @@ export interface AbilitySpec {
   charge?: { default: Expr; min?: Expr; max?: Expr };
   /** Base cooldown (before haste) when the data's cooldown is missing or wrong, e.g. 'calc.CD'. */
   cooldown?: Expr;
-  /** This slot isn't an ultimate (Udyr R): no ultimate haste, items don't treat it as one, and its
-   *  damage isn't ultimate damage but where a component says so (ComponentSpec.ultimate). */
+  /** This slot isn't an ultimate (Udyr R): no ultimate haste, its cast isn't the ultimate's for items
+   *  but where a variant says so (VariantSpec.ultimateCast), and its damage isn't ultimate damage but
+   *  where a component says so (ComponentSpec.ultimate). */
   notUltimate?: boolean;
   debuff?: DebuffSpec;
   resetsAttack?: boolean;

@@ -2484,7 +2484,7 @@ export class Sim {
       slot,
       variant: variantKey,
       hitsTarget,
-      isUltimate: isUlt,
+      isUltimate: isUlt || !!variant?.ultimateCast,
       label,
       dash: !!(variant?.dash ?? spec.dash),
       resetsAttack: !!resets,

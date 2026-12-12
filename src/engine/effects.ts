@@ -230,6 +230,8 @@ export interface CastInfo {
   hitsTarget: boolean;
   /** Cast by an item active (Rocketbelt), not a champion ability. */
   item?: boolean;
+  /** The cast of the ultimate, which Experimental Hexplate, Fiendhunter Bolts and Zeke's Convergence
+   *  trigger on: an R's that is one (not Udyr's), or a cast the game counts as it (VariantSpec.ultimateCast). */
   isUltimate: boolean;
   label: string;
   /** Seconds the cast takes (0 for item actives). */

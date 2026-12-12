@@ -575,7 +575,7 @@ const ITEMS: Record<number, Factory> = {
         if (charges > 0 && sim.time <= until) return { attackSpeed: dv(item, "BonusAS") };
       },
       onCast(sim, cast) {
-        if (cast.slot !== "R" || !sim.isReady(`item:${item.id}`)) return;
+        if (!cast.isUltimate || !sim.isReady(`item:${item.id}`)) return;
         sim.startCooldown(`item:${item.id}`, dv(item, "Cooldown"));
         charges = dv(item, "NumberOfAttacks");
         until = sim.time + dv(item, "Duration");
@@ -960,7 +960,7 @@ const ITEMS: Record<number, Factory> = {
       description: "Casting your ultimate summons a storm: 30 magic damage per second for 5s to nearby champions.",
       stats: () => ({ ultimateHaste: dv(item, "UltimateHaste") }),
       onCast(sim, cast) {
-        if (cast.slot !== "R" || !sim.isReady(`item:${item.id}`)) return;
+        if (!cast.isUltimate || !sim.isReady(`item:${item.id}`)) return;
         sim.startCooldown(`item:${item.id}`, dv(item, "Cooldown"));
         for (let i = 1; i <= dv(item, "Duration"); i++)
           sim.schedule(i, () => sim.deal(hit(item, "Frostfire Tempest", "magic", dv(item, "DamagePerSecond"), { dot: true, aoe: true })));
@@ -1131,7 +1131,7 @@ const ITEMS: Record<number, Factory> = {
         if (sim.time <= until) return { attackSpeed: (setup.ranged ? dv(item, "BonusASRanged") : dv(item, "BonusASMelee")) / 100 };
       },
       onCast(sim, cast) {
-        if (cast.slot === "R" && sim.isReady(`item:${item.id}`)) {
+        if (cast.isUltimate && sim.isReady(`item:${item.id}`)) {
           sim.startCooldown(`item:${item.id}`, dv(item, "Cooldown"));
           until = sim.time + dv(item, "HasteDuration");
           sim.invalidateStats();

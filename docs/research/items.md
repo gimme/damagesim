@@ -454,6 +454,7 @@ Stats plus permanent Ghosting. No damage passive.
   - **Forced crit:** those attacks crit for `CritModifier` 0.8 × your crit damage (160% base, 184% with IE).
   - **Natural crit:** if an attack would already crit naturally, it does a normal crit plus `BonusTrueDamage` 15% of that attack's pre-mitigation damage as bonus true damage.
   - **Guaranteed crits:** these (Sundered Sky, Fiora) don't count as natural crits.
+  - **Ultimate cast:** shared with Experimental Hexplate and Zeke's Convergence (wiki: Template:Ultimate cast item info). On Udyr, who has no ultimate, an Awakened cast of any stance triggers them; casting his R does not. Yunara's Arc of Ruin and Untouchable Shadow do not either.
   - **Attacks that cannot crit:** they don't use up a charge.
   - **Turrets:** attacking turrets removes the charges.
 - **Activation timing:** for some ultimates the trigger is delayed; see the wiki "Ultimate cast item info" table.
@@ -610,6 +611,7 @@ Not in items.txt. The wiki records it as **removed in V26.09**.
 #### Experimental Hexplate (3073), H
 - **Hexcharged:** +30 ultimate haste.
 - **Overdrive** (`Cooldown` 30 s, starting when you cast your ultimate): +`BonusASMelee` 50% / `BonusASRanged` 25% attack speed and +20% / 10% move speed for `HasteDuration` 8 s.
+- **Ultimate cast:** on Udyr an Awakened cast triggers it, not his R (see Fiendhunter Bolts).
 
 #### Stridebreaker (6631), H
 - **Cleave:** 0.40 × AD (ranged 0.20), radius 350.
@@ -733,7 +735,7 @@ Lifeline gives health and healing. Defensive only.
 | Item | Effect | Conf |
 |---|---|---|
 | **Zaz'Zak's Realmspike (3871)** | Ability damage to a champion causes an explosion 0.5 s later: `TooltipDamage` = `BaseDamage` 10 + `APRatio` 0.15 × AP + `PercentHPDamage` 3% of **each target's** max HP, magic, in an area. `Cooldown` 10 s. Monster cap 300. Area damage, so it triggers ability effects. | H |
-| **Zeke's Convergence (3050)** | +15 ultimate haste. When you cast your ultimate, a storm starts (it waits up to 5 s for an enemy to be in range) and lasts 5 s: `DamagePerSecond` 30 magic (7.5 per 0.25 s) in `StormRadius` 350, plus a 30% slow. `Cooldown` 45 s. Proc and AoE. | H |
+| **Zeke's Convergence (3050)** | +15 ultimate haste. When you cast your ultimate, a storm starts (it waits up to 5 s for an enemy to be in range) and lasts 5 s: `DamagePerSecond` 30 magic (7.5 per 0.25 s) in `StormRadius` 350, plus a 30% slow. `Cooldown` 45 s. Proc and AoE. On Udyr an Awakened cast triggers it, not his R (see Fiendhunter Bolts). | H |
 | **Redemption (3107)** | Active (`Cooldown` 90 s), 2.5 s delay: enemy champions in `AOESize` 550 take `DamageToChampions` 10% max HP **true** damage. Area damage; triggers ability effects. | H |
 | **Ardent Censer (3504)** | Healing or shielding an ally buffs you both for `Duration` 6 s: +`AttackSpeedMin` 25% attack speed and +`OnHitMin` 20 magic on-hit (proc, life steal). | H |
 | **Dream Maker (3870)** | Healing or shielding an ally gives them, for 3 s, a Purple bubble: their next damaging attack **or ability** deals `ProcDmg` bonus magic damage (40; +10 per **your** level from level 7; 160 at level 18). It is reduced to 33.3% for AoE damage against non-champions and applies once per cast instance. It is no longer on-hit (since V26.11). | H |

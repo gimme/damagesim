@@ -442,6 +442,8 @@ long the pet is on the target (`Q{10s}`). Document the default.
   Ruin, Karma's Soulflare and Renewal, Udyr's Awakened lightning and storm. An R's own hits are
   ultimate damage without it, unless the R is `notUltimate`. `ultimateHaste: true` on a variant
   whose cooldown takes ultimate haste in place of basic ability haste (Arc of Ruin, Untouchable Shadow).
+  `ultimateCast: true` on a variant whose cast sets off what casting the ultimate does (Experimental
+  Hexplate, Fiendhunter Bolts, Zeke's Convergence) though it isn't the ultimate's: Udyr's Awakened casts.
 * `buff` may be an array (several buffs per cast).
 * `followUpCrits: true`: the cast sets off a hit that can crit outside its components (a hook's;
   Viego R's second strike), so crit marks (`R!`, the web's crit buttons) apply to it.

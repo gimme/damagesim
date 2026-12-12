@@ -9,6 +9,9 @@ import type { BuffSpec, CCSpec, ChampionKit, ComponentSpec } from "../../engine/
 // trigger Malignance's Hatefog from their damage, and Axiom Arcanist amps Awakened casts: of Wilding
 // Claw's only the lightning, not the on-hit damage (wiki, Bridge Between). So the lightning and the
 // unleashed storm are ultimate damage (`ultimate`), and nothing else of his is.
+// An Awakened cast, of any stance, is the ultimate's cast for the items that casting it sets off
+// (`ultimateCast`): Experimental Hexplate, Fiendhunter Bolts, Zeke's Convergence (wiki). R's own isn't.
+const awakened = { label: "awakened", ultimateCast: true };
 const stanceAttacks = (label: string, duration: string, components: ComponentSpec[], cc?: CCSpec[]): BuffSpec => ({
   id: "stanceAttacks",
   label,
@@ -105,6 +108,7 @@ const kit: ChampionKit = {
     "Wingborne Storm ticks every 0.5s for 4s; the target is assumed to stay inside for all of it: the step's seconds are how long it does (R{2s}). R is a basic ability (no ultimate haste).",
     "A Wingborne Storm attack's pulse counts as a hit of its own for what counts separate attacks and abilities (Electrocute, Eclipse): a bug in the game the wiki documents.",
     "Ultimate damage, for Malignance's Hatefog and Axiom Arcanist, is Awakened Wilding Claw's lightning and the Awakened storm (wiki); the stances' own damage isn't, Wingborne Storm's included, nor the attacks' on-hit damage and pulse.",
+    "What casting the ultimate sets off (Experimental Hexplate, Fiendhunter Bolts, Zeke's Convergence) an Awakened cast does, of any stance (wiki); casting R doesn't.",
   ],
   abilities: {
     Q: {
@@ -113,7 +117,7 @@ const kit: ChampionKit = {
       recastDelay: AWAKEN_AFTER,
       buff: [clawBuff(false), clawAttacks, monkTraining],
       components: [],
-      variants: { awakened: { label: "awakened", buff: [clawBuff(true), clawAttacksAwakened, lightning, monkTraining], components: [] } },
+      variants: { awakened: { ...awakened, buff: [clawBuff(true), clawAttacksAwakened, lightning, monkTraining], components: [] } },
     },
     W: {
       noTarget: true,
@@ -122,7 +126,7 @@ const kit: ChampionKit = {
       buff: [mantleAttacks, monkTraining],
       notes: ["Iron Mantle: shield and life steal only."],
       components: [],
-      variants: { awakened: { label: "awakened", components: [] } },
+      variants: { awakened: { ...awakened, components: [] } },
     },
     E: {
       noTarget: true,
@@ -131,7 +135,7 @@ const kit: ChampionKit = {
       recastDelay: AWAKEN_AFTER,
       buff: [stampedeAttacks, monkTraining],
       components: [],
-      variants: { awakened: { label: "awakened", components: [] } },
+      variants: { awakened: { ...awakened, components: [] } },
     },
     R: {
       notUltimate: true,
@@ -144,7 +148,7 @@ const kit: ChampionKit = {
       components: [storm],
       variants: {
         awakened: {
-          label: "awakened",
+          ...awakened,
           note: "Unleashed storm follows the last attacked enemy and adds % max health damage over its duration.",
           components: [
             { ...storm, ultimate: true },
