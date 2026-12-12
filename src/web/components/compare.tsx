@@ -1,9 +1,9 @@
 // The builds compared, in the Result card: a health bar each in the tabs' order, the one on screen's
-// tinted, a click on one's name opening it; then a table of their items and keystones, totals, time
-// to kill, gold and damage by source, each against the first build, its top rows until it's shown
-// all, its columns as wide each and a click on one opening its build. What the builds share (the
-// champion, the target…) is the screen's, so they're all against one target. Folded (the page's, see
-// encodePage), the card has the build on screen alone.
+// tinted, a click anywhere on another's row opening it; then a table of their items and keystones,
+// totals, time to kill, gold and damage by source, each against the first build, its top rows until
+// it's shown all, its columns as wide each and a click on one opening its build. What the builds
+// share (the champion, the target…) is the screen's, so they're all against one target. Folded (the
+// page's, see encodePage), the card has the build on screen alone.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DATA } from "../data.ts";
@@ -192,9 +192,10 @@ export function Compared({
     <div className="stack" style={{ gap: 10, marginTop: 14 }}>
       <div className="compare-bars">
         {columns.map((c, i) => (
-          <div key={c.id} className={`compare-bar${c.on ? " on" : ""}`} role="group" aria-label={c.name}>
+          // The whole row opens its build, its name the keys' way to: the button's click is the row's.
+          <div key={c.id} className={`compare-bar${c.on ? " on" : ""}`} role="group" aria-label={c.name} onClick={c.on ? undefined : () => tabs.select(i)}>
             <div className="row compare-head">
-              <button className="compare-name" aria-pressed={c.on} title={c.on ? "On screen" : `Open ${c.name}`} onClick={() => tabs.select(i)}>
+              <button className="compare-name" aria-pressed={c.on} title={c.on ? "On screen" : `Open ${c.name}`}>
                 {c.name}
               </button>
               {c.result && (

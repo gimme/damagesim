@@ -2,9 +2,10 @@
 // switches, its items and runes its own and the rest shared, the combo too unless each build has its
 // own; a tab renamed, dragged to another place, closed by its × or Delete, all in the address (each
 // build's code in its order, then what they share) through a reload, and Back undoing a close, Reset
-// and another champion. The Result card compares them: a bar each, the table under them until it's
-// all shown, against the first build, a click in a column opening its build, a fade where the columns
-// scroll; or, the comparison turned off, the one on screen alone. A build alone has its tab, to name.
+// and another champion. The Result card compares them: a bar each, a click on its row opening its
+// build, the table under them until it's all shown, against the first build, a click in a column
+// opening its build, a fade where the columns scroll; or, the comparison turned off, the one on
+// screen alone. A build alone has its tab, to name.
 
 import { test, expect, num, pageAddressOf, texts, type UI } from "./ui.ts";
 
@@ -185,6 +186,8 @@ test("compared", async ({ ui }) => {
   const table = card.getByRole("table", { name: "Compared builds" });
   const row = (label: string) => table.locator("tr").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) });
   const cells = async (label: string) => (await texts(row(label).getByRole("cell"))).map(num);
+  /** A build's row over the table: its name, its figures and its bar. */
+  const group = (name: string) => card.getByRole("group", { name });
   const fold = card.getByRole("button", { name: "3 builds" });
   const more = card.getByRole("button", { name: /^Show (more|less)$/ });
   const search = ui.card("Champion").getByRole("searchbox", { name: "Champion" });
@@ -209,7 +212,7 @@ test("compared", async ({ ui }) => {
     async () => {
       expect(await tabs(ui)).toEqual(["Build 1", "Build 2 *", "Boots"]);
       await expect(bars(ui)).toHaveCount(3);
-      await expect(card.getByRole("group", { name: "Build 2" }).getByRole("button", { name: "Build 2" })).toHaveAttribute("aria-pressed", "true");
+      await expect(group("Build 2").getByRole("button", { name: "Build 2" })).toHaveAttribute("aria-pressed", "true");
       expect(await texts(table.getByRole("columnheader"))).toEqual(["", "Build 1", "Build 2", "Boots"]);
     },
   );
@@ -259,8 +262,22 @@ test("compared", async ({ ui }) => {
     },
   );
   await step(
-    "a build's name: it on screen",
-    () => card.getByRole("group", { name: "Boots" }).getByRole("button", { name: "Boots" }).click(),
+    "a build's name, by the keys: it on screen",
+    async () => {
+      await group("Build 1").getByRole("button", { name: "Build 1" }).focus();
+      await page.keyboard.press("Enter");
+    },
+    async () => expect(await tabs(ui)).toEqual(["Build 1 *", "Build 2", "Boots"]),
+  );
+  await step(
+    "a click on a build's row, its figures or its bar: it on screen",
+    async () => {
+      await group("Build 2").locator(".compare-head .num").click();
+      expect(await tabs(ui)).toEqual(["Build 1", "Build 2 *", "Boots"]);
+      await group("Boots")
+        .getByRole("img", { name: /^Target health bar/ })
+        .click();
+    },
     async () => {
       expect(await tabs(ui)).toEqual(["Build 1", "Build 2", "Boots *"]);
       expect((await ui.state()).items[0]).toBe(3020);

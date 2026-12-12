@@ -982,8 +982,9 @@ input.combo-text {
 }
 
 /* The builds compared, in the Result card (compare.tsx): a health bar each, the one on screen's
-   tinted, then the table: the rows' names as they were in the corner, staying as its columns, as
-   wide each, scroll under them; the one on screen's tinted, another's under the pointer shaded. */
+   tinted, another's row shaded under the pointer, all of it to click; then the table: the rows'
+   names as they were in the corner, staying as its columns, as wide each, scroll under them; the
+   one on screen's tinted, another's under the pointer shaded. */
 .compare-fold {
   display: inline-flex;
   align-items: center;
@@ -1008,9 +1009,18 @@ input.combo-text {
 .compare-bar {
   padding: 5px 8px 6px;
   border-radius: 8px;
+  cursor: pointer;
+  /* A tap on a row doesn't flash it */
+  -webkit-tap-highlight-color: transparent;
 }
 .compare-bar.on {
   background: var(--accent-wash);
+  cursor: auto;
+}
+@media (hover: hover) {
+  .compare-bar:not(.on):hover {
+    background: var(--surface-2);
+  }
 }
 .compare-head {
   gap: 8px;
@@ -1026,18 +1036,11 @@ input.combo-text {
   background: none;
   color: var(--text-primary);
   font-weight: 600;
-  cursor: pointer;
+  cursor: inherit;
   -webkit-tap-highlight-color: transparent;
-}
-@media (hover: hover) {
-  .compare-name:hover {
-    text-decoration: underline;
-  }
 }
 .compare-name[aria-pressed="true"] {
   color: var(--accent-text);
-  cursor: default;
-  text-decoration: none;
 }
 /* Where the columns scroll, a fade at a side with more to scroll to: on the left, from the names'
    cells' own edge */
