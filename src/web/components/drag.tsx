@@ -71,6 +71,9 @@ const inField = (el: Element) => {
  *   between: while the dragged child is held past one, it scrolls, faster the farther past.
  * - `withIt(i)`: what moves with child i: a table column's cells, with its header. One of them with
  *   child i's props picks the child up as the child does.
+ * - `markable`: the children have text to mark (no user-select: none): a drag on one moves it and
+ *   marks none, a double-click marks a word as anywhere, and its second press, dragged on, more:
+ *   that one isn't a drag's.
  * - `movable(i)`: whether child i is dragged and glides; one that isn't (an empty slot) just moves.
  * - `canMove(from, to)`: whether child `from` may go to `to`; dragged over a place it may not, it
  *   lands back where it was, and the keyboard doesn't move it there.
@@ -87,6 +90,7 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
   along,
   scrollIn,
   withIt,
+  markable = false,
   byPointer = false,
   movable = () => true,
   canMove = () => true,
@@ -101,6 +105,7 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
   along?: "x" | "y";
   scrollIn?: () => { el: HTMLElement; from: number; to: number };
   withIt?: (i: number) => Iterable<HTMLElement>;
+  markable?: boolean;
   byPointer?: boolean;
   movable?: (i: number) => boolean;
   canMove?: (from: number, to: number) => boolean;
@@ -122,8 +127,9 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
   /** The children's places in the box as laid out (not as they slide), measured whenever they change. */
   const homes = useRef<Place[]>([]);
   /** Where each child is on screen before a change that moves them, by its index after it; the
-   *  change's render slides them from there. `settle`: a dropped child, which also loses its lift. */
-  const glide = useRef<{ from: (DOMRect | undefined)[]; settle?: { at: number; lift: Keyframe } } | null>(null);
+   *  change's render slides them from there. `settle`: a dropped child, which also loses its lift,
+   *  and what moved with it theirs, each its own (a column's cells aren't edged as its header is). */
+  const glide = useRef<{ from: (DOMRect | undefined)[]; settle?: { at: number; lifts: Keyframe[] } } | null>(null);
   const onScreen = (order: number[], skip?: number) => order.map((j) => (j === skip || !movable(j) ? undefined : child(j)?.getBoundingClientRect()));
   const indices = () => Array.from({ length: count }, (_, j) => j);
   /** How far each child is shifted from its home to make way ("shift"), and the drag they're shifted for. */
@@ -210,7 +216,7 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
     const out = keep && g.away;
     const to = keep ? g.to : g.from;
     const at = el.getBoundingClientRect();
-    if (!out) glide.current = { from: onScreen(arrange(g.from, to)), settle: { at: to, lift: lift(el) } };
+    if (!out) glide.current = { from: onScreen(arrange(g.from, to)), settle: { at: to, lifts: group(g.from).map(lift) } };
     for (const e of group(g.from)) e.style.transform = "";
     if (out) return takeOut!(g.from, at);
     if (to === g.from && !g.bring) return;
@@ -250,8 +256,8 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
       const [dx, dy] = f ? [f.left - r.left, f.top - r.top] : [0, 0];
       const settle = g.settle?.at === k;
       if (still || !f || (!settle && Math.abs(dx) + Math.abs(dy) < 0.5)) continue;
-      for (const e of all) {
-        const [a, z] = settle ? [g.settle!.lift, lift(e)] : [{}, {}];
+      all.forEach((e, i) => {
+        const [a, z] = settle ? [g.settle!.lifts[i] ?? g.settle!.lifts[0], lift(e)] : [{}, {}];
         e.animate(
           [
             { transform: `translate(${tx + dx}px, ${ty + dy}px)`, ...a },
@@ -259,7 +265,7 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
           ],
           { duration: settle ? 180 : 160, easing: "cubic-bezier(0.2, 0, 0, 1)" },
         );
-      }
+      });
     }
     track();
   });
@@ -280,6 +286,18 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
     addEventListener("keydown", onKey, true);
     return () => removeEventListener("keydown", onKey, true);
   });
+  // `markable`: no text is marked while a child is pressed, which is its drag's to move; what was
+  // marked no longer is, as after a press anywhere.
+  useEffect(() => {
+    if (!markable) return;
+    const onStart = (e: Event) => {
+      if (!grab.current) return;
+      e.preventDefault();
+      getSelection()?.removeAllRanges();
+    };
+    document.addEventListener("selectstart", onStart);
+    return () => document.removeEventListener("selectstart", onStart);
+  }, [markable]);
   // While the dragged child is held past an edge of what the box scrolls in (`scrollIn`), that
   // scrolls, a quarter of how far past each frame, 24px at most; the child stays under the pointer.
   useEffect(() => {
@@ -309,6 +327,10 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
       // A child is held where it was pressed; one a key brings in, which isn't the key, by its middle.
       const [fx, fy] = bring ? [0.5, 0.5] : [(x - r.left) / r.width, (y - r.top) / r.height];
       grab.current = { el: e.currentTarget, from, x, y, px: x, py: y, fx, fy, tx: 0, ty: 0, to: null, bring };
+    },
+    // A double-click's second press marks a word (`markable`), and isn't a drag's.
+    onMouseDown: (e: MouseEvent<HTMLElement>) => {
+      if (markable && e.detail > 1 && grab.current?.el === e.currentTarget && grab.current.to == null) grab.current = null;
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {
       const g = grab.current;

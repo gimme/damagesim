@@ -6,8 +6,8 @@
 // build, the table under them until it's all shown, against the first build, a click in a column
 // opening its build, a fade where the columns scroll; or, the comparison turned off, the one on
 // screen alone. A bar's row or a column dragged to another place moves its build as its tab's drag
-// does, a column held at an edge of the table scrolling the others in. A build alone has its tab, to
-// name.
+// does, a column held at an edge of the table scrolling the others in; the drag marks no text, a
+// double-click does. A build alone has its tab, to name.
 
 import { test, expect, attrs, num, pageAddressOf, texts, type UI } from "./ui.ts";
 
@@ -467,6 +467,8 @@ test("compared: a bar's row dragged up or down, or a column to a side, moves its
       (window as unknown as { __frames: () => number[] }).__frames = () => (cancelAnimationFrame(frame), xs);
     }, name);
   const frames = () => page.evaluate(() => (window as unknown as { __frames: () => number[] }).__frames());
+  /** The text marked on the page. */
+  const marked = () => page.evaluate(() => getSelection()!.toString());
   let tall: number[] = [];
   let under = 0;
 
@@ -496,10 +498,12 @@ test("compared: a bar's row dragged up or down, or a column to a side, moves its
         expect(await heights()).toEqual(tall);
         expect((await scale.boundingBox())!.y).toBe(under);
         await expect(ui.tooltip).toHaveCount(0);
+        expect(await marked()).toBe("");
         expect(await orders()).toEqual(all(["Build 1", "Build 2", "Boots"]));
       });
     },
     async () => {
+      expect(await marked()).toBe("");
       expect(await orders()).toEqual(all(["Build 1", "Boots", "Build 2"]));
       // Build 2 still on screen: the drag's end isn't a click on Boots' row.
       expect(await tabs(ui)).toEqual(["Build 1", "Boots", "Build 2 *"]);
@@ -507,7 +511,7 @@ test("compared: a bar's row dragged up or down, or a column to a side, moves its
     },
   );
   await step(
-    "Build 1's column dragged by its total past Boots': its header and cells with it, lifted, Boots' sliding to its left, at no frame back the way it came; let go, second",
+    "Build 1's column dragged by its total past Boots': its header and cells with it, lifted, no text marked, Boots' sliding to its left, at no frame back the way it came; let go, second, its cells at no frame edged over the top as its header is",
     async () => {
       const [from, to] = [(await heads.nth(1).boundingBox())!, (await heads.nth(2).boundingBox())!];
       const cell = (await totals.getByRole("cell").nth(0).boundingBox())!;
@@ -525,12 +529,29 @@ test("compared: a bar's row dragged up or down, or a column to a side, moves its
         expect(Math.abs(head.x + head.width / 2 - (to.x + to.width * 0.6))).toBeLessThan(1);
         expect(Math.abs(total.x - head.x)).toBeLessThan(1);
         expect(Math.abs(boots.x - from.x)).toBeLessThan(1);
+        expect(await marked()).toBe("");
+        // From here on, through its glide into place: how its total's cell is edged, at each frame.
+        await totals
+          .getByRole("cell")
+          .nth(0)
+          .evaluate((td) => {
+            const edges: string[] = ((window as unknown as { __edges: string[] }).__edges = []);
+            requestAnimationFrame(function tick() {
+              edges.push(getComputedStyle(td).boxShadow);
+              if (edges.length < 60) requestAnimationFrame(tick);
+            });
+          });
       });
       await ui.settle();
       // From its place to Build 1's, never shown there before it slides there.
       const xs = await frames();
       expect([xs[0], xs.at(-1)]).toEqual([Math.round(to.x), Math.round(from.x)]);
       expect(xs.filter((x, i) => i > 0 && x > xs[i - 1])).toEqual([]);
+      // A line down each side while it's lifted, fading as it lands; none across its top, the header's.
+      const edges = await page.evaluate(() => (window as unknown as { __edges: string[] }).__edges);
+      expect(edges[0]).toMatch(/ 1px 0px 0px 0px inset/);
+      expect(edges.filter((e) => / 0px 1px 0px 0px inset/.test(e))).toEqual([]);
+      expect(await marked()).toBe("");
     },
     async () => {
       expect(await orders()).toEqual(all(["Boots", "Build 1", "Build 2"]));
@@ -577,6 +598,54 @@ test("compared: a bar's row dragged up or down, or a column to a side, moves its
       expect(await orders()).toEqual(all(["Build 2", "Boots", "Build 1"]));
       expect(await tabs(ui)).toEqual(["Build 2 *", "Boots", "Build 1"]);
     },
+  );
+  /** Where a cell's figure is, and what it says. */
+  const figure = (i: number) =>
+    totals
+      .getByRole("cell")
+      .nth(i)
+      .evaluate((td) => {
+        const r = document.createRange();
+        r.selectNodeContents(td.firstChild!);
+        const b = r.getBoundingClientRect();
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2, text: td.firstChild!.textContent! };
+      });
+  await step(
+    "a double-click on Build 2's total marks it, to copy",
+    async () => {
+      const f = await figure(0);
+      await page.mouse.dblclick(f.x, f.y);
+    },
+    async () => expect(await marked()).toBe((await figure(0)).text),
+  );
+  await step(
+    "its second press dragged on: more marked, and no column moved",
+    async () => {
+      const f = await figure(0);
+      await page.mouse.click(f.x, f.y);
+      await page.mouse.down({ clickCount: 2 });
+      await page.mouse.move(f.x + 160, f.y, { steps: 8 });
+      await ui.settle();
+      await expect(card.locator(".dragging")).toHaveCount(0);
+      expect((await marked()).length).toBeGreaterThan(f.text.length);
+      await page.mouse.up({ clickCount: 2 });
+    },
+    async () => expect(await orders()).toEqual(all(["Build 2", "Boots", "Build 1"])),
+  );
+  await step(
+    "a press on a figure, a column's drag again: nothing marked any more",
+    async () => {
+      const f = await figure(1);
+      await page.mouse.move(f.x, f.y);
+      await page.mouse.down();
+      await page.mouse.move(f.x + 20, f.y, { steps: 4 });
+      await ui.settle();
+      await expect(table.locator("thead th.dragging")).toHaveCount(1);
+      expect(await marked()).toBe("");
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+    },
+    async () => expect(await orders()).toEqual(all(["Build 2", "Boots", "Build 1"])),
   );
   await step(
     "a click in Build 1's column still opens it",

@@ -1047,14 +1047,14 @@ input.combo-text {
   padding: 5px 8px 6px;
   border-radius: 8px;
   cursor: pointer;
-  /* A tap on a row doesn't flash it, a drag doesn't mark its text */
+  /* A tap on a row doesn't flash it */
   -webkit-tap-highlight-color: transparent;
-  -webkit-user-select: none;
-  user-select: none;
 }
+/* The one on screen's, which no click opens: no text cursor over its figures either, as a drag moves
+   the row rather than marks its text (a double-click does) */
 .compare-bar.on {
   background: var(--accent-wash);
-  cursor: auto;
+  cursor: default;
 }
 .compare-bar.dragging {
   z-index: 2;
@@ -1203,10 +1203,10 @@ input.combo-text {
   white-space: normal;
   vertical-align: bottom;
 }
-/* A build's cells are its column's handle: a drag on them doesn't mark their text */
-.compare-table [data-col] {
-  -webkit-user-select: none;
-  user-select: none;
+/* A build's cells are its column's handle, the one on screen's too, which no click opens: no text
+   cursor there, as a drag moves the column rather than marks its text (a double-click does) */
+.compare-table .on {
+  cursor: default;
 }
 /* A dragged column's cells: over the others', which show through none of them, the rows' lines its own */
 .compare-table .dragging {

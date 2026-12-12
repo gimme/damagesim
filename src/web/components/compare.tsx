@@ -111,9 +111,17 @@ export function Compared({
   const dealt = (c: Column, key: string) => c.result?.bySource.find((s) => `${s.source}|${s.label}` === key)?.damage;
   // A build is dragged to another place among them, as its tab is: its bar's row up or down, the
   // others making way, or its column to a side, by any of its cells, all of them with it. With a
-  // mouse or a pen: a finger on them scrolls the page or the table, and drags the tabs.
+  // mouse or a pen: a finger on them scrolls the page or the table, and drags the tabs. Their
+  // figures are still text to copy: a double-click marks one, as a drag no longer does.
   const n = columns.length;
-  const bars = useDragOrder({ count: n, arrange: (from, to) => movedTo(n, from, to), landAt: landInColumn, move: tabs.move, along: "y" });
+  const bars = useDragOrder({
+    count: n,
+    arrange: (from, to) => movedTo(n, from, to),
+    landAt: landInColumn,
+    move: tabs.move,
+    along: "y",
+    markable: true,
+  });
   // The header's cells: the corner over the rows' names first, which stays (over the columns scrolled
   // under it, so they land among themselves), then a build's each. A column held past the rows'
   // names or the table's end scrolls the others in from there.
@@ -131,6 +139,7 @@ export function Compared({
       from: table.current!.tHead!.rows[0].cells[0].getBoundingClientRect().right,
       to: scroller.current!.getBoundingClientRect().right,
     }),
+    markable: true,
     movable: (i) => i > 0,
     withIt: (i) => table.current!.querySelectorAll<HTMLElement>(`td[data-col="${i - 1}"]`),
   });
