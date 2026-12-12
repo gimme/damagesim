@@ -679,7 +679,7 @@ Physical damage to champions applies 40% Grievous Wounds for 3 s.
 
 #### Sunfire Aegis (3068), H
 - **Immolate:**
-  - **Activation:** taking or dealing damage turns it on for `AuraDuration` 3 s. Its own damage counts, so it burns for as long as an enemy is in range (wiki). How long one is isn't the combo's to say; the simulator's option says it (`aura.seconds`, 3 by default): it burns a target within `Range` from the combo's start and for that long after each of your attacks and casts, through a wait and as long after it (not a wait for a cooldown), and like a burn after the combo's end unless burns stop there.
+  - **Activation:** taking or dealing damage turns it on for `AuraDuration` 3 s. Its own damage counts, so it burns for as long as an enemy is in range (wiki). How long one is isn't the combo's to say; the simulator's option says it (`aura.seconds`, 3 by default): it burns a target within `Range` from the combo's start and for that long after each of your attacks and casts, through a wait for as long as it lasts (not a wait for a cooldown), and like a burn after the combo's end unless burns stop there.
   - **Damage:** `DamagePerTick` = 20 + 0.015 × bonus HP magic damage, every 1 s, within 325 + bonus size.
   - **Non-champions:** ×1.5 against minions (`MinionMod` +0.5) and ×1.8 against monsters.
   - **Tags:** proc and periodic.

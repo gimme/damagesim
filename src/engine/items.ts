@@ -1430,10 +1430,10 @@ const ITEMS: Record<number, Factory> = {
  * take damage, its own too (wiki: Immolate triggers from its own damage, burning for as long as an
  * enemy is in range; combat is any damage dealt), so what ends it is the enemy leaving, which isn't
  * the combo's to say. Its option says it (AURA_SECONDS, 3 by default): the target is within the aura
- * from the combo's start and for that long after each of your attacks and casts, and through a wait
- * and as long after it: a wait is time you choose to spend beside it, which one for a cooldown isn't.
- * Like a burn it goes on after the combo's end, and stops there where burns do (settings.finishDots,
- * Sim.apply).
+ * from the combo's start and for that long after each of your attacks and casts. A wait says it
+ * itself: time you choose to spend beside the target, which one for a cooldown isn't, so the aura
+ * reaches it through the wait, and no longer for it. Like a burn it goes on after the combo's end, and
+ * stops there where burns do (settings.finishDots, Sim.apply).
  */
 function aura(range: number, period: number, deal: (sim: Sim) => void): Pick<Effect, "onStart" | "onAct"> {
   let pending = false;
@@ -1442,7 +1442,7 @@ function aura(range: number, period: number, deal: (sim: Sim) => void): Pick<Eff
     pending = true;
     sim.schedule(period, () => {
       pending = false;
-      if (sim.distance > range || sim.time - sim.lastActionEnd > sim.opt[AURA_SECONDS.key] + 1e-9) return;
+      if (sim.distance > range || sim.time > Math.max(sim.lastCastEnd + sim.opt[AURA_SECONDS.key], sim.lastWaitEnd) + 1e-9) return;
       deal(sim);
       next(sim);
     });
@@ -1452,7 +1452,7 @@ function aura(range: number, period: number, deal: (sim: Sim) => void): Pick<Eff
 }
 
 const AURA_LIMITS =
-  "It reaches a target within its range (the distance option) from the combo's start, through a wait, and for 3s after each of your attacks, casts and waits (the aura option): in the game, for as long as an enemy is in range.";
+  "It reaches a target within its range (the distance option) from the combo's start, for 3s after each of your attacks and casts (the aura option), and through a wait: in the game, for as long as an enemy is in range.";
 
 function immolate(item: ItemData, calcName: string): Effect {
   return effect(item, {
