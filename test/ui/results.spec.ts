@@ -31,6 +31,32 @@ test("summary and the health bar", async ({ ui }) => {
       const [seconds, dps] = (await result.locator(".stat-tile .value").nth(1).innerText()).split("·").map(num);
       expect(seconds).toBeGreaterThan(0);
       expect(Math.abs(dps - total / seconds)).toBeLessThan(2);
+      await expect(result.locator(".stat-tile .label").nth(1)).toHaveText("Duration · DPS");
+    },
+  );
+  const castDps = ui.card("Settings").getByRole("checkbox", { name: "DPS up to the last cast, not the last damage" });
+  let duration = 0;
+  await step(
+    "the DPS setting: the same damage over the time to the last cast, shorter than to the last hit's landing, in the page's address",
+    async () => {
+      duration = num(await result.locator(".stat-tile .value").nth(1).innerText());
+      await castDps.check();
+    },
+    async () => {
+      await expect(result.locator(".stat-tile .label").nth(1)).toHaveText("Cast time · DPS");
+      const total = await ui.total();
+      const [seconds, dps] = (await result.locator(".stat-tile .value").nth(1).innerText()).split("·").map(num);
+      expect(seconds).toBeLessThan(duration);
+      expect(Math.abs(dps - total / seconds) / dps).toBeLessThan(0.01);
+      expect((await ui.state()).settings.castDps).toBe(true);
+    },
+  );
+  await step(
+    "unchecked: to the last damage again",
+    () => castDps.uncheck(),
+    async () => {
+      await expect(result.locator(".stat-tile .label").nth(1)).toHaveText("Duration · DPS");
+      expect(num(await result.locator(".stat-tile .value").nth(1).innerText())).toBe(duration);
     },
   );
   await step(

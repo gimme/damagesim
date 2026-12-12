@@ -462,6 +462,17 @@ test("in DPS: an item whose damage lasts longer takes DPS away, its bar struck o
         .hover(),
     () => expect(ui.tooltip.locator(".tt-row", { hasText: /^\d\.\d\ds longer/ }).locator("strong")).toHaveText(/^−\d+$/),
   );
+  await step("the pointer away", () => ui.unhover());
+  await step(
+    "the DPS setting, up to the last cast: its burn adds its damage and no time, so it adds DPS, nothing struck out",
+    () => ui.card("Settings").getByRole("checkbox", { name: "DPS up to the last cast, not the last damage" }).check(),
+    async () => {
+      const i = await current();
+      expect((await damage())[i]).toBeGreaterThan(0);
+      await expect(rows.nth(i).locator(".iv-lost")).toHaveCount(0);
+      await expect(card.locator(".iv-zero")).toHaveCount(0);
+    },
+  );
 });
 
 test("the item to rank in place of is the build's, in its address, and undo brings it back; an empty slot clicked is the card's own, for the next change", async ({
@@ -725,7 +736,7 @@ test("a pair of boots that takes damage away, for the boots slot", async ({ ui }
 // adaptive AD, more than Electrocute, magic now, gains.
 test("an item that adds some and takes away more: its bar across the zero line", async ({ ui }) => {
   const { step } = ui;
-  const { rows, damage, bars, caption } = parts(ui);
+  const { card, rows, damage, bars, caption } = parts(ui);
 
   await step(
     "Aatrox with a Long Sword, in place of Rabadon's Deathcap: a loss, its bar struck from its number left of the zero line to what it adds right of it",
@@ -734,6 +745,21 @@ test("an item that adds some and takes away more: its bar across the zero line",
       await expect(caption).toHaveText("In place of Rabadon's Deathcap");
       const i = (await attrs(rows, "aria-current")).indexOf("true");
       expect((await damage())[i]).toBeLessThan(0);
+      const [from, to] = (await bars())[i];
+      expect(from).toBeLessThan(-1);
+      expect(to).toBeGreaterThan(1);
+    },
+  );
+  await step(
+    "in DPS, up to the last cast: what it takes away is still struck out, across the zero line",
+    async () => {
+      await card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "DPS" }).click();
+      await ui.card("Settings").getByRole("checkbox", { name: "DPS up to the last cast, not the last damage" }).check();
+    },
+    async () => {
+      const i = (await attrs(rows, "aria-current")).indexOf("true");
+      expect((await damage())[i]).toBeLessThan(0);
+      await expect(rows.nth(i).locator(".iv-lost")).toHaveCount(1);
       const [from, to] = (await bars())[i];
       expect(from).toBeLessThan(-1);
       expect(to).toBeGreaterThan(1);

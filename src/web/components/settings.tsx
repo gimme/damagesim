@@ -18,6 +18,11 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
           Executes kill below their health line
           <input type="checkbox" checked={st.executes} onChange={(e) => upd({ executes: e.target.checked })} />
         </label>
+        {/* What a second of DPS is, wherever it's shown: the Result card, the builds compared, Item value */}
+        <label className="row small" style={{ justifyContent: "space-between" }}>
+          DPS up to the last cast, not the last damage
+          <input type="checkbox" checked={st.castDps} onChange={(e) => upd({ castDps: e.target.checked })} />
+        </label>
         <label className="row small" style={{ justifyContent: "space-between" }}>
           Tier 3 boots (mid lane quest)
           <input type="checkbox" checked={st.questBoots} onChange={(e) => setQuestBoots(e.target.checked)} />

@@ -42,7 +42,7 @@ const ALL: UIState = {
   options: { stacks: 3, distance: 500.5, frac: 0.333333, neg: -2 },
   combo: "Q:empowered{0.5s} AA*3 E W R{14} AA! ignite energize wait{1.5s} item:3152  ",
   target: { mode: "custom", base: { hp: 1500, armor: 70.25, mr: 32 }, bonus: { hp: 0, armor: -5, mr: 1e9 }, hpPercent: 37, damageReduction: 0.07 },
-  settings: { finishDots: false, executes: false, questBoots: true, components: true },
+  settings: { finishDots: false, executes: false, castDps: true, questBoots: true, components: true },
   excluded: [3089, 4645],
   next: 3,
   // Sorcerer's Shoes, no longer the build's: none (see settled).
@@ -100,7 +100,7 @@ test("a full build's address: letters and digits, a + between its codes, under 1
   // As written today, pinned: a change to the fields' numbers, their codecs or the reset state would
   // read it otherwise, and so every link shared so far. A field added is read as before it was.
   const pinned =
-    "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+8zjiZGbw1YRLOkHfgLSRgnxpvyxKm29GVePwscejLXpJJ7OEe89DItXPqX9Rg7lp4GxyX5yLMqnXRBmT";
+    "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+2TMoQIhLHSODIhZsmCHCezfCkLC5X5aC2m95hf8nePmOrpZcQUeDM7ZSUjSt7C3rTqvntiu5oZmx7Dkpqoj";
   assert.equal(address, pinned);
 });
 
@@ -156,6 +156,8 @@ test("the bot lane role quest's boots slot comes back, empty or with boots; the 
     assert.deepEqual(roundTrip({ ...DEMO_STATE, items })?.items, items);
   assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, questBoots: true } })?.settings.questBoots, true);
   assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, components: true } })?.settings.components, true);
+  assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, castDps: true } })?.settings.castDps, true);
+  assert.equal(roundTrip(DEMO_STATE)?.settings.castDps, false);
   assert.equal(decodeState(data, encodeState(data, { ...DEMO_STATE, items: [...DEMO_STATE.items, null, null] })), null);
 });
 
@@ -369,6 +371,8 @@ test("a state simulates alike, as one scenario simulated once, with its items in
     { ...base, target: { ...base.target, hpPercent: 50 } },
     { ...base, combo: "E Q W R AA R" },
     { ...base, items: [6655, 3020, 3089] },
+    // What its DPS is over is the simulation's to say.
+    { ...base, settings: { ...base.settings, castDps: true } },
   ])
     assert.notEqual(key(s), key(base));
 });

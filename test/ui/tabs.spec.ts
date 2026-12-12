@@ -261,6 +261,26 @@ test("compared", async ({ ui }) => {
       await expect(table.getByRole("rowheader", { name: "Luden's Echo" })).toHaveCount(1);
     },
   );
+  const castDps = ui.card("Settings").getByRole("checkbox", { name: "DPS up to the last cast, not the last damage" });
+  await step(
+    "the DPS setting: each build's DPS over its casts' time, the table's in the duration's place",
+    () => castDps.check(),
+    async () => {
+      await expect(table.getByRole("rowheader", { name: "Duration", exact: true })).toHaveCount(0);
+      const [totals, times, dps] = [await cells("Total damage"), await cells("Cast time"), await cells("DPS")];
+      expect(dps.filter((d, i) => Math.abs(d - totals[i] / times[i]) / d >= 0.01)).toEqual([]);
+      const lines = await texts(card.locator(".compare-head .num"));
+      expect(lines.map((l) => num(/· ([\d,]+) DPS ·/.exec(l)![1]))).toEqual(dps);
+    },
+  );
+  await step(
+    "unchecked: the duration again",
+    () => castDps.uncheck(),
+    async () => {
+      await expect(table.getByRole("rowheader", { name: "Duration", exact: true })).toHaveCount(1);
+      await expect(table.getByRole("rowheader", { name: "Cast time", exact: true })).toHaveCount(0);
+    },
+  );
   await step(
     "a build's name, by the keys: it on screen",
     async () => {

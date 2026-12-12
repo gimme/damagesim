@@ -29,7 +29,7 @@ import { buildItems, room, setPool, settled, type Set, type UIState } from "../s
 import { useRanking, type ItemRanking, type RunProgress } from "../ranking.ts";
 import { BOOTS_SLOT, buyItem, buyItems, isBoots, slotFits, withItems } from "../slots.ts";
 
-/** In DPS, what the duration of a row's build adds or takes away beside the base's: the seconds it's
+/** In DPS, what the time a row's build takes adds or takes away beside the base's: the seconds it's
  *  longer by (shorter: negative), and the DPS that's worth (perSecond). */
 type Timed = { time?: { seconds: number; dps: number } };
 type Row = ItemRanking["items"][number] & Timed;
@@ -64,21 +64,20 @@ const signed = (v: number) => (nil(v) ? "0" : `${v > 0 ? "+" : "−"}${fmt(Math.
 /** Per gold: − for a loss, as a gain has it. */
 const perGold = (v: number, d = 0) => `${v < 0 && !nil(v, d) ? "−" : ""}${fmt(Math.abs(v), d)}`;
 
-/** A duration as DPS has it: a second, where the damage lands all at once (SimResult.dps). */
-const seconds = (r: { duration: number }) => r.duration || 1;
-
 /**
- * A row in DPS: its gain, and each part of it over its build's duration, with `time`: what that
- * duration adds itself, the damage of the build without the items dealt in it rather than in its own
- * (attacks sooner with Yun Tal Wildarrows' attack speed, casts with ability haste), or takes away,
- * where the items' damage lasts longer (a burn's last tick). The parts and it add up to the gain, as
- * the parts do for damage. None where the two durations show the same: the difference is their rounding's.
+ * A row in DPS: its gain, and each part of it over the seconds its build's DPS is over (dpsTime: to
+ * the last damage, or with the DPS setting to the last cast), with `time`: what those seconds add
+ * themselves, the damage of the build without the items dealt in them rather than in its own (attacks
+ * sooner with Yun Tal Wildarrows' attack speed, casts with ability haste), or take away, where they're
+ * more: to the last damage, with the items' damage lasting longer (a burn's last tick, a hit on its
+ * way), which to the last cast it doesn't. The parts and it add up to the gain, as the parts do for
+ * damage. None where the two times show the same: the difference is their rounding's.
  */
-function perSecond<R extends Entry>(r: R, base: { duration: number }): R {
-  const per = 1 / seconds(r);
+function perSecond<R extends Entry>(r: R, base: { dpsTime: number }): R {
+  const per = 1 / r.dpsTime;
   // Each hit named that shows as any DPS, as those that show as any damage are.
   const each = <H extends { damage: number }>(hits: H[]) => hits.map((h) => ({ ...h, damage: h.damage * per })).filter((h) => !nil(h.damage));
-  const longer = seconds(r) - seconds(base);
+  const longer = r.dpsTime - base.dpsTime;
   return {
     ...r,
     gain: r.dpsGain,
@@ -99,16 +98,16 @@ function perSecond<R extends Entry>(r: R, base: { duration: number }): R {
  *  damage that land only with it (Electrocute it procs, an execute it brings the target into range of);
  *  faster, in DPS, your other damage dealt in less time (its attack speed, its ability haste); lost,
  *  what it takes away from your other damage (a proc it makes land later, adaptive force turning AD)
- *  and, in DPS, by its damage lasting longer, struck out from the item's number to what it adds: past
- *  0 where it's more. */
+ *  and, in DPS, by making its time longer (its damage lasting longer, where DPS is to the last
+ *  damage), struck out from the item's number to what it adds: past 0 where it's more. */
 const PARTS = ["base", "effect", "procs", "faster", "lost"] as const;
 type Part = (typeof PARTS)[number];
 
-/** How much shorter or longer a duration is: to the hundredth of a second, as durations show, or to
+/** How much shorter or longer a time is: to the hundredth of a second, as durations show, or to
  *  the thousandth where that would show none (Lich Bane's attack, a moment sooner). */
 const stretch = (s: number) => `${Math.abs(s).toFixed(Math.abs(s) < 0.005 ? 3 : 2)}s`;
 
-/** What a shorter duration adds to a row's DPS, and what a longer one takes away. */
+/** What a shorter time adds to a row's DPS, and what a longer one takes away. */
 const faster = (r: Entry) => Math.max(0, r.time?.dps ?? 0);
 const slower = (r: Entry) => Math.max(0, -(r.time?.dps ?? 0));
 
@@ -227,11 +226,11 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   const ranking = items.result;
   const { decimals } = METRICS[metric];
   /** A ranking's rows in the card's metric, as the list and the map show them. */
-  const inMetric = <R extends Entry>(rows: R[], base: { duration: number }) => (metric === "dps" ? rows.map((r) => perSecond(r, base)) : rows);
+  const inMetric = <R extends Entry>(rows: R[], base: { dpsTime: number }) => (metric === "dps" ? rows.map((r) => perSecond(r, base)) : rows);
   const rows = useMemo(() => {
     // The items that add damage, or DPS; for the boots slot, every pair that could go there, whatever
     // it adds, as it holds boots or nothing.
-    const useful = inMetric<Row>(ranking?.items ?? [], ranking?.base ?? { duration: 0 }).filter(
+    const useful = inMetric<Row>(ranking?.items ?? [], ranking?.base ?? { dpsTime: 1 }).filter(
       (r) => (forBoots || r.gain > 0.5 || r.id === current) && (r.id === current || !state.excluded.includes(r.id)),
     );
     useful.sort((a, b) => (by === "perGold" ? b.gainPerGold - a.gainPerGold : b.gain - a.gain));
@@ -241,7 +240,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   // A set with an item just excluded goes at once, before the ranking without it is ready.
   const setRows = useMemo(() => {
     const kept = (sets.result?.sets ?? []).filter((s) => !s.items.some((x) => state.excluded.includes(x.id)));
-    return inMetric<Sets>(kept, sets.result?.base ?? { duration: 0 }).sort((a, b) => (by === "perGold" ? b.gainPerGold - a.gainPerGold : b.gain - a.gain));
+    return inMetric<Sets>(kept, sets.result?.base ?? { dpsTime: 1 }).sort((a, b) => (by === "perGold" ? b.gainPerGold - a.gainPerGold : b.gain - a.gain));
   }, [sets.result, metric, by, state.excluded]);
   const shown: Entry[] = count > 1 ? setRows : rows;
 

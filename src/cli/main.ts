@@ -160,9 +160,9 @@ function buildScenario(): Scenario {
 const pad = (s: string | number, n: number) => String(s).padEnd(n);
 const num = (v: number, d = 0) => v.toFixed(d);
 
-/** The build items are ranked for: its damage, with `dps` over its seconds, and its items. */
+/** The build items are ranked for: its damage, with `dps` over the seconds its DPS is, and its items. */
 const baseOf = (b: Summary, dps: boolean) =>
-  `${num(b.totalDamage)} dmg${dps ? ` in ${b.duration.toFixed(2)}s, ${num(b.dps)} DPS,` : ""} with ${b.items.join(", ") || "no items"}`;
+  `${num(b.totalDamage)} dmg${dps ? ` in ${b.dpsTime.toFixed(2)}s, ${num(b.dps)} DPS,` : ""} with ${b.items.join(", ") || "no items"}`;
 
 /** What a ranked item or set gains, the build's total with it, its cost and its gain per gold: of damage, or with `dps` of damage per second. */
 const gainOf = (
