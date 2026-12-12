@@ -1,10 +1,11 @@
 // The Item value card: the item to rank in place of (the build's, in its address, followed as it moves and brought back by undo) and the empty slot to
 // rank for (the card's own, for the next change to the build), the ranking sorted two ways, Show more, buying from a row or by dragging its item onto
-// a slot, the gold map, the ranking in DPS (the list, its cards, the map and the sets), every pair of boots for the boots slot (those that add
-// nothing, or take damage away, too), what a card calls a hit, the components, ranked with their setting, and an item's active, which it's
-// ranked with and bought with, its step where it adds the most, unless its setting is off.
+// a slot, an item left out by its icon, the gold map, the ranking in DPS (the list, its cards, the map and the sets; in the address), every pair of
+// boots for the boots slot (those that add nothing, or take damage away, too), what a card calls a hit, the components, ranked with their setting,
+// an item's active, which it's ranked with and bought with, its step where it adds the most, unless its setting is off, and what's ranked again
+// and what isn't: not for an item left out or put back, the item ranked in place of sold, or another empty slot.
 
-import { test, expect, attrs, num, texts, DATA, type UI } from "./ui.ts";
+import { test, expect, attrs, num, texts, DATA, jobsSent, watchWorker, type UI } from "./ui.ts";
 import { defaultCandidates } from "../../src/engine/analysis.ts";
 
 // Every step checks the ranking as the build then is.
@@ -159,10 +160,10 @@ test("ranking, sorting and buying", async ({ ui }) => {
     },
   );
   await step(
-    "Enter on a row's item buys it",
+    "Enter on a row's bar, its button, buys its item",
     async () => {
       top = (await names())[1];
-      await rows.nth(1).getByRole("button").focus();
+      await rows.nth(1).getByRole("button", { name: /^Buy / }).focus();
       await page.keyboard.press("Enter");
     },
     async () => expect((await build())[2]).toBe(top),
@@ -423,6 +424,30 @@ test("in DPS: ranked by what an item adds per second, its attack speed's time sa
       expect(descending(await damage())).toBe(true);
       expect(await sets()).not.toEqual(byDps);
       await expect(card.locator(".iv-bar.iv-faster")).toHaveCount(0);
+      expect((await ui.state()).metric).toBe("damage");
+    },
+  );
+  await step(
+    "DPS again: in the page's address, and the sets had before, at once",
+    () => value.getByRole("button", { name: "DPS" }).click(),
+    async () => {
+      expect((await ui.state()).metric).toBe("dps");
+      expect(await sets()).toEqual(byDps);
+    },
+  );
+  await step(
+    "reload: in DPS still, from the address",
+    async () => {
+      await ui.page.reload();
+      await expect(card).toBeVisible();
+    },
+    async () => {
+      await expect(value.getByRole("button", { name: "DPS" })).toHaveAttribute("aria-pressed", "true");
+      await expect(card.getByRole("table", { name: "Sets of items ranked by the DPS they add" })).toBeVisible();
+      expect((await ui.state()).metric).toBe("dps");
+      // The card's own are as a page just opened has them: ranked per gold, the top rows.
+      await expect(card.getByRole("columnheader", { name: "per 1000g", exact: true })).toHaveAttribute("aria-sort", "descending");
+      expect(byDps).toEqual(expect.arrayContaining(await sets()));
     },
   );
 });
@@ -779,7 +804,7 @@ test("an upgrade of the build's Boots", async ({ ui }) => {
     async () => {
       expect(await ranked()).toBe(2);
       expect(await names()).toContain("Sorcerer's Shoes");
-      await expect(row("Sorcerer's Shoes").getByRole("button")).toHaveAttribute("aria-label", /^Buy Sorcerer's Shoes in place of Boots/);
+      await expect(row("Sorcerer's Shoes").getByRole("button", { name: /^Buy / })).toHaveAttribute("aria-label", /^Buy Sorcerer's Shoes in place of Boots/);
     },
   );
   await step(
@@ -881,7 +906,10 @@ test("the components, every one with their setting; one bought, what's built fro
     () => row("Serrated Dirk").click(),
     async () => {
       expect(await build()).toEqual(["Serrated Dirk", null, null, null, null, null]);
-      await expect(row("Youmuu's Ghostblade").getByRole("button")).toHaveAttribute("aria-label", /^Buy Youmuu's Ghostblade in place of Serrated Dirk/);
+      await expect(row("Youmuu's Ghostblade").getByRole("button", { name: /^Buy / })).toHaveAttribute(
+        "aria-label",
+        /^Buy Youmuu's Ghostblade in place of Serrated Dirk/,
+      );
     },
   );
   await step(
@@ -914,12 +942,12 @@ test("in place of an item, what's built from another of the build's is ranked to
     async () => {
       await expect(caption).toHaveText("In place of Black Cleaver");
       expect(await names()).toContain("Youmuu's Ghostblade");
-      await expect(row("Youmuu's Ghostblade").getByRole("button")).toHaveAttribute(
+      await expect(row("Youmuu's Ghostblade").getByRole("button", { name: /^Buy / })).toHaveAttribute(
         "aria-label",
         /^Buy Youmuu's Ghostblade in place of Black Cleaver and Serrated Dirk/,
       );
       // One not built from the Dirk, in place of the Cleaver alone; the Cleaver itself, as the current one.
-      await expect(row("Eclipse").getByRole("button")).toHaveAttribute("aria-label", /^Buy Eclipse in place of Black Cleaver($|,)/);
+      await expect(row("Eclipse").getByRole("button", { name: /^Buy / })).toHaveAttribute("aria-label", /^Buy Eclipse in place of Black Cleaver($|,)/);
       await expect(row("Black Cleaver")).toHaveAttribute("aria-current", "true");
     },
   );
@@ -1071,6 +1099,105 @@ test("a row's item dragged onto a slot is bought there alone", async ({ ui }) =>
   );
 });
 
+test("an item's icon leaves it out of the ranking; that, putting it back, the item ranked in place of sold and another empty slot rank nothing again", async ({
+  ui,
+}) => {
+  const { page, step } = ui;
+  const { card, slots, rows, names, caption, ranked } = parts(ui);
+  const left = card.getByRole("group", { name: "Items left out of the ranking" });
+  const out = (name: string) => rows.getByRole("button", { name: `Exclude ${name} from the ranking` });
+  await page.addInitScript(watchWorker);
+  let ran = 0;
+  let listed: string[] = [];
+
+  await step(
+    "load",
+    () => ui.open(),
+    async () => {
+      ran = await jobsSent(page);
+      expect(ran).toBeGreaterThan(0);
+      listed = await names();
+    },
+  );
+  await step(
+    "hover the second row's icon: the item's card, a click leaves it out",
+    () => rows.nth(1).locator(".iv-icon").hover(),
+    async () => {
+      await expect(ui.tooltip).toContainText(listed[1]);
+      await expect(ui.tooltip).toContainText("Click to leave it out of the ranking");
+    },
+  );
+  await step(
+    "click it: left out, in the page's address and at the top of the card, its row gone and the others as they were; nothing ranked again",
+    () => rows.nth(1).locator(".iv-icon").click(),
+    async () => {
+      expect((await ui.state()).excluded.map((x) => DATA.items[x].name)).toEqual([listed[1]]);
+      await expect(left.getByRole("button", { name: `Put ${listed[1]} back in the ranking` })).toBeVisible();
+      const rest = listed.filter((n) => n !== listed[1]);
+      expect((await names()).slice(0, rest.length)).toEqual(rest);
+      expect(await jobsSent(page)).toBe(ran);
+    },
+  );
+  await ui.unhover();
+  await step(
+    "Enter on the top row's icon leaves that one out too",
+    async () => {
+      await out(listed[0]).focus();
+      await page.keyboard.press("Enter");
+    },
+    async () => {
+      expect((await ui.state()).excluded.map((x) => DATA.items[x].name)).toEqual([listed[1], listed[0]]);
+      expect((await names()).slice(0, listed.length - 2)).toEqual(listed.slice(2));
+      expect(await jobsSent(page)).toBe(ran);
+    },
+  );
+  await step(
+    "Clear: both ranked as they were; nothing ranked again",
+    () => left.getByRole("button", { name: "Clear" }).click(),
+    async () => {
+      expect(await names()).toEqual(listed);
+      expect(await jobsSent(page)).toBe(ran);
+    },
+  );
+  await step(
+    "click slot 1: ranked in place of its item, for the build without it, which is ranked; its own row has no button to leave it out",
+    () => slots.nth(0).click(),
+    async () => {
+      await expect(caption).toHaveText("In place of Luden's Echo");
+      await expect(card.locator("[role=row][aria-current=true]").getByRole("button")).toHaveCount(0);
+      expect(await jobsSent(page)).toBeGreaterThan(ran);
+      ran = await jobsSent(page);
+      listed = await names();
+      expect(listed).toContain("Luden's Echo");
+    },
+  );
+  await step(
+    "Delete on it sells it: the next item, for the same build: the same ranking, the item sold one to buy again; nothing ranked again",
+    async () => {
+      await slots.nth(0).focus();
+      await page.keyboard.press("Delete");
+    },
+    async () => {
+      await expect(caption).toHaveText("Next item");
+      expect(await ranked()).toBe(0);
+      expect(await names()).toEqual(listed);
+      await expect(card.locator("[role=row][aria-current=true]")).toHaveCount(0);
+      await expect(rows.getByRole("button", { name: "Buy Luden's Echo in slot 1" })).toHaveCount(1);
+      expect(await jobsSent(page)).toBe(ran);
+    },
+  );
+  await step(
+    "click another empty slot: the same ranking for it; nothing ranked again",
+    () => slots.nth(3).click(),
+    async () => {
+      expect(await ranked()).toBe(3);
+      expect(await names()).toEqual(listed);
+      await expect(rows.getByRole("button", { name: "Buy Luden's Echo in slot 4" })).toHaveCount(1);
+      expect(await jobsSent(page)).toBe(ran);
+    },
+  );
+});
+
 test("an item is ranked with its active cast, and bought here its step goes in the combo, where it adds the most", async ({ ui }) => {
   const { step } = ui;
   const { card, slots, rows, damage, build } = parts(ui);
@@ -1091,7 +1218,7 @@ test("an item is ranked with its active cast, and bought here its step goes in t
     async () => {
       await expect(ui.tooltip).toContainText("Heretical Cleave");
       await expect(ui.tooltip).toContainText("With Heretical Cleave cast as step 2 in the combo");
-      await expect(row("Profane Hydra").getByRole("button")).toHaveAccessibleName(
+      await expect(row("Profane Hydra").getByRole("button", { name: /^Buy / })).toHaveAccessibleName(
         /^Buy Profane Hydra in slot 2, with Heretical Cleave cast as step 2 in the combo/,
       );
       // An item without an active has no such line.
@@ -1179,7 +1306,7 @@ test("an item is ranked with its active cast, and bought here its step goes in t
       expect((await ui.state()).settings.actives).toBe(false);
       await expect(ui.tooltip).not.toContainText("Heretical Cleave");
       expect(await gainOf("Profane Hydra")).toBeLessThan(gain - 50);
-      await expect(row("Profane Hydra").getByRole("button")).toHaveAccessibleName(/^Buy Profane Hydra in slot 2(?!, with)/);
+      await expect(row("Profane Hydra").getByRole("button", { name: /^Buy / })).toHaveAccessibleName(/^Buy Profane Hydra in slot 2(?!, with)/);
       // In DPS too, from the one ranking.
       await card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "DPS" }).click();
       await ui.settle();

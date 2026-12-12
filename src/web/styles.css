@@ -1497,7 +1497,8 @@ table.data .source-name {
   margin: -2px 0 10px;
 }
 .iv-excluded-item,
-.iv-set-item {
+.iv-set-item,
+.iv-out {
   display: inline-flex;
   padding: 0;
   border: 0;
@@ -1527,8 +1528,9 @@ table.data .source-name {
 .iv-clear:hover {
   color: var(--text-primary);
 }
-/* A set's items, each a button that leaves it out of the ranking: side by side with no gap between
-   them, so the pointer is always over one or past them all; ringed in red when pointed at */
+/* A set's items, each a button that leaves it out of the ranking, as a row's own item's icon is (.iv-out):
+   side by side with no gap between them, so the pointer is always over one or past them all; ringed
+   in red when pointed at */
 .iv-set {
   display: flex;
   align-items: center;
@@ -1540,10 +1542,12 @@ table.data .source-name {
   gap: 0;
 }
 .iv-set-item:hover .icon,
-.iv-set-item:focus-visible .icon {
+.iv-set-item:focus-visible .icon,
+.iv-out:hover .icon,
+.iv-out:focus-visible .icon {
   box-shadow: 0 0 0 1.5px var(--critical);
 }
-/* A set's bar is its button for the keyboard */
+/* A row's bar is its button for the keyboard */
 .iv-track > .iv-buy {
   flex: 1 1 auto;
   height: 100%;
@@ -1574,6 +1578,55 @@ table.data .source-name {
 }
 .iv-progress.fading {
   opacity: 0;
+}
+
+/* In place of a list with nothing to list: why, and for sets a button that ranks as many as there are */
+.iv-none {
+  padding: 4px 0 2px;
+}
+.iv-none .iv-clear {
+  margin-left: 6px;
+}
+/* The list's outline while a ranking is awaited with none to stand in for it: its rows' icons, names,
+   bars and numbers as blocks, laid out by the list's own grid, and the map's room; pulsing */
+.iv-skeleton {
+  pointer-events: none;
+}
+.iv-bone {
+  display: block;
+  border-radius: 4px;
+  background: var(--surface-3);
+  animation: iv-pulse 1.4s ease-in-out infinite;
+}
+.iv-bone.iv-name,
+.iv-bone-num {
+  height: 10px;
+}
+.iv-bone-num {
+  display: inline-block;
+  width: 36px;
+}
+.iv-bone.iv-bars {
+  border-radius: 0 4px 4px 0;
+}
+.iv-bone-map {
+  height: 320px;
+  border-radius: 8px;
+}
+@container (max-width: 599px) {
+  .iv-bone-map {
+    height: 260px;
+  }
+}
+@keyframes iv-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iv-bone {
+    animation: none;
+  }
 }
 
 /* The ranking. One grid for every row, so the item column fits the longest name and the bars start

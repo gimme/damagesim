@@ -1,6 +1,7 @@
 // The page's side of the ranking worker (ranking.worker.ts): Item value's rankings, simulated off the
 // page's thread so typing and dragging stay smooth while they run. One worker, started with the first
-// job; each user of it has a lane of its own, whose next job stops the one before.
+// job; each user of it has a lane of its own, whose next job stops the one before. A job's result is
+// remembered (useRanking): asked for again, it's there at once.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchProgress } from "../engine/analysis.ts";
@@ -85,33 +86,63 @@ export function openLane(): Lane {
   };
 }
 
+/** How many results are remembered: the last ones asked for. */
+const REMEMBERED = 60;
+/** The results had, by their job (its JSON), the last asked for last: a job is its whole scenario and what it ranks, so one asked again has the same. */
+const results = new Map<string, RankResult>();
+
+function remember(key: string, result: RankResult) {
+  results.delete(key);
+  results.set(key, result);
+  if (results.size > REMEMBERED) results.delete(results.keys().next().value!);
+}
+
+/** A job's answer, a result or an error, with the job it's of. */
+type Answer<J extends RankJob> = { key: string; job: J; result?: RankResult<J>; error?: string };
+
 /**
- * A job's result from the worker: run at once the first time, then `delay` ms after the job last
- * changed, so a run doesn't start on every keystroke. A change stops the run under way; the last
- * result stays meanwhile, stale. `since` is when the wait for a result began (performance.now(), null
- * when there's none): the first run since the last result, so a job changed under way doesn't start
- * it again. `progress` is how far the run under way is (searchItemSets' jobs), when it began and how
- * far it was when first heard, kept current without rendering, for a bar drawn each frame.
+ * A job's result from the worker. A change to the job stops the run under way; the last result stays
+ * meanwhile, stale, where it's of a job like the new one (`alike`: any, unless told; not sets of 4
+ * while sets of 2 are searched for), and the new one runs `delay` ms after the job last changed, so
+ * a run doesn't start on every keystroke. With no result to stand in there's none meanwhile, and the
+ * job runs at once. `since` is when the wait for a result began (performance.now(), null when
+ * there's none): the first run since the last result, so a job changed under way doesn't start it
+ * again. `progress` is how far the run under way is (searchItemSets' jobs), when it began and how far
+ * it was when first heard, kept current without rendering, for a bar drawn each frame.
+ *
+ * Results are remembered, by any user of this: a job that has run before (Item value back at a count
+ * of items, a slot, a build's tab) has its result at once, in the render that asks for it, and isn't
+ * run again.
  */
-export function useRanking<J extends RankJob>(job: J | null, delay: number) {
+export function useRanking<J extends RankJob>(job: J | null, delay: number, alike: (was: J, now: J) => boolean = () => true) {
   const key = useMemo(() => (job ? JSON.stringify(job) : null), [job]);
   const lane = useRef<Lane | null>(null);
-  const [res, setRes] = useState<{ key: string; result?: RankResult<J>; error?: string } | null>(null);
+  const [last, setLast] = useState<Answer<J> | null>(null);
   const [since, setSince] = useState<number | null>(null);
   const progress = useRef<RunProgress | null>(null);
   useEffect(() => {
     lane.current = openLane();
     return () => lane.current?.close();
   }, []);
+  const had = key != null ? (results.get(key) as RankResult<J> | undefined) : undefined;
+  const standIn = last && job && alike(last.job, job) ? last : null;
+  const now: Answer<J> | null = job && key != null && had ? { key, job, result: had } : standIn;
   useEffect(() => {
     const l = lane.current!;
     l.stop();
     progress.current = null;
-    // None, or the one it has the result of (back from another, as Item value from sets to one item).
-    if (!job || key == null || res?.key === key) return setSince(null);
-    const done = (r: { key: string; result?: RankResult<J>; error?: string }) => {
+    if (!job || key == null) return setSince(null);
+    // One had: the last shown from here on, to stand in for the next.
+    if (had) {
+      remember(key, had);
+      setLast((a) => (a?.key === key && a.result === had ? a : { key, job, result: had }));
+      return setSince(null);
+    }
+    // The last one, shown still: its result, or the error it failed with, which isn't tried again until the job changes.
+    if (last?.key === key) return setSince(null);
+    const done = (a: Answer<J>) => {
       setSince(null);
-      setRes(r);
+      setLast(a);
     };
     const t = setTimeout(
       () => {
@@ -123,13 +154,16 @@ export function useRanking<J extends RankJob>(job: J | null, delay: number) {
             const first = progress.current?.start === start ? progress.current.first : { done: p.done, at };
             progress.current = { ...p, start, at, first };
           },
-          result: (result) => done({ key, result }),
-          error: (error) => done({ key, error }),
+          result: (result) => {
+            remember(key, result);
+            done({ key, job, result });
+          },
+          error: (error) => done({ key, job, error }),
         });
       },
-      res ? delay : 0,
+      standIn ? delay : 0,
     );
     return () => clearTimeout(t);
   }, [key]);
-  return { result: res?.result ?? null, error: res?.error, stale: res?.key !== key, since, progress };
+  return { result: now?.result ?? null, error: now?.error, stale: now?.key !== key, since, progress };
 }

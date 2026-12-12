@@ -44,7 +44,8 @@ passives or actives, the rest stats only), as are all live runes and Ignite. See
   per gold or in total, for your next slot or in place of an item you already own. It can also rank
   sets of several items bought together. An item with an active, such as Hextech Gunblade or a Hydra,
   is ranked with the active cast where in your combo it adds the most, and brings that step to the
-  combo when you buy it from the ranking. A setting turns this off.
+  combo when you buy it from the ranking. A setting turns this off. Click an item's icon in the
+  ranking to leave it out.
 - **Build comparison.** Keep several builds side by side as tabs and compare their damage, time to kill
   and gold.
 - **Shareable links.** The page's address encodes the whole setup, so you can bookmark or share a

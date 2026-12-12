@@ -4,9 +4,11 @@
 // down by as many items as are bought, by any route (a set, a set's item dragged onto a slot, Items'
 // shop), to one at least; a sale leaves it. The count is the build's, in its address, and undo and
 // redo in Items carry it with the items. A set can be of more items than the empty slots, as many as
-// it buys in place of the build's components.
+// it buys in place of the build's components. While sets are searched for, the list's skeleton where
+// the last sets were of another size; a count gone back to has its sets at once. And where there's no
+// set of as many items, why, and the largest there are.
 
-import { test, expect, attrs, num, texts, type UI } from "./ui.ts";
+import { test, expect, attrs, holdAnswers, jobsSent, num, texts, watchWorker, type UI } from "./ui.ts";
 import type { Locator } from "@playwright/test";
 
 // Every step checks the ranking as the build then is.
@@ -220,6 +222,124 @@ test("sets of items, and items left out of the ranking", async ({ ui }) => {
       await expect(caption).toHaveText("Next item");
       await expect(count(1)).toHaveAttribute("aria-pressed", "true");
       await expect(count(2)).toBeEnabled();
+    },
+  );
+});
+
+test("sets awaited: the list's skeleton, not the last sets, of another size; a count gone back to has its sets at once", async ({ ui }) => {
+  const { page } = ui;
+  const { card, rows, items, picker } = parts(ui);
+  const count = (n: number) => picker.getByRole("button", { name: String(n), exact: true });
+  const skeleton = card.getByRole("status", { name: "Simulating" });
+  /** The skeleton's rows, each a set's icons. */
+  const bones = skeleton.locator(".iv-set:has(.iv-bone)");
+  await page.addInitScript(watchWorker);
+  // The steps don't wait for the page to settle: what's shown while a search is under way.
+  await test.step("load, then 4 items: the sets of 4", async () => {
+    await ui.open();
+    await count(4).click();
+    await ui.settle();
+    await expect(items(rows.first())).toHaveCount(4);
+  });
+  await test.step("1 item, then 2 with the worker's answers a while coming: rows of 2 outlined, none of the sets of 4", async () => {
+    await count(1).click();
+    await ui.settle();
+    await holdAnswers(page, 1500);
+    await count(2).click();
+    await expect(skeleton).toBeVisible();
+    await expect(bones).toHaveCount(8);
+    await expect(bones.first().locator(".iv-bone")).toHaveCount(2);
+    await expect(rows).toHaveCount(0);
+  });
+  await test.step("the sets of 2, in its place", async () => {
+    await ui.settle();
+    await expect(skeleton).toHaveCount(0);
+    await expect(items(rows.first())).toHaveCount(2);
+  });
+  let top: string[] = [];
+  await test.step("an item left out: the sets of 2 without it at once, dimmed while those of the rest are searched for", async () => {
+    top = (await attrs(items(rows.first()), "aria-label")) as string[];
+    await items(rows.first()).first().click();
+    await expect(card.locator(".iv-body[aria-busy=true]")).toBeVisible();
+    await expect(skeleton).toHaveCount(0);
+    await expect(items(rows.first())).toHaveCount(2);
+    await ui.unhover();
+    await ui.settle();
+  });
+  await test.step("4, 1, 2 and 4 again, an item's ranking and the sets of 2 had before: each at once, nothing searched for but the sets of 4 without the item", async () => {
+    await count(4).click();
+    await ui.settle();
+    const ran = await jobsSent(page);
+    for (const [n, of] of [
+      [1, 1],
+      [2, 2],
+      [4, 4],
+      [2, 2],
+    ]) {
+      await count(n).click();
+      // With the answers held back, a search would show the skeleton, or the last ranking dimmed.
+      await expect(items(rows.first())).toHaveCount(of);
+      await expect(card.locator("[aria-busy=true]")).toHaveCount(0);
+    }
+    expect(await jobsSent(page)).toBe(ran);
+  });
+  await test.step("the item put back: the sets of 2 with it, had before, at once", async () => {
+    const ran = await jobsSent(page);
+    await card.getByRole("group", { name: "Items left out of the ranking" }).getByRole("button", { name: "Clear" }).click();
+    await expect(card.locator("[aria-busy=true]")).toHaveCount(0);
+    expect(await attrs(items(rows.first()), "aria-label")).toEqual(top);
+    expect(await jobsSent(page)).toBe(ran);
+  });
+});
+
+test("no set of as many items as asked for: why, where the boots slot is why, and the largest there are, a click away", async ({ ui }) => {
+  const { step } = ui;
+  const { card, rows, items, names, picker, caption } = parts(ui);
+  const count = (n: number) => picker.getByRole("button", { name: String(n), exact: true });
+  const none = card.locator(".iv-none");
+  // Five items, a slot and the boots slot, on a target with no magic resist: no pair of boots adds
+  // damage there, Sorcerer's Shoes' magic penetration neither, and a set of 2 has a pair. Berserker's
+  // Greaves add DPS, the second attack sooner.
+  await step(
+    "load at 2 items: no sets, and why",
+    () =>
+      ui.open({
+        items: [6655, 3089, 4645, 3135, 3157, null, null],
+        combo: "E Q W R AA AA",
+        next: 2,
+        target: { mode: "custom", base: { hp: 2000, armor: 0, mr: 0 }, bonus: { hp: 0, armor: 0, mr: 0 } },
+      }),
+    async () => {
+      await expect(count(2)).toHaveAttribute("aria-pressed", "true");
+      await expect(rows).toHaveCount(0);
+      await expect(none).toContainText(
+        "No set of 2 items in which each adds damage: the boots slot takes only a pair of boots, and none adds any with the best item.",
+      );
+    },
+  );
+  await step(
+    "DPS: the sets of 2 that add it, a pair of boots in each, for its attack speed",
+    () => card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "DPS" }).click(),
+    async () => {
+      await expect(none).toHaveCount(0);
+      expect(await rows.count()).toBeGreaterThan(0);
+      expect(await names(rows.first())).toContain("Berserker's Greaves");
+    },
+  );
+  await step(
+    "Damage again: none, as before",
+    () => card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "Damage" }).click(),
+    () => expect(none).toBeVisible(),
+  );
+  await step(
+    "Rank one item: the next item, ranked",
+    () => none.getByRole("button", { name: "Rank one item" }).click(),
+    async () => {
+      await expect(count(1)).toHaveAttribute("aria-pressed", "true");
+      await expect(caption).toHaveText("Next item");
+      await expect(none).toHaveCount(0);
+      expect(await rows.count()).toBeGreaterThan(0);
+      await expect(items(rows.first())).toHaveCount(1);
     },
   );
 });

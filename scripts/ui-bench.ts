@@ -142,10 +142,7 @@ await cdp.send("Profiler.enable");
 await cdp.send("Profiler.setSamplingInterval", { interval: 100 });
 
 /** Item value has ranked the build as it is. */
-const ranked = () =>
-  page.waitForFunction(
-    () => !document.querySelector("[aria-busy=true]") && ![...document.querySelectorAll(".card .muted.small")].some((e) => e.textContent === "Simulating…"),
-  );
+const ranked = () => page.waitForFunction(() => !document.querySelector("[aria-busy=true]"));
 /** Time enough after an action for everything it sets off: the ranking starts 250 ms after it. */
 const AFTER = 800;
 

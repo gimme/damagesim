@@ -35,13 +35,47 @@ function watchQuiet() {
 
 /** In the page: whether it has settled, nothing changing for 3 frames and nothing pending; Item value's ranking too, with `itemValue`. */
 function isSettled(itemValue: boolean) {
-  // Item value ranks the build's next item a moment after the build changes, busy meanwhile.
+  // Item value ranks the build's next item a moment after the build changes, busy meanwhile: its last ranking, or its skeleton.
   if (itemValue && document.querySelector("[aria-busy=true]")) return false;
-  if (itemValue && [...document.querySelectorAll(".card .muted.small")].some((e) => e.textContent === "Simulating…")) return false;
   // A dragged item or step gliding into place: the script's animations (the CSS ones are decoration, some endless).
   if (document.getAnimations().some((a) => a.playState === "running" && !(a instanceof CSSAnimation) && !(a instanceof CSSTransition))) return false;
   return window.__quiet.frames() >= 3;
 }
+
+/**
+ * In the page before its scripts (addInitScript): the ranking worker watched. Each job sent to it is
+ * listed in `__jobs`, by its kind ("items", "sets"), and its answers are held back `__hold` ms, none
+ * unless set: time to see what the card shows meanwhile.
+ */
+export function watchWorker() {
+  const Real = window.Worker;
+  const w = window as unknown as { __jobs: string[]; __hold: number };
+  w.__jobs = [];
+  w.__hold = 0;
+  window.Worker = class {
+    onmessage: ((e: MessageEvent) => void) | null = null;
+    onerror: ((e: ErrorEvent) => void) | null = null;
+    real: Worker;
+    constructor(url: string | URL, options?: WorkerOptions) {
+      this.real = new Real(url, options);
+      this.real.onerror = (e) => this.onerror?.(e);
+      this.real.onmessage = (e) => (w.__hold ? setTimeout(() => this.onmessage?.(e), w.__hold) : this.onmessage?.(e));
+    }
+    postMessage(m: { job?: { kind: string } | null }) {
+      if (m?.job) w.__jobs.push(m.job.kind);
+      this.real.postMessage(m);
+    }
+    terminate() {
+      this.real.terminate();
+    }
+  } as unknown as typeof Worker;
+}
+
+/** How many jobs the ranking worker has been sent (watchWorker). */
+export const jobsSent = (page: Page) => page.evaluate(() => (window as unknown as { __jobs: string[] }).__jobs.length);
+
+/** Holds the ranking worker's answers back `ms` each from here on (watchWorker); 0, none. */
+export const holdAnswers = (page: Page, ms: number) => page.evaluate((ms) => void ((window as unknown as { __hold: number }).__hold = ms), ms);
 
 /** The game data the page has, for the scenarios' addresses and what a test expects of it. */
 export const DATA = loadGameData();

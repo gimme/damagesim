@@ -813,6 +813,11 @@ const LIST_SWAPS = 5;
  * set's to name (actives), not the search's to place again: two actives of a set go where each would
  * alone. None with `actives` false.
  *
+ * No set at all, where none of `size` items has each of them adding: the bot lane quest's boots slot
+ * takes only a pair of boots, and a build of seven from nothing has none where no pair adds damage
+ * (on a target without magic resist, Sorcerer's Shoes don't). `most` is how many items the largest
+ * sets found have, `size` where there are any: 6 there.
+ *
  * With `metric` "dps" the same search is for damage per second: what a set adds, alone or to another,
  * is what it adds to that, in all and per gold, so an item that only makes the combo shorter (attack
  * speed, ability haste) adds; and where the duration ends with the last damage (settings.castDuration
@@ -823,7 +828,7 @@ export function* searchItemSets(
   data: GameData,
   base: Scenario,
   opts: ItemSetOptions,
-): Generator<SearchProgress, { base: Summary; sets: ItemSet[]; evaluated: number }> {
+): Generator<SearchProgress, { base: Summary; sets: ItemSet[]; evaluated: number; most: number }> {
   const beam = opts.beam ?? 6;
   const fits = opts.fits ?? ((items: ItemData[]) => items.length <= 6);
   const steps = stepsOf(base);
@@ -930,6 +935,7 @@ export function* searchItemSets(
   };
   let kept = [root];
   let found: Node[] = [];
+  let most = 0;
   for (let size = 1; size <= opts.size; size++) {
     const leads = best(kept, 1);
     const tries = leads.flatMap((from) => idle.map((it) => ({ from, it, set: buy(from, it) })));
@@ -952,6 +958,7 @@ export function* searchItemSets(
       );
       found.push(...more);
     }
+    if (found.length) most = size;
     kept = leading(found);
   }
   /** A set with each of its items swapped for each of `items`: the sets one item from it. */
@@ -1046,7 +1053,7 @@ export function* searchItemSets(
       ...(n.r!.killTime !== undefined ? { killTime: round(n.r!.killTime, 2) } : {}),
     };
   });
-  return { base: summarize(baseRes, "current build"), sets, evaluated: done + ordering };
+  return { base: summarize(baseRes, "current build"), sets, evaluated: done + ordering, most };
 }
 
 /** The `n` best by damage and the `n` best per gold (or by one of them), by damage. */

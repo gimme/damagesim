@@ -1,9 +1,10 @@
 // Item value: what each legendary or pair of boots would add to the current build (each component too,
 // with its setting), or the best sets of several to buy together (item-sets.tsx), in damage or in
 // damage per second, ranked by it per gold or in all, as a list or a gold-vs-damage map. Recomputed
-// live as the build changes, in the ranking worker (ranking.ts). An item is ranked with its active
-// cast, in the combo or not (ActiveUse): its card says where, and bought here, its step goes there.
-// Not with the actives setting off: an active counts only where the combo has its step.
+// live as the build changes, in the ranking worker (ranking.ts), a ranking had before there at once.
+// An item is ranked with its active cast, in the combo or not (ActiveUse): its card says where, and
+// bought here, its step goes there. Not with the actives setting off: an active counts only where the
+// combo has its step. An item's icon, in its row or in a set's, leaves it out of the ranking.
 
 import {
   useEffect,
@@ -80,6 +81,10 @@ function withActives(s: UIState, uses: ActiveUse[]): UIState {
  *  (Muramana), and every component with its setting. */
 const DEFAULT_IDS = defaultCandidates(DATA).map((i) => i.id);
 const COMPONENT_IDS = componentCandidates(DATA).map((i) => i.id);
+const BOOTS_IDS = DEFAULT_IDS.filter(isBoots);
+const NO_IDS: number[] = [];
+/** Whether a search for sets is for sets of as many items as another: its result stands in for that one's. */
+const sameSize = (was: { size: number }, now: { size: number }) => was.size === now.size;
 const SHOWN = 8;
 /** How far ahead of the next best an item has to be, per gold, to stand out. */
 const STANDOUT = 1.15;
@@ -185,9 +190,11 @@ function standouts(rows: Row[], decimals: number): ReadonlySet<number> {
 }
 
 export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; set: Set; scenario: Scenario; sim: Sim | null }) {
-  // What an item's value is: the damage it adds, or the damage per second, the card's own choice as its
-  // view and its order are. Either way ranked per gold first.
-  const [metric, setMetric] = useState<GainMetric>("damage");
+  // What an item's value is: the damage it adds, or the damage per second (state.metric, so in the
+  // address: a link to a ranking in DPS opens in DPS). Either way ranked per gold first; its order and
+  // its view are the card's own.
+  const { metric } = state;
+  const setMetric = (m: GainMetric) => set((s) => ({ ...s, metric: m }));
   const [by, setBy] = useState<By>("perGold");
   const [view, setView] = useState<"list" | "map">("list");
   const [showAll, setShowAll] = useState(false);
@@ -212,34 +219,32 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   const bootsSlot = state.items.length > BOOTS_SLOT;
   const forBoots = bootsSlot && slot === BOOTS_SLOT && count === 1;
 
-  // What can be bought: the tier of boots the tier 3 boots setting has, the components only with theirs,
-  // and nothing excluded.
-  const pool = useMemo(() => setPool(DATA, state), [state.champion, state.settings.questBoots, state.excluded]);
-  const components = useMemo(
-    () => (state.settings.components ? COMPONENT_IDS.filter((id) => !state.excluded.includes(id)) : []),
-    [state.settings.components, state.excluded],
-  );
+  // What can be bought: the tier of boots the tier 3 boots setting has, and the components only with
+  // theirs. Sets are of those not excluded. One item's ranking has every one, and its list leaves out
+  // those excluded and those the slot doesn't take: the ranking is of the build without the slot's
+  // item and of nothing else, so an item excluded or put back, another empty slot clicked, or the
+  // item ranked in place of sold (the same build without it) shows at once, with nothing to simulate.
+  const offer = useMemo(() => setPool(DATA, { ...state, excluded: NO_IDS }), [state.champion, state.settings.questBoots]);
+  const pool = useMemo(() => offer.filter((id) => !state.excluded.includes(id)), [offer, state.excluded]);
+  const components = state.settings.components ? COMPONENT_IDS : NO_IDS;
   // An item's active goes where it adds the most damage, or the most DPS (a Hydra's reset, the attack
   // after it sooner): a ranking for each, both kept current, so the switch between them doesn't wait.
   // With the actives setting off there's none to place: one ranking has both of every candidate.
   const { actives } = state.settings;
   const itemsJobs = useMemo(() => {
-    if (count > 1) return { damage: null, dps: null };
-    const base: Scenario = { ...scenario, items: buildItems(state.items.map((x, i) => (i === slot ? null : x))) };
+    if (count > 1) return { damage: null, dps: null, held: null };
     // An empty slot ranks what to buy next, as the shop places it: a pair of boots in the boots slot, an
-    // upgrade in place of what it's built from. In place of an item, what to buy without it: what could
-    // go in its slot (with the boots slot, boots in it and the rest in the others), an upgrade of
-    // another of the build's items in that one's place too; and the item itself, as it is in the build
-    // (held), excluded or not.
-    const fit = [...pool, ...components].filter((id) => (current == null && !forBoots) || slotFits(state.items, slot, id));
-    const job = {
-      kind: "items" as const,
-      base,
-      candidates: current != null && !fit.includes(current) ? [...fit, current] : fit,
-      ...(current != null ? { held: current } : {}),
+    // upgrade in place of what it's built from. In place of an item, what to buy without it, an
+    // upgrade of another of the build's items in that one's place too; and the item itself, as it is
+    // in the build (held), excluded or not: a ranking of its own, of the one item, the same for
+    // damage and for DPS (it's as the combo has it, its active not placed).
+    const base: Scenario = { ...scenario, items: buildItems(state.items.map((x, i) => (i === slot ? null : x))) };
+    const job = { kind: "items" as const, base, candidates: [...offer, ...components] };
+    return {
+      ...(actives ? { damage: { ...job, metric: "damage" as const }, dps: { ...job, metric: "dps" as const } } : { damage: { ...job, actives }, dps: null }),
+      held: current != null ? { kind: "items" as const, base, candidates: [current], held: current } : null,
     };
-    return actives ? { damage: { ...job, metric: "damage" as const }, dps: { ...job, metric: "dps" as const } } : { damage: { ...job, actives }, dps: null };
-  }, [scenario, state.items, slot, current, pool, components, count, actives]);
+  }, [scenario, state.items, slot, current, offer, components, count, actives]);
   // Sets fill the build's empty slots, a pair of boots the boots slot, and an item built from one of the
   // build's takes its place (Youmuu's Ghostblade, the Dirk's); of legendaries and boots, components or not.
   // Searched for by the card's metric: the best sets by DPS aren't among the best by damage. One item's
@@ -251,27 +256,39 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   const most = useMemo(() => room(DATA, state), [state.champion, state.items, state.settings.questBoots, state.excluded]);
 
   // Simulated in the worker, a moment after the job last changed, so typing in the combo box doesn't
-  // start a ranking on every key; the last result stays on screen (dimmed) until the new one is ready.
-  // ~120 simulations for the next item (~180 with the components) and a combo's steps more for each
-  // active to place, some 800 to 7,000 for a set.
+  // start a ranking on every key. ~120 simulations for the next item (~180 with the components) and a
+  // combo's steps more for each active to place, some 800 to 7,000 for a set. A ranking had before
+  // (another count of items, another slot, another build's tab, and back) is there at once (useRanking).
   const itemsBy = { damage: useRanking(itemsJobs.damage, 250), dps: useRanking(itemsJobs.dps, 250) };
   const items = itemsBy[actives ? metric : "damage"];
-  const sets = useRanking(setsJob, 250);
-  const ranked = count > 1 ? sets : items;
+  const held = useRanking(itemsJobs.held, 250);
+  // Until a ranking is ready the last one stays on screen, dimmed: one item's for one item's, the
+  // build's own item's row with the rest once both are ready; sets only for sets of as many, as sets
+  // of 4 say nothing of the sets of 2 awaited. Else the list's skeleton (Skeleton).
+  const sets = useRanking(setsJob, 250, sameSize);
+  const ranked =
+    count > 1
+      ? sets
+      : { result: items.result, stale: items.stale || (current != null && held.stale), error: items.error ?? (current != null ? held.error : undefined) };
 
   const ranking = items.result;
-  const { decimals } = METRICS[metric];
+  const own = current != null ? held.result?.items.find((r) => r.id === current) : undefined;
+  const { name: unit, decimals } = METRICS[metric];
   /** A ranking's rows in the card's metric, as the list and the map show them. */
   const inMetric = <R extends Entry>(rows: R[], base: { duration: number }) => (metric === "dps" ? rows.map((r) => perSecond(r, base)) : rows);
   const rows = useMemo(() => {
-    // The items that add damage, or DPS; for the boots slot, every pair that could go there, whatever
-    // it adds, as it holds boots or nothing.
-    const useful = inMetric<Row>(ranking?.items ?? [], ranking?.base ?? { duration: 0 }).filter(
-      (r) => (forBoots || r.gain > 0.5 || r.id === current) && (r.id === current || !state.excluded.includes(r.id)),
+    // The items that add damage, or DPS, of those the slot takes: an empty one any, as the shop places
+    // them; in place of an item, what could go in its slot (with the boots slot, boots in it and the
+    // rest in the others); for the boots slot, every pair that could go there, whatever it adds, as
+    // it holds boots or nothing. And the build's own item, as it is in the build.
+    const fits = (id: number) => (current == null && !forBoots) || slotFits(state.items, slot, id);
+    const all = [...(ranking?.items ?? []).filter((r) => r.id !== current), ...(own ? [own] : [])];
+    const useful = inMetric<Row>(all, ranking?.base ?? { duration: 0 }).filter(
+      (r) => r.id === current || (fits(r.id) && (forBoots || r.gain > 0.5) && !state.excluded.includes(r.id)),
     );
     useful.sort((a, b) => (by === "perGold" ? b.gainPerGold - a.gainPerGold : b.gain - a.gain));
     return useful;
-  }, [ranking, metric, by, current, forBoots, state.excluded]);
+  }, [ranking, own, metric, by, current, forBoots, slot, state.items, state.excluded]);
   const lead = useMemo(() => standouts(rows, decimals), [rows, decimals]);
   // A set with an item just excluded goes at once, before the ranking without it is ready.
   const setRows = useMemo(() => {
@@ -279,6 +296,17 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
     return inMetric<Sets>(kept, sets.result?.base ?? { duration: 0 }).sort((a, b) => (by === "perGold" ? b.gainPerGold - a.gainPerGold : b.gain - a.gain));
   }, [sets.result, metric, by, state.excluded]);
   const shown: Entry[] = count > 1 ? setRows : rows;
+  // The last ranking stands in only with rows to show.
+  const listed = ranked.result != null && (!ranked.stale || shown.length > 0);
+  // Where nothing's ranked, why (Nothing). No set of this many items: how many the largest sets found
+  // have, and whether the boots slot is why: empty, it takes only a pair of boots, which a set of more
+  // items than fit without one has, and none adds anything to the best sets of one fewer.
+  const largest = count > 1 ? Math.min(sets.result?.most ?? 0, count - 1) : 0;
+  const pairless = useMemo(
+    () => room(DATA, { ...state, excluded: [...state.excluded, ...BOOTS_IDS] }) - (bootsSlot && state.items[BOOTS_SLOT] == null ? 1 : 0),
+    [state.champion, state.items, state.settings.questBoots, state.excluded, bootsSlot],
+  );
+  const forPair = bootsSlot && state.items[BOOTS_SLOT] == null && count > pairless && largest === count - 1;
 
   // An item bought here comes as it's ranked, its active cast: its step goes in the combo, where it was
   // placed. By any route: a click on its row, its set's, or a drag from one to a slot.
@@ -434,10 +462,12 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
       {ranked.error && <div className="notice warn small">{ranked.error}</div>}
       <div className="iv-results">
         {count > 1 && <Progress since={sets.since} progress={sets.progress} />}
-        {!ranked.result && !ranked.error && <div className="muted small">Simulating…</div>}
-        {ranked.result && (
+        {!listed && (ranked.stale || !ranked.error) && <Skeleton count={count} by={by} view={view} />}
+        {listed && (
           <div className="iv-body" style={{ opacity: ranked.stale ? 0.55 : 1 }} aria-busy={ranked.stale}>
-            {!shown.length ? null : view === "list" ? (
+            {!shown.length ? (
+              <Nothing count={count} largest={largest} forPair={forPair} forBoots={forBoots} unit={unit} onCount={setCount} />
+            ) : view === "list" ? (
               <RankList
                 rows={shown}
                 shown={SHOWN}
@@ -495,6 +525,115 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
         )}
       </div>
     </Card>
+  );
+}
+
+/** How wide a skeleton's rows have their names and their bars, in percent: a ranking's look, longest first. */
+const BONES = [
+  [62, 100],
+  [78, 86],
+  [54, 77],
+  [70, 71],
+  [58, 62],
+  [82, 55],
+  [50, 51],
+  [66, 44],
+];
+
+/**
+ * In place of the list while a ranking is awaited with none to stand in for it (the first on a page,
+ * or sets of another size than the last): the list's outline, as many rows as it shows at first, an
+ * icon for each item of a set, laid out as the list is, so nothing moves when it comes; for the map,
+ * its room. Pulsing, but with reduced motion.
+ */
+function Skeleton({ count, by, view }: { count: number; by: By; view: "list" | "map" }) {
+  const bone = (className: string, width?: number) => <span className={`iv-bone ${className}`} style={width ? { width: `${width}%` } : undefined} />;
+  return (
+    <div className="iv-list iv-skeleton" role="status" aria-busy aria-label="Simulating">
+      {view === "map" ? (
+        <div className="iv-bone iv-bone-map" />
+      ) : (
+        <div className="iv-grid" aria-hidden>
+          <div className="iv-row iv-head">
+            <span className="iv-item" />
+            <span className="iv-track">&nbsp;</span>
+            <span className="iv-pg" />
+            <span className="iv-dmg" />
+            <span className="iv-swap" />
+          </div>
+          {count > 1 ? setSizer(count) : SIZER}
+          {BONES.map(([name, bar], k) => (
+            <div key={k} className="iv-row">
+              <span className="iv-item">
+                {count > 1 ? (
+                  <span className="iv-set">
+                    {Array.from({ length: count }, (_, i) => (
+                      <span key={i} className="iv-set-item">
+                        {bone("icon sm")}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  <>
+                    {bone("icon sm")}
+                    {bone("iv-name", name)}
+                  </>
+                )}
+              </span>
+              <span className="iv-track">{bone("iv-bars", bar)}</span>
+              <span className={`iv-pg ${by === "perGold" ? "on" : ""}`}>{bone("iv-bone-num")}</span>
+              <span className={`iv-dmg ${by === "total" ? "on" : ""}`}>{bone("iv-bone-num")}</span>
+            </div>
+          ))}
+          {/* Show more's room: most rankings have more rows than show at first */}
+          <div className="iv-more-row" style={{ visibility: "hidden" }}>
+            <div className="iv-more">
+              <span>Show more</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * In place of a list with nothing to list: that nothing adds any, or for sets that there's none of
+ * as many items in which each adds, why where the boots slot is why (`forPair`: its pair of boots is
+ * the one that adds nothing), and a button that ranks sets of as many as the largest found have.
+ */
+function Nothing({
+  count,
+  largest,
+  forPair,
+  forBoots,
+  unit,
+  onCount,
+}: {
+  count: number;
+  largest: number;
+  forPair: boolean;
+  forBoots: boolean;
+  unit: string;
+  onCount: (n: number) => void;
+}) {
+  return (
+    <div className="iv-none small secondary" role="status">
+      {forBoots
+        ? "Every pair of boots is left out of the ranking."
+        : !largest
+          ? `No item adds any ${unit} here.`
+          : `No set of ${count} items in which each adds ${unit}: ${
+              forPair
+                ? `the boots slot takes only a pair of boots, and none adds any ${largest > 1 ? `to the best sets of ${largest}` : "with the best item"}.`
+                : `the largest ${largest > 1 ? `are of ${largest}` : "is of one"}.`
+            }`}
+      {largest > 0 && (
+        <button type="button" className="iv-clear" onClick={() => onCount(largest)}>
+          Rank {largest === 1 ? "one item" : `${largest} items`}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -672,9 +811,26 @@ function RankList({
   const zero = lo < 0 && <span className="iv-zero" style={{ left: pct(-lo) }} />;
   // A click on a row buys its item, or its set. The item shows its details, the rest of the row where
   // its damage comes from; a card from hovering says a click buys, one from a tap has the Buy button.
-  // A set's items show theirs, and a click on one leaves it out of the ranking, as the Exclude button
-  // of its card from a tap does.
+  // An item's icon, a row's own or one of a set's, shows its details too, and a click on it leaves the
+  // item out of the ranking, as the Exclude button of its card from a tap does; a row's own item's
+  // has Buy too, as a phone's row has only the icon of it.
   const show = (e: { clientX: number; clientY: number; pointerType?: string }, r: Entry, at: Spot, how: "hover" | "hold" | "tap") => {
+    const buy =
+      isCurrent(r) || how === "hold" ? null : how === "tap" ? (
+        <button
+          className="btn small primary iv-tip-buy"
+          aria-label={buyLabel(r)}
+          onClick={(ev) => {
+            ev.stopPropagation();
+            close();
+            onBuy(r);
+          }}
+        >
+          {isSet(r) ? `Buy all ${r.items.length}` : "Buy"}
+        </button>
+      ) : (
+        <div className="tt-foot">{buyHint(r)}</div>
+      );
     if (at.item != null) {
       const id = at.item;
       const exclude =
@@ -697,26 +853,11 @@ function RankList({
         e,
         <>
           <ItemTip id={id} sim={sim} />
+          {how === "tap" && !isSet(r) && buy}
           {exclude}
         </>,
       );
     }
-    const buy =
-      isCurrent(r) || how === "hold" ? null : how === "tap" ? (
-        <button
-          className="btn small primary iv-tip-buy"
-          aria-label={buyLabel(r)}
-          onClick={(ev) => {
-            ev.stopPropagation();
-            close();
-            onBuy(r);
-          }}
-        >
-          {isSet(r) ? `Buy all ${r.items.length}` : "Buy"}
-        </button>
-      ) : (
-        <div className="tt-foot">{buyHint(r)}</div>
-      );
     tt.show(
       e,
       <>
@@ -748,7 +889,7 @@ function RankList({
     tt.hide();
   };
   const tap = (e: PointerEvent<HTMLElement>, r: Entry) => {
-    const at = spot(e, r);
+    const at = spot(e);
     const key = `${keyOf(r)} ${at.col} ${at.item ?? ""}`;
     if (tapped === key) close();
     else {
@@ -765,8 +906,8 @@ function RankList({
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [tapped]);
-  // A set's item clicked: left out of the ranking, and not the row's click, which buys the set. A tap
-  // opens its card instead; a keyboard's click (detail 0) is a click.
+  // An item's icon clicked: left out of the ranking, and not the row's click, which buys. A tap opens
+  // its card instead; a keyboard's click (detail 0) is a click.
   const excludeClick = (e: MouseEvent, id: number) => {
     e.stopPropagation();
     if (e.detail > 0 && pointer.current === "touch") return;
@@ -798,23 +939,36 @@ function RankList({
     let item: ReactNode;
     if (isSet(r)) item = <SetItems set={r} onClick={excludeClick} drag={dragOut} />;
     else {
-      const named = (
+      const icon = (
         <>
-          <span className="iv-icon">
-            <ItemIcon id={r.id} size="sm" />
-            {ahead && <Sparkle className="iv-spark" />}
-          </span>
-          <span className="iv-name">{r.item}</span>
-          {mine && !expanded && rank > shown && <span className="iv-tag">#{rank}</span>}
+          <ItemIcon id={r.id} size="sm" />
+          {ahead && <Sparkle className="iv-spark" />}
         </>
       );
+      // Its icon is a button that leaves it out of the ranking, as a set's item's is: not the build's
+      // own, ranked whatever's left out. The icon and the name are dragged to a slot alike.
       item = mine ? (
-        named
+        <>
+          <span className="iv-icon">{icon}</span>
+          <span className="iv-name">{r.item}</span>
+          {!expanded && rank > shown && <span className="iv-tag">#{rank}</span>}
+        </>
       ) : (
-        // For the keyboard; its click reaches the row, which buys.
-        <button type="button" className="iv-buy" aria-label={`${buyLabel(r)}${ahead ? `, far more ${unit} per gold than the rest` : ""}`} {...dragOut(r.id)}>
-          {named}
-        </button>
+        <>
+          <button
+            type="button"
+            className="iv-icon iv-out"
+            data-item={r.id}
+            aria-label={`Exclude ${r.item} from the ranking`}
+            {...dragOut(r.id)}
+            onClick={(e) => excludeClick(e, r.id)}
+          >
+            {icon}
+          </button>
+          <span className="iv-name" {...dragOut(r.id)}>
+            {r.item}
+          </span>
+        </>
       );
     }
     return (
@@ -827,7 +981,7 @@ function RankList({
           pointer.current = e.pointerType;
           if (e.pointerType !== "touch") return;
           const at = { clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType };
-          const where = spot(e, r);
+          const where = spot(e);
           clearTimeout(hold.current.timer);
           hold.current.timer = setTimeout(() => {
             hold.current.on = true;
@@ -840,8 +994,8 @@ function RankList({
           if (dragging) return;
           if (e.pointerType !== "touch") {
             setTapped(null);
-            show(e, r, spot(e, r), "hover");
-          } else if (hold.current.on) show(e, r, spot(e, r), "hold");
+            show(e, r, spot(e), "hover");
+          } else if (hold.current.on) show(e, r, spot(e), "hold");
         }}
         onPointerLeave={(e) => e.pointerType !== "touch" && tt.hide()}
         onPointerUp={(e) => e.pointerType === "touch" && !hold.current.on && tap(e, r)}
@@ -851,17 +1005,18 @@ function RankList({
         <span role="cell" className="iv-item">
           {item}
         </span>
-        {isSet(r) ? (
-          // A set's items are buttons that leave them out: its bar is its button for the keyboard.
-          <span role="cell" className="iv-track">
-            <button type="button" className="iv-buy" aria-label={buyLabel(r)}>
-              {bars}
-            </button>
+        {mine ? (
+          <span role="cell" className="iv-track" aria-hidden>
+            {bars}
             {zero}
           </span>
         ) : (
-          <span role="cell" className="iv-track" aria-hidden>
-            {bars}
+          // A row's icons are buttons that leave their items out: its bar is its button for the
+          // keyboard, whose click reaches the row, which buys.
+          <span role="cell" className="iv-track">
+            <button type="button" className="iv-buy" aria-label={`${buyLabel(r)}${ahead ? `, far more ${unit} per gold than the rest` : ""}`}>
+              {bars}
+            </button>
             {zero}
           </span>
         )}
@@ -941,12 +1096,12 @@ function RankList({
 
 const keyOf = (r: Entry) => (isSet(r) ? setKey(r) : String(r.id));
 
-/** Where on a row the pointer is: the column, and on a set's items, the item it's over. */
+/** Where on a row the pointer is: the column, and on an icon that leaves its item out (a set's items, a row's own), the item. */
 type Spot = { col: string; item?: number };
 
-function spot(e: PointerEvent<HTMLElement>, r: Entry): Spot {
+function spot(e: PointerEvent<HTMLElement>): Spot {
   const col = nearestColumn(e);
-  if (!isSet(r) || col !== "iv-item") return { col };
+  if (col !== "iv-item") return { col };
   // Over the item's button: what a click there does is that item's.
   const over = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-item]")).find((el) => {
     const b = el.getBoundingClientRect();

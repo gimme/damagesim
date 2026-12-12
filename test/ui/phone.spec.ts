@@ -1,6 +1,6 @@
 // A phone: one column that fits the screen, the shards inside their column, Item value's phone layout
-// and its tapped cards, a set's item excluded from its card, a finger held on an item for its card, and a
-// step dragged by a finger.
+// and its tapped cards, a row's item bought or excluded from its card and a set's excluded from its
+// own, a finger held on an item for its card, and a step dragged by a finger.
 
 import type { Locator } from "@playwright/test";
 import { test, expect, type UI } from "./ui.ts";
@@ -97,14 +97,16 @@ test("phone width", async ({ ui }) => {
   );
   let name = "";
   await step(
-    "tap a row's item: its card, with Buy",
+    "tap a row's item: its card, with Buy and with Exclude, the icon being all a phone's row has of it",
     async () => {
-      name = (await rows.first().getByRole("button").getAttribute("aria-label"))!.replace(/^Buy (.*) in slot \d.*$/, "$1");
+      name = (await rows.first().getByRole("button", { name: /^Buy / }).getAttribute("aria-label"))!.replace(/^Buy (.*) in slot \d.*$/, "$1");
       await rows.first().locator(".iv-icon").tap();
     },
     async () => {
       await expect(ui.tooltip).toContainText(name);
       await expect(ui.tooltip.getByRole("button", { name: `Buy ${name} in slot 3` })).toBeVisible();
+      await expect(ui.tooltip.getByRole("button", { name: `Exclude ${name} from the ranking` })).toBeVisible();
+      expect((await ui.state()).excluded).toEqual([]);
     },
   );
   await step(

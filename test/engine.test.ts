@@ -1140,6 +1140,24 @@ test("item sets: an item that adds nothing alone, tried with the best sets until
   assert.ok(threes.every((s) => !names(s).includes("Boots of Swiftness")));
 });
 
+test("item sets: none where no set of as many has each item adding, and how many the largest have: the boots slot's pair, on a target without magic resist", () => {
+  // A slot and the boots slot: a set of two has a pair of boots. Sorcerer's Shoes add their magic
+  // penetration's worth, and nothing on a target with no magic resist, as Boots of Swiftness do on any.
+  const base = { champion: "Ahri", level: 11, combo: "E Q W R AA R" };
+  const candidates = ["Rabadon's Deathcap", "Shadowflame", "Sorcerer's Shoes", "Boots of Swiftness"];
+  const fits = (b: ItemData[]) => b.length <= 2 && b.filter((it) => !it.tags.includes("Boots")).length <= 1;
+  const names = (s: ItemSet) => s.items.map((x) => x.item);
+  const resisting = rankItemSets(data, { ...base, target: { preset: "squishy" as const } }, { size: 2, candidates, fits });
+  assert.equal(resisting.most, 2);
+  assert.ok(resisting.sets.length > 0);
+  assert.ok(resisting.sets.every((s) => names(s).includes("Sorcerer's Shoes")));
+  const bare = rankItemSets(data, { ...base, target: { maxHp: 2000, armor: 0, mr: 0 } }, { size: 2, candidates, fits });
+  assert.deepEqual(bare.sets, []);
+  assert.equal(bare.most, 1);
+  // Nothing at all adds to a combo of nothing.
+  assert.equal(rankItemSets(data, { ...base, combo: "", target: { preset: "squishy" as const } }, { size: 2, candidates, fits }).most, 0);
+});
+
 test("item sets: a build of the other kind than the best smaller sets': Yunara's AP items, behind her AD ones up to five and ahead at six", () => {
   // An attack in Transcendent State: its physical damage, which AD and crit add to, and Cultivation of
   // Spirit's two magic on-hits, which AP does. Of these, two to five AP items add less than as many AD

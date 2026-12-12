@@ -289,8 +289,16 @@ async function main() {
         const perGold = metric === "damagePerGold";
         const by = perGold || dps ? metric : "damage";
         const sets = perGold ? [...res.sets].sort((a, b) => b.gainPerGold - a.gainPerGold).slice(0, top) : res.sets.slice(0, top);
-        return out({ metric: by, base: res.base, evaluated: res.evaluated, sets }, () => {
+        return out({ metric: by, base: res.base, evaluated: res.evaluated, most: res.most, sets }, () => {
           console.log(`Base: ${baseOf(res.base, dps)}. Adding ${size} items (ranked by ${by}, ${res.evaluated} builds simulated):`);
+          // None of as many: an item of each would add nothing (most: how many the largest sets have).
+          const unit = dps ? "DPS" : "damage";
+          if (!sets.length)
+            console.log(
+              res.most
+                ? `No set of ${size} items in which each adds ${unit}: the largest ${res.most > 1 ? `are of ${res.most}` : "is of one"}.`
+                : `No item adds any ${unit}.`,
+            );
           sets.forEach((x, i) =>
             console.log(
               `${pad(i + 1 + ".", 4)}${x.items.map((it) => it.item).join(" + ")}  ${gainOf(x, dps)}${partsOf(x)}${castsOf(x.actives, stepCount(sc))}`,

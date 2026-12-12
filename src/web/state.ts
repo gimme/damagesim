@@ -8,7 +8,7 @@ import type { Scenario, SimSettings, TargetSpec } from "../engine/sim.ts";
 import type { TargetPreset } from "../engine/presets.ts";
 import { pageRunes, settledPage, type RunePage } from "../engine/rune-page.ts";
 import { fitCombo, formatCombo, parseCombo } from "../engine/combo.ts";
-import { defaultCandidates, upgradeRoom } from "../engine/analysis.ts";
+import { defaultCandidates, upgradeRoom, type GainMetric } from "../engine/analysis.ts";
 import { getKit } from "../kits/index.ts";
 import { isDefaultName, nameAt, single, withBuild, type Build, type Page } from "./tabs.ts";
 
@@ -64,6 +64,8 @@ export interface UIState {
   settings: Required<Pick<SimSettings, "finishDots" | "executes" | "castDuration">> & { questBoots: boolean; components: boolean; actives: boolean };
   /** Items left out of Item value's ranking. */
   excluded: number[];
+  /** What Item value's numbers are of: the damage an item adds, or the damage per second. */
+  metric: GainMetric;
   /** How many items Item value ranks for the build: 1, the next item (or one in place of a slot's), or the best sets of this many to buy together for its empty slots and in place of its items to upgrade (room). */
   next: number;
   /** The build's item Item value ranks what could take the place of; null, the next item (for an empty slot, or in place of a full build's last). A count above one picks none: sets are for the empty slots and the items to upgrade. */
@@ -86,6 +88,7 @@ export const RESET_STATE: UIState = {
   target: { mode: "squishy", levelDiff: 0, hpPercent: 100, damageReduction: 0 },
   settings: { finishDots: true, executes: true, castDuration: true, questBoots: false, components: false, actives: true },
   excluded: [],
+  metric: "damage",
   next: 1,
   replace: null,
 };
@@ -122,7 +125,8 @@ export function toScenario(data: GameData, s: UIState): Scenario {
  * What a scenario simulates, as a string: two with the same simulate alike, so the page simulates
  * one only once. Its combo counts by its steps where it reads, so spacing doesn't count ("AA*2 " is
  * "2AA"). Nor does what toScenario leaves out: the tier 3 boots, components and actives settings, the
- * items Item value leaves out, how many it ranks and the item it ranks in place of.
+ * items Item value leaves out, what its numbers are of, how many it ranks and the item it ranks in
+ * place of.
  */
 export function scenarioKey(sc: Scenario): string {
   let combo: Scenario["combo"] = sc.combo;
@@ -153,10 +157,11 @@ export function toTargetSpec(t: TargetState): TargetSpec {
 // A code is a run of tagged fields (see fields) in base 62, letters and digits only: a build's
 // (its items, runes, Item value's count and pick, and its combo where each build has its own) or
 // the page's shared part's (the champion, level, ranks, parameters, the combo they share, target,
-// settings, the items Item value leaves out, and whether the Result card compares the builds). Every
-// field is written, so a code says all it means; only the reset page writes none. A reader passes
-// over a field it doesn't know and fills in one that isn't there, so a link outlives a change to the
-// fields; a field's number is its for good, and one whose meaning changes takes a new number.
+// settings, the items Item value leaves out, whether its numbers are of damage or of DPS, and whether
+// the Result card compares the builds). Every field is written, so a code says all it means; only the
+// reset page writes none. A reader passes over a field it doesn't know and fills in one that isn't
+// there, so a link outlives a change to the fields; a field's number is its for good, and one whose
+// meaning changes takes a new number.
 
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
@@ -551,6 +556,7 @@ interface SharedPart {
   settings: UIState["settings"];
   excluded: number[];
   compare: boolean;
+  metric: GainMetric;
 }
 
 const sharedPart = fields<SharedPart>(
@@ -565,6 +571,7 @@ const sharedPart = fields<SharedPart>(
     settings: [8, settings],
     excluded: [9, itemIds],
     compare: [10, bool],
+    metric: [11, oneOf<GainMetric>(["damage", "dps"])],
   },
   { ...RESET_STATE, champion: "", combo: undefined, compare: true },
 );
@@ -710,6 +717,7 @@ const sharedOf = (s: UIState, page: Page): SharedPart => ({
   settings: s.settings,
   excluded: s.excluded,
   compare: page.compare,
+  metric: s.metric,
 });
 
 const buildOf = (s: UIState, own: boolean): BuildPart => ({
@@ -769,7 +777,7 @@ export function decodePage(data: GameData, address: string): { state: UIState; p
     // Each its own combo where any build's code has one; a build alone with one, that one for the page.
     const ownCombos = parts.length > 1 && parts.some((b) => b.combo !== undefined);
     const combo = shared.combo ?? (parts.length === 1 ? parts[0].combo : undefined) ?? "";
-    const { level, skillOrder, ranks, options, target, settings, excluded } = shared;
+    const { level, skillOrder, ranks, options, target, settings, excluded, metric } = shared;
     const on = parts[active];
     const base = settled(data, {
       champion,
@@ -781,6 +789,7 @@ export function decodePage(data: GameData, address: string): { state: UIState; p
       target,
       settings,
       excluded,
+      metric,
       items: on.items,
       runes: on.runes,
       next: on.next,
