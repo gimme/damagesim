@@ -86,7 +86,7 @@ export const RESET_STATE: UIState = {
   options: {},
   combo: "",
   target: { mode: "squishy", levelDiff: 0, hpPercent: 100, damageReduction: 0 },
-  settings: { finishDots: true, executes: true, castDuration: true, questBoots: false, components: false, actives: true },
+  settings: { finishDots: true, executes: true, castDuration: true, questBoots: false, components: false, actives: false },
   excluded: [],
   metric: "damage",
   next: 1,

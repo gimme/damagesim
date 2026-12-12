@@ -221,10 +221,10 @@ export interface SimResult {
   /** The health lines the scenario's executes kill below, as last checked (Sim.deal), whether they
    *  were reached or not; none with settings.executes off. */
   executeLines: ExecuteLine[];
-  /** Fraction of the target's starting HP removed (can exceed 1). */
+  /** The damage as a fraction of the target's maximum health, whatever it started at (can exceed 1). */
   percentOfHp: number;
-  /** Damage per second: the total damage over the duration, or over a second where that's none (the
-   *  damage all at once). */
+  /** Damage per second: the total damage over the duration, or over a second where that's shorter: a
+   *  quarter-second cast's is what it deals, not four times that. */
   dps: number;
   warnings: string[];
   notes: string[];
@@ -3071,8 +3071,8 @@ export class Sim {
       killed: this.target.killTime !== undefined,
       ...(this.target.killTime !== undefined ? { killTime: this.target.killTime } : {}),
       executeLines: [...this.executeLines.values()],
-      percentOfHp: total / startHp,
-      dps: duration > 0 ? total / duration : total,
+      percentOfHp: total / this.target.maxHp,
+      dps: total / Math.max(1, duration),
       warnings: this.warnings,
       notes: [...this.notes],
     };

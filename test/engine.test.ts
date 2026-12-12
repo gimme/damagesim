@@ -263,6 +263,15 @@ test("a combo against a true-dummy deals the sum of its hits", () => {
   near(r.totalDamage, 270);
 });
 
+test("the damage's share of the target's health is of its maximum, whatever it starts at", () => {
+  const run = (hpPercent: number) => simulate(data, { champion: "Ahri", level: 11, combo: "Q", target: { maxHp: 2000, armor: 0, mr: 0, hpPercent } });
+  const [full, half] = [run(100), run(50)];
+  assert.equal(half.target.startHp, 1000);
+  assert.equal(half.totalDamage, full.totalDamage);
+  near(full.percentOfHp, full.totalDamage / 2000, 1e-12);
+  assert.equal(half.percentOfHp, full.percentOfHp);
+});
+
 test("Ignite: true damage in 5 ticks, not amplified", () => {
   const r = simulate(data, { champion: "Ahri", level: 11, runes: ["Coup de Grace"], combo: "ignite", target: { ...dummy, hpPercent: 30 } });
   near(r.totalDamage, 300);
@@ -982,6 +991,10 @@ test("settings.castDuration: the duration, which DPS is over, ends with the comb
   const ignite = simulate(data, { ...ahri, combo: "ignite" });
   assert.equal(ignite.duration, 0);
   assert.equal(ignite.dps, ignite.totalDamage);
+  // A cast of under a second, likewise: what it deals, not that several times over.
+  const quick = simulate(data, { ...ahri, combo: "Q" });
+  assert.ok(quick.duration > 0 && quick.duration < 1 && quick.totalDamage > 100);
+  assert.equal(quick.dps, quick.totalDamage);
   const burnt = simulate(data, { ...toDamage, combo: "ignite" });
   assert.ok(burnt.duration > 4);
   near(burnt.dps, burnt.totalDamage / burnt.duration, 1e-9);

@@ -42,7 +42,7 @@ const ALL: UIState = {
   options: { stacks: 3, distance: 500.5, frac: 0.333333, neg: -2 },
   combo: "Q:empowered{0.5s} AA*3 E W R{14} AA! ignite energize wait{1.5s} item:3152  ",
   target: { mode: "custom", base: { hp: 1500, armor: 70.25, mr: 32 }, bonus: { hp: 0, armor: -5, mr: 1e9 }, hpPercent: 37, damageReduction: 0.07 },
-  settings: { finishDots: false, executes: false, castDuration: false, questBoots: true, components: true, actives: false },
+  settings: { finishDots: false, executes: false, castDuration: false, questBoots: true, components: true, actives: true },
   excluded: [3089, 4645],
   metric: "dps",
   next: 3,
@@ -101,15 +101,19 @@ test("a full build's address: letters and digits, a + between its codes, under 1
   // As written today, pinned: a change to the fields' numbers, their codecs or the reset state would
   // read it otherwise, and so every link shared so far. A field added is read as before it was.
   const pinned =
-    "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+Bb0jWjMh4X5AqkwJxzJAQlizXjotnS2qNvJhehYcpmgOaXsfnPOW5g2Oi4EQgs2NrPFyPC78OP9Fd7mmxoDJJo12";
+    "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+Bb0jWjMh4X5AqkwJxzJAQlizXjotnS2qNvJhehYcpmgOaXsfnPOW5g2Oi4EQgs2NrPFyPC78OP9Fd7mlfsglwdQu";
   assert.equal(address, pinned);
-  // As it was written before Item value's damage or DPS, and before that and the actives setting,
-  // fields added since: the same page.
-  const before = [
+  // As it was written while the reset state had the actives setting on, and before Item value's
+  // damage or DPS, a field added since: the same page with the setting on still, as their codes say.
+  const withActives = [
+    "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+Bb0jWjMh4X5AqkwJxzJAQlizXjotnS2qNvJhehYcpmgOaXsfnPOW5g2Oi4EQgs2NrPFyPC78OP9Fd7mmxoDJJo12",
     "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+gAksO1dXDJZjYHYA1SrhPIbTeSpmjJGEViuYXZoMlcozWXzvGvMb0Znlws6yZQsUToRc5KWiIzH31Z3nmQUsb",
-    "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+2TMoQIhLHSODIhZsmCHCezfCkLC5X5aC2m95hf8nePmOrpZcQUeDM7ZSUjSt7C3rTqvntiu5oZmx7IRV60n",
   ];
-  for (const was of before) assert.deepEqual(decodeState(data, was), full);
+  for (const was of withActives) assert.deepEqual(decodeState(data, was), { ...full, settings: { ...full.settings, actives: true } });
+  // And before the actives setting too: the same page, the setting the reset's.
+  const before =
+    "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+2TMoQIhLHSODIhZsmCHCezfCkLC5X5aC2m95hf8nePmOrpZcQUeDM7ZSUjSt7C3rTqvntiu5oZmx7IRV60n";
+  assert.deepEqual(decodeState(data, before), full);
 });
 
 test("a field a code has that the app doesn't know is passed over; one the code hasn't is the reset's", () => {
@@ -164,8 +168,8 @@ test("the bot lane role quest's boots slot comes back, empty or with boots; the 
     assert.deepEqual(roundTrip({ ...DEMO_STATE, items })?.items, items);
   assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, questBoots: true } })?.settings.questBoots, true);
   assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, components: true } })?.settings.components, true);
-  assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, actives: false } })?.settings.actives, false);
-  assert.equal(roundTrip(DEMO_STATE)?.settings.actives, true);
+  assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, actives: true } })?.settings.actives, true);
+  assert.equal(roundTrip(DEMO_STATE)?.settings.actives, false);
   assert.equal(roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, castDuration: false } })?.settings.castDuration, false);
   assert.equal(roundTrip(DEMO_STATE)?.settings.castDuration, true);
   assert.equal(decodeState(data, encodeState(data, { ...DEMO_STATE, items: [...DEMO_STATE.items, null, null] })), null);
@@ -368,7 +372,7 @@ test("a state simulates alike, as one scenario simulated once, with its items in
     { ...base, combo: " E  Q,W R 2AA R " },
     { ...base, settings: { ...base.settings, questBoots: true } },
     { ...base, settings: { ...base.settings, components: true } },
-    { ...base, settings: { ...base.settings, actives: false } },
+    { ...base, settings: { ...base.settings, actives: true } },
     { ...base, excluded: [3089] },
     { ...base, metric: "dps" },
     { ...base, next: 3 },

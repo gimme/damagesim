@@ -146,10 +146,13 @@ test("presets and their builds", async ({ ui }) => {
     },
   );
   let total = 0;
+  const share = async () => num(await ui.card("Result").locator(".stat-tile .value").first().innerText());
+  let ofHealth = 0;
   await step(
-    "Current HP 50%",
+    "Current HP 50%: the damage's share of the target's health is of its maximum still, not twice as much",
     async () => {
       total = await ui.total();
+      ofHealth = await share();
       const hp = card.getByRole("slider", { name: /^Current HP/ });
       await hp.focus();
       for (let i = 0; i < 50; i++) await hp.press("ArrowLeft");
@@ -157,6 +160,8 @@ test("presets and their builds", async ({ ui }) => {
     async () => {
       await expect(card.getByRole("slider", { name: "Current HP (50%)" })).toBeVisible();
       expect((await ui.state()).target.hpPercent).toBe(50);
+      expect(ofHealth).toBeGreaterThan(10);
+      expect(await share()).toBeCloseTo((ofHealth * (await ui.total())) / total, 0);
     },
   );
   await step(
@@ -426,7 +431,7 @@ test("executes: the line on the health bar, and the setting that turns them off"
         castDuration: true,
         questBoots: false,
         components: false,
-        actives: true,
+        actives: false,
       });
       await expect(bar).not.toHaveAttribute("aria-label", /execute/);
       await expect(ui.card("Result").locator(".stat-tile.end")).toHaveCount(0);

@@ -100,8 +100,8 @@ const signed = (v: number) => (nil(v) ? "0" : `${v > 0 ? "+" : "−"}${fmt(Math.
 /** Per gold: − for a loss, as a gain has it. */
 const perGold = (v: number, d = 0) => `${v < 0 && !nil(v, d) ? "−" : ""}${fmt(Math.abs(v), d)}`;
 
-/** A duration as DPS has it: a second, where there's none (SimResult.dps). */
-const seconds = (r: { duration: number }) => r.duration || 1;
+/** A duration as DPS has it: a second, where it's shorter (SimResult.dps). */
+const seconds = (r: { duration: number }) => Math.max(1, r.duration);
 
 /**
  * A row in DPS: its gain, and each part of it over its build's duration (to the last cast, or with
@@ -110,13 +110,14 @@ const seconds = (r: { duration: number }) => r.duration || 1;
  * Tal Wildarrows' attack speed, casts with ability haste), or takes away, where it's longer: to the
  * last damage, with the items' damage lasting longer (a burn's last tick, a hit on its way), which to
  * the last cast it doesn't. The parts and it add up to the gain, as the parts do for damage. None
- * where the two durations show the same: the difference is their rounding's.
+ * where the two durations show the same: the difference is their rounding's; nor where both are
+ * under the second DPS is over at least, which neither changes.
  */
 function perSecond<R extends Entry>(r: R, base: { duration: number }): R {
   const per = 1 / seconds(r);
   // Each hit named that shows as any DPS, as those that show as any damage are.
   const each = <H extends { damage: number }>(hits: H[]) => hits.map((h) => ({ ...h, damage: h.damage * per })).filter((h) => !nil(h.damage));
-  const longer = seconds(r) - seconds(base);
+  const longer = r.duration - base.duration;
   return {
     ...r,
     gain: r.dpsGain,
@@ -128,7 +129,7 @@ function perSecond<R extends Entry>(r: R, base: { duration: number }): R {
     procs: each(r.procs),
     lostDamage: r.lostDamage * per,
     lost: each(r.lost),
-    time: { seconds: longer, dps: longer ? r.dpsGain - r.gain * per : 0 },
+    time: { seconds: longer, dps: seconds(r) !== seconds(base) ? r.dpsGain - r.gain * per : 0 },
   } as R;
 }
 

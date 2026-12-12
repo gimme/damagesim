@@ -14,7 +14,7 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
         <label
           className="row small"
           style={{ justifyContent: "space-between" }}
-          title="DPS is the damage over the duration. All the damage is counted either way: unchecked, the duration counts to the last of it landing (a burn's last tick, a hit on its way)."
+          title="DPS is the damage over the duration, or over a second where that's shorter. All the damage is counted either way: unchecked, the duration counts to the last of it landing (a burn's last tick, a hit on its way)."
         >
           “Duration” counts to the last cast
           <input type="checkbox" checked={st.castDuration} onChange={(e) => upd({ castDuration: e.target.checked })} />
@@ -36,11 +36,11 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
           Components in Item value
           <input type="checkbox" checked={st.components} onChange={(e) => upd({ components: e.target.checked })} />
         </label>
-        {/* An item ranked is ranked with its active cast, in the combo or not: unchecked, only by the combo's own step for it */}
+        {/* Checked, an item ranked is ranked with its active cast, in the combo or not: unchecked, as it starts, only by the combo's own step for it */}
         <label
           className="row small"
           style={{ justifyContent: "space-between" }}
-          title="An item is ranked with its active cast (Hextech Gunblade's Lightning Bolt), before the step of the combo where it adds the most, and bought from Item value its step goes there. Unchecked, an active counts only where the combo has its step."
+          title="Checked, an item is ranked with its active cast (Hextech Gunblade's Lightning Bolt), before the step of the combo where it adds the most, and bought from Item value its step goes there. Unchecked, an active counts only where the combo has its step."
         >
           Actives cast in Item value
           <input type="checkbox" checked={st.actives} onChange={(e) => upd({ actives: e.target.checked })} />

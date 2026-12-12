@@ -1213,7 +1213,9 @@ test("an item's icon leaves it out of the ranking; that, putting it back, the it
   );
 });
 
-test("an item is ranked with its active cast, and bought here its step goes in the combo, where it adds the most", async ({ ui }) => {
+test("with the actives' setting on, an item is ranked with its active cast, and bought here its step goes in the combo, where it adds the most; off, as a page starts, without", async ({
+  ui,
+}) => {
   const { step } = ui;
   const { card, slots, rows, damage, build } = parts(ui);
   const combo = async () => (await ui.state()).combo;
@@ -1224,9 +1226,9 @@ test("an item is ranked with its active cast, and bought here its step goes in t
   let gain = 0;
 
   await step(
-    "Zed with a Youmuu's Ghostblade, R first: Profane Hydra's card has its Heretical Cleave, cast after Death Mark",
+    "Zed with a Youmuu's Ghostblade, R first, the actives' setting on: Profane Hydra's card has its Heretical Cleave, cast after Death Mark",
     async () => {
-      await ui.open({ champion: "Zed", items: [3142, null, null, null, null, null], combo: "R W E Q AA" });
+      await ui.open({ champion: "Zed", items: [3142, null, null, null, null, null], combo: "R W E Q AA", settings: { actives: true } });
       await card.getByRole("button", { name: "Show more" }).click();
       await row("Profane Hydra").locator(".iv-track").hover();
     },
@@ -1284,7 +1286,7 @@ test("an item is ranked with its active cast, and bought here its step goes in t
   await step(
     "Jax, by damage: a Hydra's Cleave first, where it deals as much as anywhere",
     async () => {
-      await ui.open({ champion: "Jax", items: [3078, null, null, null, null, null], combo: "E Q AA W AA AA R AA" });
+      await ui.open({ champion: "Jax", items: [3078, null, null, null, null, null], combo: "E Q AA W AA AA R AA", settings: { actives: true } });
       await row("Profane Hydra").locator(".iv-track").hover();
     },
     () => expect(ui.tooltip).toContainText("With Heretical Cleave cast first in the combo"),
@@ -1308,11 +1310,36 @@ test("an item is ranked with its active cast, and bought here its step goes in t
   );
   const actives = ui.card("Settings").getByRole("checkbox", { name: "Actives cast in Item value" });
   await step(
-    "Zed again, the actives' setting off: the Hydra without its Cleave, worth less, and bought, no step with it; the address keeps it",
+    "Zed again, as a page starts: the actives' setting off, the Hydra without its Cleave, worth less",
     async () => {
       await ui.open({ champion: "Zed", items: [3142, null, null, null, null, null], combo: "R W E Q AA" });
       await card.getByRole("button", { name: "Show more" }).click();
-      await expect(actives).toBeChecked();
+      await row("Profane Hydra").locator(".iv-track").hover();
+    },
+    async () => {
+      await expect(actives).not.toBeChecked();
+      expect((await ui.state()).settings.actives).toBe(false);
+      await expect(ui.tooltip).not.toContainText("Heretical Cleave");
+      expect(await gainOf("Profane Hydra")).toBeLessThan(gain - 50);
+      await expect(row("Profane Hydra").getByRole("button", { name: /^Buy / })).toHaveAccessibleName(/^Buy Profane Hydra in slot 2(?!, with)/);
+    },
+  );
+  await step(
+    "checked: with its Cleave, worth what it was; the address keeps it",
+    async () => {
+      await actives.click();
+      await ui.settle();
+      await row("Profane Hydra").locator(".iv-track").hover();
+    },
+    async () => {
+      expect((await ui.state()).settings.actives).toBe(true);
+      await expect(ui.tooltip).toContainText("With Heretical Cleave cast as step 2 in the combo");
+      expect(await gainOf("Profane Hydra")).toBe(gain);
+    },
+  );
+  await step(
+    "unchecked again: without it, in DPS too, and bought, no step with it",
+    async () => {
       await actives.click();
       await ui.settle();
       await row("Profane Hydra").locator(".iv-track").hover();
@@ -1320,8 +1347,6 @@ test("an item is ranked with its active cast, and bought here its step goes in t
     async () => {
       expect((await ui.state()).settings.actives).toBe(false);
       await expect(ui.tooltip).not.toContainText("Heretical Cleave");
-      expect(await gainOf("Profane Hydra")).toBeLessThan(gain - 50);
-      await expect(row("Profane Hydra").getByRole("button", { name: /^Buy / })).toHaveAccessibleName(/^Buy Profane Hydra in slot 2(?!, with)/);
       // In DPS too, from the one ranking.
       await card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "DPS" }).click();
       await ui.settle();
@@ -1334,9 +1359,9 @@ test("an item is ranked with its active cast, and bought here its step goes in t
     },
   );
   await step(
-    "Zed again, 2 items: a set with the Hydra has its Cleave; bought, the step with it",
+    "Zed again, the setting on, 2 items: a set with the Hydra has its Cleave; bought, the step with it",
     async () => {
-      await ui.open({ champion: "Zed", items: [3142, null, null, null, null, null], combo: "R W E Q AA" });
+      await ui.open({ champion: "Zed", items: [3142, null, null, null, null, null], combo: "R W E Q AA", settings: { actives: true } });
       await card.getByRole("group", { name: "Items" }).getByRole("button", { name: "2", exact: true }).click();
       await ui.settle();
       await rows

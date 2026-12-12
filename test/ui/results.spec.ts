@@ -103,6 +103,17 @@ test("summary and the health bar", async ({ ui }) => {
     },
     () => expect(result.locator(".stat-tile.end")).toContainText(/Kill at.*✓ \d+\.\d\ds/),
   );
+  await step(
+    "a combo of one cast, under a second: its DPS over a second, what it deals",
+    () => ui.open({ combo: "Q" }),
+    async () => {
+      const [seconds, dps] = (await result.locator(".stat-tile .value").nth(1).innerText()).split(" · ").map(num);
+      expect(seconds).toBeGreaterThan(0);
+      expect(seconds).toBeLessThan(1);
+      expect(dps).toBeGreaterThan(100);
+      expect(dps).toBe(await ui.total());
+    },
+  );
 });
 
 test("a passive's block on the health bar", async ({ ui }) => {
