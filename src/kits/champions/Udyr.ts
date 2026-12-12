@@ -5,6 +5,10 @@ import type { BuffSpec, CCSpec, ChampionKit, ComponentSpec } from "../../engine/
 // shared buff id), while timed effects (Claw attack speed / on-hit, the storm) keep running.
 // Awakened casts (Q:awakened …) recast a stance that is on cooldown. Monk Training (+AS for the next
 // two attacks) follows every cast.
+// He has no ultimate (R: notUltimate), but the Awakened casts of Wilding Claw and Wingborne Storm
+// trigger Malignance's Hatefog from their damage, and Axiom Arcanist amps Awakened casts: of Wilding
+// Claw's only the lightning, not the on-hit damage (wiki, Bridge Between). So the lightning and the
+// unleashed storm are ultimate damage (`ultimate`), and nothing else of his is.
 const stanceAttacks = (label: string, duration: string, components: ComponentSpec[], cc?: CCSpec[]): BuffSpec => ({
   id: "stanceAttacks",
   label,
@@ -36,6 +40,7 @@ const lightning: BuffSpec = {
         interval: 0.2,
         // Wiki: the lightning strikes are area damage.
         aoe: true,
+        ultimate: true,
       },
     ],
   },
@@ -99,6 +104,7 @@ const kit: ChampionKit = {
     "Blazing Stampede: the next attack dashes and stuns. Iron Mantle shields/heals only; its two attacks are spell damage as well as basic damage.",
     "Wingborne Storm ticks every 0.5s for 4s; the target is assumed to stay inside for all of it: the step's seconds are how long it does (R{2s}). R is a basic ability (no ultimate haste).",
     "A Wingborne Storm attack's pulse counts as a hit of its own for what counts separate attacks and abilities (Electrocute, Eclipse): a bug in the game the wiki documents.",
+    "Ultimate damage, for Malignance's Hatefog and Axiom Arcanist, is Awakened Wilding Claw's lightning and the Awakened storm (wiki); the stances' own damage isn't, Wingborne Storm's included, nor the attacks' on-hit damage and pulse.",
   ],
   abilities: {
     Q: {
@@ -141,7 +147,7 @@ const kit: ChampionKit = {
           label: "awakened",
           note: "Unleashed storm follows the last attacked enemy and adds % max health damage over its duration.",
           components: [
-            storm,
+            { ...storm, ultimate: true },
             {
               id: "blast",
               label: "Wingborne Storm (awakened)",
@@ -153,6 +159,7 @@ const kit: ChampionKit = {
               delay: 0.5,
               dot: true,
               aoe: true,
+              ultimate: true,
             },
           ],
         },

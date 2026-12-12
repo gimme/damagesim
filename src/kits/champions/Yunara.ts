@@ -113,12 +113,12 @@ const kit: ChampionKit = {
           note: "Cast as W in Transcendent State.",
           // Wiki: its damage is ultimate damage for Malignance's Hatefog and Axiom Arcanist, and what
           // reduces the ultimate's cooldown reduces its own; it isn't a cast of the ultimate.
-          ultimate: true,
+          ultimateHaste: true,
           // Its own cast time, 0.6s down to 0.45s with bonus attack speed (data); the beam hits as it ends (wiki).
           castTime:
             "dv.Cast_Time_Base_Empowered - (dv.Cast_Time_Base_Empowered - dv.Cast_Time_Min_Empowered) * min(1, bonusAs * 100 / dv.Cast_Time_Attack_Speed_Cap_Empowered)",
           cc: [{ kind: "slow", duration: "R.dv.RW_Slow_Duration" }],
-          components: [{ id: "laser", label: "Arc of Ruin", type: "magic", amount: "R.calc.Calc_RW_Damage", aoe: true }],
+          components: [{ id: "laser", label: "Arc of Ruin", type: "magic", amount: "R.calc.Calc_RW_Damage", aoe: true, ultimate: true }],
         },
       },
       components: [

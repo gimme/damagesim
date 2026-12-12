@@ -5,12 +5,16 @@ import type { ChampionKit } from "../../engine/kit-types.ts";
 // the Mantra buff lasts ("R Q"); the hook removes the buff when an empowered variant is cast.
 // Gathering Fire (hook): each ability damage instance on the champion lowers Mantra's remaining
 // cooldown by P.calc.SpellMantraRefund seconds.
+// The empowered abilities' damage is ultimate damage (`ultimate`): Soulflare and Renewal trigger
+// Malignance's Hatefog, and Axiom Arcanist amps them (wiki: both list them). Their cooldowns stay
+// their basic abilities'.
 const kit: ChampionKit = {
   id: "Karma",
   status: "curated",
   notes: [
     "Mantra (R) empowers the next ability within 8s: Q, W or E casts Soulflare, Renewal or Defiance.",
     "Gathering Fire refunds Mantra cooldown per damage instance on the champion (Soulflare and Focused Resolve count twice).",
+    "Soulflare's and Renewal's damage is ultimate damage for Malignance's Hatefog and Axiom Arcanist (wiki); Inner Flame's and Focused Resolve's isn't.",
   ],
   abilities: {
     Q: {
@@ -25,8 +29,25 @@ const kit: ChampionKit = {
           note: "Impact deals Inner Flame + R.calc.RQImpactDamage; the field ruptures R.dv.RQSlowDuration s later for R.calc.RQFieldDamage.",
           cc: [{ kind: "slow", duration: "dv.SlowDuration + R.dv.RQSlowDuration" }],
           components: [
-            { id: "flame", label: "Soulflare (impact)", type: "magic", amount: "calc.TotalDamage + R.calc.RQImpactDamage", aoe: true, travel: true },
-            { id: "field", label: "Soulflare (field)", type: "magic", amount: "R.calc.RQFieldDamage", aoe: true, delay: "R.dv.RQSlowDuration", travel: true },
+            {
+              id: "flame",
+              label: "Soulflare (impact)",
+              type: "magic",
+              amount: "calc.TotalDamage + R.calc.RQImpactDamage",
+              aoe: true,
+              travel: true,
+              ultimate: true,
+            },
+            {
+              id: "field",
+              label: "Soulflare (field)",
+              type: "magic",
+              amount: "R.calc.RQFieldDamage",
+              aoe: true,
+              delay: "R.dv.RQSlowDuration",
+              travel: true,
+              ultimate: true,
+            },
           ],
         },
       },
@@ -46,8 +67,8 @@ const kit: ChampionKit = {
           when: "buff.mantra",
           cc: [{ kind: "immobilize", duration: "dv.RootDuration + R.dv.RWBonusRoot", delay: "dv.TetherDuration" }],
           components: [
-            { id: "tether", label: "Focused Resolve", type: "magic", amount: "calc.InitialDamage" },
-            { id: "root", label: "Focused Resolve (root)", type: "magic", amount: "calc.InitialDamage", delay: "dv.TetherDuration" },
+            { id: "tether", label: "Focused Resolve", type: "magic", amount: "calc.InitialDamage", ultimate: true },
+            { id: "root", label: "Focused Resolve (root)", type: "magic", amount: "calc.InitialDamage", delay: "dv.TetherDuration", ultimate: true },
           ],
         },
       },

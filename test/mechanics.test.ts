@@ -966,6 +966,29 @@ test("Yunara's Arc of Ruin is ultimate damage, and ultimate haste shortens its c
   near2(again("W W"), 10 / 1.15);
 });
 
+test("Ultimate damage of other slots: Karma's Mantra abilities, Udyr's Awakened lightning and storm; not Udyr's R itself (wiki)", () => {
+  // What Malignance's Hatefog is under the target for, and what Axiom Arcanist amps, by the hit's label.
+  const run = (champion: string, combo: string) => {
+    const r = simulate(data, { champion, level: 13, items: ["Malignance"], runes: ["Axiom Arcanist"], combo, target: dummy });
+    const amped = new Set(r.events.filter((e) => e.amps.some((a) => a.source === "Axiom Arcanist")).map((e) => e.label));
+    return { fog: r.events.some((e) => e.label === "Hatefog"), amped: [...amped] };
+  };
+  // Karma: Soulflare and Renewal, in whole; Inner Flame and Focused Resolve aren't.
+  assert.deepEqual(run("Karma", "Q W"), { fog: false, amped: [] });
+  assert.deepEqual(run("Karma", "R Q"), { fog: true, amped: ["Soulflare (impact)", "Soulflare (field)"] });
+  assert.deepEqual(run("Karma", "R W"), { fog: true, amped: ["Focused Resolve", "Focused Resolve (root)"] });
+  // Udyr has no ultimate: his R isn't one, nor are the stances' attacks.
+  assert.deepEqual(run("Udyr", "R AA AA"), { fog: false, amped: [] });
+  assert.deepEqual(run("Udyr", "Q AA AA"), { fog: false, amped: [] });
+  // Awakened: the lightning, not the attacks' on-hit damage; the unleashed storm, not the attacks' pulse.
+  assert.deepEqual(run("Udyr", "Q Q:awakened AA AA"), { fog: true, amped: ["Awakened Wilding Claw (lightning)"] });
+  assert.deepEqual(run("Udyr", "R R:awakened AA"), { fog: true, amped: ["Wingborne Storm", "Wingborne Storm (awakened)"] });
+  // The storm of the cast before it stays what it was.
+  const storms = simulate(data, { champion: "Udyr", level: 13, runes: ["Axiom Arcanist"], combo: "R R:awakened", target: dummy }).events;
+  const [first, awakened] = [...new Set(storms.map((e) => e.castId))];
+  assert.ok(storms.every((e) => e.amps.length === (e.castId === awakened ? 1 : 0)) && storms.some((e) => e.castId === first));
+});
+
 test("Spear of Shojin: innate damage grants no stacks; empowered attacks (Garen Q) are amplified", () => {
   const darius = simulate(data, { champion: "Darius", level: 18, items: ["Spear of Shojin"], combo: "AA wait{2s} Q", target: dummy });
   assert.ok(bySource(darius, "Q").every((e) => !e.amps.some((a) => a.source === "Spear of Shojin")));

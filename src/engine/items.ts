@@ -10,7 +10,6 @@ import {
   DISTANCE,
   forceCrit,
   IN_COMBAT,
-  isUltimateDamage,
   optStacks,
   pct,
   SELF_HP,
@@ -919,7 +918,7 @@ const ITEMS: Record<number, Factory> = {
         heldUntil = Math.max(heldUntil, until);
       },
       afterDamage(sim, inst) {
-        if (!isUltimateDamage(inst) || !isChampionAbilityDamage(inst)) return;
+        if (!sim.isUltimateDamage(inst) || !isChampionAbilityDamage(inst)) return;
         const duration = dv(item, "GroundDuration");
         if (cursed(sim)) {
           // Ultimate damage to the target inside its zone refreshes the zone, which the target leaves no later for it.

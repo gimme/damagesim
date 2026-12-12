@@ -82,6 +82,12 @@ export interface ComponentSpec {
   /** Damage dealt by a pet/summon. */
   pet?: boolean;
   /**
+   * Ultimate damage though no hit of the ultimate's own slot, or of an R that's no ultimate
+   * (`notUltimate`): what the wiki says counts as it for Malignance's Hatefog and Axiom Arcanist
+   * (Yunara's Arc of Ruin, Karma's Mantra abilities, Udyr's Awakened lightning and storm).
+   */
+  ultimate?: boolean;
+  /**
    * Not counted as ability damage for item/rune triggers (e.g. passive procs): no spell effects,
    * still runes. Also an ability's attack that deals basic damage only (`attack: true`: Zeri's Burst Fire).
    */
@@ -275,12 +281,11 @@ export interface VariantSpec {
   /** Script name of the spell providing calc./dv. for this variant (e.g. another form's spell). */
   spell?: string;
   /**
-   * The ultimate's ability though cast from this slot (Yunara's Arc of Ruin, wiki): its components'
-   * damage, attacks' aside, is ultimate damage (Malignance's Hatefog, Axiom Arcanist) and ultimate
-   * haste is its cooldown's. Not a cast of the ultimate: what that sets off (Experimental Hexplate)
-   * it doesn't.
+   * Ultimate haste is its cooldown's, not basic ability haste (Yunara's Arc of Ruin, wiki). Its damage
+   * is ultimate damage where its components say so (ComponentSpec.ultimate); its cast isn't the
+   * ultimate's (Experimental Hexplate).
    */
-  ultimate?: boolean;
+  ultimateHaste?: boolean;
   components: ComponentSpec[];
   resetsAttack?: boolean;
   dash?: boolean;
@@ -404,7 +409,8 @@ export interface AbilitySpec {
   charge?: { default: Expr; min?: Expr; max?: Expr };
   /** Base cooldown (before haste) when the data's cooldown is missing or wrong, e.g. 'calc.CD'. */
   cooldown?: Expr;
-  /** This slot isn't an ultimate (Udyr R): no ultimate haste, items don't treat it as one. */
+  /** This slot isn't an ultimate (Udyr R): no ultimate haste, items don't treat it as one, and its
+   *  damage isn't ultimate damage but where a component says so (ComponentSpec.ultimate). */
   notUltimate?: boolean;
   debuff?: DebuffSpec;
   resetsAttack?: boolean;

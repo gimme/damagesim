@@ -269,7 +269,7 @@ Madness works exactly like Suffering:
 - **Refresh:** ultimate damage to a target that is still inside its zone refreshes the zone's 3 s instead of creating one. A target that has walked out gets nothing until the 3 s are over, then a new zone under it.
 - **In the simulator:** the target walks out `malignance.stay` seconds (default 1.5) after the zone appears, not counting time it is immobilized. Zone size is not modeled.
 - **Tags:** proc, periodic, AoE; not blocked by spell shields.
-- Many ultimates cannot trigger it; the wiki page has the per-champion list. Yunara's Arc of Ruin (her W in Transcendent State) counts as ultimate damage for it and for Axiom Arcanist, and ultimate haste shortens its cooldown.
+- Many ultimates cannot trigger it; the wiki page has the per-champion list. Damage of other slots that counts as ultimate damage for it and for Axiom Arcanist: Yunara's Arc of Ruin (her W in Transcendent State; ultimate haste also shortens its cooldown), Karma's Mantra-empowered Soulflare and Renewal, and the Awakened casts of Udyr's Wilding Claw (the lightning) and Wingborne Storm. Udyr's R itself is a basic ability and does not count.
 
 #### Rabadon's Deathcap (3089), H
 - `APAmp` 0.30: total AP × 1.30.
