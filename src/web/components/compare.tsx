@@ -1,18 +1,18 @@
 // The builds compared, in the Result card: a health bar each in the tabs' order, the one on screen's
 // tinted, a click anywhere on another's row opening it, over each its total, duration, DPS and gold,
-// and at the row's end its kill and overkill; then a table of their items and keystones,
-// totals, time to kill, gold and damage by source, each against the first build, its top rows until
-// it's shown all, its columns as wide each and a click on one opening its build. A bar's row dragged
-// up or down, or a column by its header to a side, moves its build among the others, its tab with
-// it: the others make way, as the tabs do. What the builds share (the champion, the target…) is the
-// screen's, so they're all against one target. Folded (the page's, see encodePage), the card has the
-// build on screen alone.
+// and at the row's end its kill and overkill, their scale once under them all; then a table of their
+// items and keystones, totals, time to kill, gold and damage by source, each against the first
+// build, its top rows until it's shown all, its columns as wide each and a click on one opening its
+// build. A bar's row dragged up or down, or a column to a side, moves its build among the others,
+// its tab with it: the others make way, as the tabs do. What the builds share (the champion, the
+// target…) is the screen's, so they're all against one target. Folded (the page's, see
+// encodePage), the card has the build on screen alone.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DATA } from "../data.ts";
 import { ItemIcon, RuneIcon } from "./icons.tsx";
 import { Chevron, fmt } from "./common.tsx";
-import { HpBar, SourceName } from "./charts.tsx";
+import { HpBar, HpScale, SourceName } from "./charts.tsx";
 import { scenarioKey, toScenario, type UIState } from "../state.ts";
 import { simulate, type SimResult } from "../../engine/sim.ts";
 import type { RunePage } from "../../engine/rune-page.ts";
@@ -110,15 +110,15 @@ export function Compared({
     }
   const dealt = (c: Column, key: string) => c.result?.bySource.find((s) => `${s.source}|${s.label}` === key)?.damage;
   // A build is dragged to another place among them, as its tab is: its bar's row up or down, the
-  // others making way, or its column by its header, the column's cells with it. With a mouse or a
-  // pen: a finger on them scrolls the page or the table, and drags the tabs.
+  // others making way, or its column to a side, by any of its cells, all of them with it. With a
+  // mouse or a pen: a finger on them scrolls the page or the table, and drags the tabs.
   const n = columns.length;
   const bars = useDragOrder({ count: n, arrange: (from, to) => movedTo(n, from, to), landAt: landInColumn, move: tabs.move, along: "y" });
-  // The scale goes under the bar laid out last, a dragged one's while it's there.
-  const lowest = bars.drag ? movedTo(n, bars.drag.from, bars.drag.to)[n - 1] : n - 1;
   // The header's cells: the corner over the rows' names first, which stays (over the columns scrolled
-  // under it, so they land among themselves), then a build's each.
+  // under it, so they land among themselves), then a build's each. A column held past the rows'
+  // names or the table's end scrolls the others in from there.
   const table = useRef<HTMLTableElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const heads = useDragOrder<HTMLTableRowElement>({
     count: n + 1,
     arrange: (from, to) => movedTo(n + 1, from, to),
@@ -126,11 +126,17 @@ export function Compared({
     move: (from, to) => tabs.move(from - 1, to - 1),
     makeWay: "shift",
     along: "x",
+    scrollIn: () => ({
+      el: scroller.current!,
+      from: table.current!.tHead!.rows[0].cells[0].getBoundingClientRect().right,
+      to: scroller.current!.getBoundingClientRect().right,
+    }),
     movable: (i) => i > 0,
     withIt: (i) => table.current!.querySelectorAll<HTMLElement>(`td[data-col="${i - 1}"]`),
   });
-  /** A column's cell's props: the one on screen tinted, another's shaded under the mouse and opened by a click (see the table's handlers), a dragged one's lifted; figures right-aligned ("r"), its name and its items to the left as the rows' names are. */
+  /** A column's cell's props: the one on screen tinted, another's shaded under the mouse and opened by a click (see the table's handlers), a dragged one's lifted, and its drag's; figures right-aligned ("r"), its name and its items to the left as the rows' names are. */
   const col = (c: Column, i: number, className = "") => ({
+    ...notByFinger(heads.item(i + 1)),
     "data-col": i,
     className: `${className}${c.on ? " on" : " pick"}${hot === i ? " hot" : ""}${heads.drag?.from === i + 1 ? " dragging" : ""}`.trim(),
   });
@@ -140,7 +146,6 @@ export function Compared({
     return cell ? Number(cell.dataset.col) : null;
   };
   // Where the columns scroll, a fade at the side there's more to scroll to.
-  const scroller = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
   const measure = () => {
     const el = scroller.current;
@@ -217,50 +222,53 @@ export function Compared({
   ];
   return (
     <div className="stack" style={{ gap: 10, marginTop: 14 }}>
-      <div ref={bars.box} className="compare-bars">
-        {columns.map((c, i) => (
-          // The whole row opens its build, its name the keys' way to: the button's click is the row's.
-          <div
-            key={c.id}
-            className={`compare-bar${c.on ? " on" : ""}${bars.drag?.from === i ? " dragging" : ""}`}
-            role="group"
-            aria-label={c.name}
-            {...notByFinger(bars.item(i))}
-            onClick={c.on ? undefined : () => tabs.select(i)}
-          >
-            <div className="row compare-head">
-              <button className="compare-name" aria-pressed={c.on} title={`${c.on ? "On screen" : `Open ${c.name}`}; drag its row to move it`}>
-                {c.name}
-              </button>
-              {c.result && (
-                <span className="small secondary num">
-                  {fmt(c.result.totalDamage)} · {c.result.duration.toFixed(2)}s · {fmt(c.result.dps)} DPS · {fmt(c.result.gold)}g
-                </span>
-              )}
-              {c.result?.killed && (
-                <span className="small secondary compare-kill">
-                  <span className="kill">kill at {c.result.killTime!.toFixed(2)}s</span>
-                  {overkill(c.result) >= 0.5 && ` · overkill ${fmt(overkill(c.result))}`}
-                </span>
+      {/* The bars' scale is under them all, none's own: a row dragged is as tall wherever it is. */}
+      <div>
+        <div ref={bars.box} className="compare-bars">
+          {columns.map((c, i) => (
+            // The whole row opens its build, its name the keys' way to: the button's click is the row's.
+            <div
+              key={c.id}
+              className={`compare-bar${c.on ? " on" : ""}${bars.drag?.from === i ? " dragging" : ""}`}
+              role="group"
+              aria-label={c.name}
+              {...notByFinger(bars.item(i))}
+              onClick={c.on ? undefined : () => tabs.select(i)}
+            >
+              <div className="row compare-head">
+                <button className="compare-name" aria-pressed={c.on} title={`${c.on ? "On screen" : `Open ${c.name}`}; drag its row to move it`}>
+                  {c.name}
+                </button>
+                {c.result && (
+                  <span className="small secondary num">
+                    {fmt(c.result.totalDamage)} · {c.result.duration.toFixed(2)}s · {fmt(c.result.dps)} DPS · {fmt(c.result.gold)}g
+                  </span>
+                )}
+                {c.result?.killed && (
+                  <span className="small secondary compare-kill">
+                    <span className="kill">kill at {c.result.killTime!.toFixed(2)}s</span>
+                    {overkill(c.result) >= 0.5 && ` · overkill ${fmt(overkill(c.result))}`}
+                  </span>
+                )}
+              </div>
+              {c.result ? (
+                <HpBar
+                  sources={c.result.bySource}
+                  events={c.result.events}
+                  by={by}
+                  maxHp={c.result.target.maxHp}
+                  startHp={c.result.target.startHp}
+                  champion={c.result.champion.id}
+                  executes={c.result.executeLines}
+                  axis={false}
+                />
+              ) : (
+                <div className="notice warn small">{c.error ?? "Doesn't simulate."}</div>
               )}
             </div>
-            {c.result ? (
-              <HpBar
-                sources={c.result.bySource}
-                events={c.result.events}
-                by={by}
-                maxHp={c.result.target.maxHp}
-                startHp={c.result.target.startHp}
-                champion={c.result.champion.id}
-                executes={c.result.executeLines}
-                axis={i === lowest}
-                overkill={false}
-              />
-            ) : (
-              <div className="notice warn small">{c.error ?? "Doesn't simulate."}</div>
-            )}
-          </div>
-        ))}
+          ))}
+        </div>
+        <HpScale maxHp={result.target.maxHp} />
       </div>
       {controls}
       <div className={`compare-scroll${more.left ? " more-left" : ""}${more.right ? " more-right" : ""}`}>
@@ -287,12 +295,7 @@ export function Compared({
               <tr ref={heads.box}>
                 <th />
                 {columns.map((c, i) => (
-                  <th
-                    key={c.id}
-                    {...col(c, i)}
-                    {...notByFinger(heads.item(i + 1))}
-                    title={`${c.on ? "On screen" : `Open ${c.name}`}; drag it to move its column`}
-                  >
+                  <th key={c.id} {...col(c, i)} title={`${c.on ? "On screen" : `Open ${c.name}`}; drag its column to move it`}>
                     {c.name}
                   </th>
                 ))}

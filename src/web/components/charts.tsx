@@ -230,7 +230,6 @@ export function HpBar({
   champion,
   executes = [],
   axis = true,
-  overkill: named = true,
 }: {
   sources: SourceTotal[];
   events: DamageInstance[];
@@ -240,10 +239,8 @@ export function HpBar({
   champion: string;
   /** Health lines the executes kill below, marked across the bar as the game's last hit indicator does. */
   executes?: ExecuteLine[];
-  /** 0 and the health under it; without, bars over each other on one scale have it once. */
+  /** 0 and the health under it, and after it the damage past it; without, bars over each other on one scale have it once, under them all (HpScale), each one's overkill named beside it. */
   axis?: boolean;
-  /** The damage past the target's health, after the axis's health; without, where each of the bars on one scale has its own named beside it. */
-  overkill?: boolean;
 }) {
   const tt = useTooltip();
   const clipId = useId().replace(/[^\w-]/g, "");
@@ -447,7 +444,7 @@ export function HpBar({
               0
             </text>
             <text x={W} y={H + 16} fontSize={12} fill="var(--text-muted)" textAnchor="end">
-              {fmt(maxHp)} HP{named && overkill > 0 ? ` · overkill ${fmt(overkill)}` : ""}
+              {fmt(maxHp)} HP{overkill > 0 ? ` · overkill ${fmt(overkill)}` : ""}
             </text>
           </>
         )}
@@ -456,6 +453,14 @@ export function HpBar({
     </div>
   );
 }
+
+/** The scale of health bars over each other, once under them all: 0 and the health, as under a bar with its `axis`. */
+export const HpScale = ({ maxHp }: { maxHp: number }) => (
+  <div className="hp-scale">
+    <span>0</span>
+    <span>{fmt(maxHp)} HP</span>
+  </div>
+);
 
 /** An execute as its line's tooltip names it: "Living Battery (execute)", "The Collector: Execute". */
 const executeName = (l: ExecuteLine) => (l.label.includes(l.sourceLabel) ? l.label : `${l.sourceLabel}: ${l.label}`);

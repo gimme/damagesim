@@ -1079,6 +1079,15 @@ input.combo-text {
   gap: 8px;
   margin-bottom: 3px;
 }
+/* The scale of bars over each other, once under them all (HpScale) */
+.hp-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
 /* A kill and its overkill, which only some builds have: at the row's end, as the result's own Kill at is */
 .compare-kill {
   margin-left: auto;
@@ -1193,6 +1202,9 @@ input.combo-text {
   color: var(--text-primary);
   white-space: normal;
   vertical-align: bottom;
+}
+/* A build's cells are its column's handle: a drag on them doesn't mark their text */
+.compare-table [data-col] {
   -webkit-user-select: none;
   user-select: none;
 }

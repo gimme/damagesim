@@ -5,8 +5,9 @@
 // and another champion. The Result card compares them: a bar each, a click on its row opening its
 // build, the table under them until it's all shown, against the first build, a click in a column
 // opening its build, a fade where the columns scroll; or, the comparison turned off, the one on
-// screen alone. A bar's row, or a column by its header, dragged to another place moves its build as
-// its tab's drag does. A build alone has its tab, to name.
+// screen alone. A bar's row or a column dragged to another place moves its build as its tab's drag
+// does, a column held at an edge of the table scrolling the others in. A build alone has its tab, to
+// name.
 
 import { test, expect, attrs, num, pageAddressOf, texts, type UI } from "./ui.ts";
 
@@ -441,88 +442,122 @@ test("compared: over each bar its build's total, duration, DPS and gold, and at 
   );
 });
 
-test("compared: a bar's row dragged up or down, or a column by its header to a side, moves its build among the others", async ({ ui }) => {
+test("compared: a bar's row dragged up or down, or a column to a side, moves its build among the others", async ({ ui }) => {
   const { page, step } = ui;
   const card = ui.card("Result");
   const table = card.getByRole("table", { name: "Compared builds" });
   const rows = card.locator(".compare-bar");
   const heads = table.getByRole("columnheader");
+  const totals = table.locator("tr").filter({ has: page.getByRole("rowheader", { name: "Total damage", exact: true }) });
   /** The builds in the bars' order and in the columns', which are the tabs'. */
   const orders = async () => [await attrs(rows, "aria-label"), (await texts(heads)).slice(1), (await tabs(ui)).map((t) => t.replace(" *", ""))];
   const all = (order: string[]) => [order, order, order];
-  /** The scale's end, under the last bar. */
-  const scale = (name: string) => card.getByRole("group", { name }).getByText(/^[\d,]+ HP$/);
-  const middle = async (name: string) => {
-    const b = (await card.getByRole("group", { name }).boundingBox())!;
-    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-  };
+  /** The bars' scale, and how tall each row is. */
+  const scale = card.locator(".hp-scale");
+  const heights = () => rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  /** In the page: where a column's header is at each frame from here on, until they're read. */
+  const watch = (name: string) =>
+    page.evaluate((name) => {
+      const th = [...document.querySelectorAll("table[aria-label='Compared builds'] thead th")].find((e) => e.textContent === name)!;
+      const xs: number[] = [];
+      let frame = requestAnimationFrame(function tick() {
+        xs.push(Math.round(th.getBoundingClientRect().x));
+        frame = requestAnimationFrame(tick);
+      });
+      (window as unknown as { __frames: () => number[] }).__frames = () => (cancelAnimationFrame(frame), xs);
+    }, name);
+  const frames = () => page.evaluate(() => (window as unknown as { __frames: () => number[] }).__frames());
+  let tall: number[] = [];
+  let under = 0;
 
   await step(
-    "three builds, Build 2 on screen: the scale under the last bar, Boots'",
+    "three builds, Build 2 on screen: the scale once, under the bars, each row as tall",
     () => ui.open(pageAddressOf({}, [{}, { items: [6655, 3020, 3089, null, null, null] }, { items: [3020, null, null, null, null, null], name: "Boots" }], 1)),
     async () => {
       expect(await orders()).toEqual(all(["Build 1", "Build 2", "Boots"]));
-      await expect(scale("Boots")).toHaveCount(1);
+      await expect(scale).toHaveText(/^0[\d,]+ HP$/);
+      tall = await heights();
+      expect(new Set(tall).size).toBe(1);
+      const [last, s] = [(await rows.nth(2).boundingBox())!, (await scale.boundingBox())!];
+      under = s.y;
+      expect(under).toBeGreaterThanOrEqual(last.y + last.height);
     },
   );
   await step(
-    "Boots' row dragged up over Build 2's: lifted, Build 2's making way under it, the scale's now, and no tooltip; let go, second, its column and its tab too",
-    async () =>
-      ui.drag(rows.nth(2), await middle("Build 2"), async () => {
+    "Boots' row dragged up over Build 2's: lifted, under the pointer by its middle, Build 2's making way under it, the rows as tall and the scale where it was, and no tooltip; let go, second, its column and its tab too",
+    async () => {
+      const b = (await rows.nth(1).boundingBox())!;
+      const to = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      await ui.drag(rows.nth(2), to, async () => {
         await expect(rows.nth(2)).toHaveClass(/dragging/);
         const [boots, two] = [(await rows.nth(2).boundingBox())!, (await rows.nth(1).boundingBox())!];
+        expect(Math.abs(boots.y + boots.height / 2 - to.y)).toBeLessThan(1);
         expect(two.y).toBeGreaterThan(boots.y + boots.height / 2);
-        await expect(scale("Build 2")).toHaveCount(1);
-        await expect(scale("Boots")).toHaveCount(0);
+        expect(await heights()).toEqual(tall);
+        expect((await scale.boundingBox())!.y).toBe(under);
         await expect(ui.tooltip).toHaveCount(0);
         expect(await orders()).toEqual(all(["Build 1", "Build 2", "Boots"]));
-      }),
+      });
+    },
     async () => {
       expect(await orders()).toEqual(all(["Build 1", "Boots", "Build 2"]));
       // Build 2 still on screen: the drag's end isn't a click on Boots' row.
       expect(await tabs(ui)).toEqual(["Build 1", "Boots", "Build 2 *"]);
-      await expect(scale("Build 2")).toHaveCount(1);
       await expect(card.locator(".dragging")).toHaveCount(0);
     },
   );
   await step(
-    "Build 1's column dragged by its header past Boots': its cells with it, lifted, Boots' making way to its left; let go, second",
+    "Build 1's column dragged by its total past Boots': its header and cells with it, lifted, Boots' sliding to its left, at no frame back the way it came; let go, second",
     async () => {
       const [from, to] = [(await heads.nth(1).boundingBox())!, (await heads.nth(2).boundingBox())!];
-      await ui.drag(heads.nth(1), { x: to.x + to.width * 0.6, y: to.y + to.height / 2 }, async () => {
+      const cell = (await totals.getByRole("cell").nth(0).boundingBox())!;
+      await watch("Boots");
+      await ui.drag(totals.getByRole("cell").nth(0), { x: to.x + to.width * 0.6, y: cell.y + cell.height / 2 }, async () => {
         await expect(table.locator("thead th.dragging")).toHaveCount(1);
         // The three rows shown.
         await expect(table.locator("td.dragging")).toHaveCount(3);
-        const [head, cell, boots] = [
+        const [head, total, boots] = [
           (await heads.nth(1).boundingBox())!,
-          (await table.locator("td.dragging").last().boundingBox())!,
+          (await totals.getByRole("cell").nth(0).boundingBox())!,
           (await heads.nth(2).boundingBox())!,
         ];
         // Held by its middle.
         expect(Math.abs(head.x + head.width / 2 - (to.x + to.width * 0.6))).toBeLessThan(1);
-        expect(Math.abs(cell.x - head.x)).toBeLessThan(1);
+        expect(Math.abs(total.x - head.x)).toBeLessThan(1);
         expect(Math.abs(boots.x - from.x)).toBeLessThan(1);
       });
+      await ui.settle();
+      // From its place to Build 1's, never shown there before it slides there.
+      const xs = await frames();
+      expect([xs[0], xs.at(-1)]).toEqual([Math.round(to.x), Math.round(from.x)]);
+      expect(xs.filter((x, i) => i > 0 && x > xs[i - 1])).toEqual([]);
     },
     async () => {
       expect(await orders()).toEqual(all(["Boots", "Build 1", "Build 2"]));
+      // Build 2 still on screen: the drag's end isn't a click in Build 1's column.
       expect(await tabs(ui)).toEqual(["Boots", "Build 1", "Build 2 *"]);
       await expect(card.locator(".dragging")).toHaveCount(0);
       // Against the first build, now Boots: its column has no difference, Build 1's is more.
-      const totals = table.locator("tr").filter({ has: page.getByRole("rowheader", { name: "Total damage", exact: true }) });
       await expect(totals.getByRole("cell").nth(0)).not.toContainText(/[+−]/);
       await expect(totals.getByRole("cell").nth(1)).toContainText("+");
     },
   );
   await step(
-    "Build 2's column dragged first, then Escape, nothing focused: back where it was",
+    "Build 2's column dragged first by its header, then Escape, nothing focused: back where it was, Boots' with it and at no frame past its place",
     async () => {
       const to = (await heads.nth(1).boundingBox())!;
+      await watch("Boots");
       await ui.drag(heads.nth(3), { x: to.x + 10, y: to.y + to.height / 2 }, async () => {
         const [two, boots] = [(await heads.nth(3).boundingBox())!, (await heads.nth(1).boundingBox())!];
         expect(boots.x).toBeGreaterThan(two.x + two.width / 2);
         await page.keyboard.press("Escape");
       });
+      await ui.settle();
+      // There and back: to the right, then to the left.
+      const xs = await frames();
+      const far = xs.indexOf(Math.max(...xs));
+      expect(xs.at(-1)).toBe(xs[0]);
+      expect(xs.filter((x, i) => i > 0 && (i <= far ? x < xs[i - 1] : x > xs[i - 1]))).toEqual([]);
     },
     async () => {
       expect(await orders()).toEqual(all(["Boots", "Build 1", "Build 2"]));
@@ -544,9 +579,60 @@ test("compared: a bar's row dragged up or down, or a column by its header to a s
     },
   );
   await step(
-    "a click on Build 1's column header still opens it",
-    () => heads.nth(3).click(),
+    "a click in Build 1's column still opens it",
+    () => totals.getByRole("cell").nth(2).click(),
     async () => expect(await tabs(ui)).toEqual(["Build 2", "Boots", "Build 1 *"]),
+  );
+});
+
+test("compared: a column held past the rows' names or the table's end scrolls the others in", async ({ ui }) => {
+  const { page, step } = ui;
+  const card = ui.card("Result");
+  const table = card.getByRole("table", { name: "Compared builds" });
+  const scroller = card.locator(".compare-table");
+  const heads = table.getByRole("columnheader");
+  /** How far the columns are scrolled, and how far they can be. */
+  const scrolled = () => scroller.evaluate((el) => [Math.round(el.scrollLeft), el.scrollWidth - el.clientWidth]);
+  const order = async () => (await texts(heads)).slice(1);
+  const middle = async (i: number) => {
+    const b = (await heads.nth(i).boundingBox())!;
+    return b.y + b.height / 2;
+  };
+
+  await step(
+    "five builds in a narrow window: the columns scroll",
+    async () => {
+      await page.setViewportSize({ width: 760, height: 1000 });
+      await ui.open(pageAddressOf({}, [{}, {}, {}, {}, {}]));
+      await table.scrollIntoViewIfNeeded();
+    },
+    async () => {
+      const [at, most] = await scrolled();
+      expect(at).toBe(0);
+      expect(most).toBeGreaterThan(100);
+    },
+  );
+  await step(
+    "Build 1's column held at the table's right edge: the columns scroll to their end under it; let go, last",
+    async () => {
+      const box = (await scroller.boundingBox())!;
+      await ui.drag(heads.nth(1), { x: box.x + box.width - 5, y: await middle(1) }, async () => {
+        // Slower as its place nears: the last pixels after the column is in it.
+        await expect.poll(async () => (await scrolled())[1] - (await scrolled())[0]).toBe(0);
+        // At the end, under the pointer no more: in the last place.
+        const [head, end] = [(await heads.nth(1).boundingBox())!, (await scroller.boundingBox())!];
+        expect(Math.abs(head.x + head.width - (end.x + end.width))).toBeLessThan(1);
+      });
+    },
+    async () => expect(await order()).toEqual(["Build 2", "Build 3", "Build 4", "Build 5", "Build 1"]),
+  );
+  await step(
+    "held over the rows' names: back to their start; let go, first",
+    async () => {
+      const names = (await heads.nth(0).boundingBox())!;
+      await ui.drag(heads.nth(5), { x: names.x + names.width + 5, y: await middle(5) }, () => expect.poll(async () => (await scrolled())[0]).toBe(0));
+    },
+    async () => expect(await order()).toEqual(["Build 1", "Build 2", "Build 3", "Build 4", "Build 5"]),
   );
 });
 

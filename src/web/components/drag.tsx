@@ -67,7 +67,10 @@ const inField = (el: Element) => {
  *   large each: the others make way by their transforms.
  * - `along`: the one axis the dragged child moves along, between the first's place and the last's: a
  *   column's "x", for a row as wide as the box "y".
- * - `withIt(i)`: what moves with child i: a table column's cells, with its header.
+ * - `scrollIn()`: what scrolls the box along that axis, and the edges on screen its children show
+ *   between: while the dragged child is held past one, it scrolls, faster the farther past.
+ * - `withIt(i)`: what moves with child i: a table column's cells, with its header. One of them with
+ *   child i's props picks the child up as the child does.
  * - `movable(i)`: whether child i is dragged and glides; one that isn't (an empty slot) just moves.
  * - `canMove(from, to)`: whether child `from` may go to `to`; dragged over a place it may not, it
  *   lands back where it was, and the keyboard doesn't move it there.
@@ -82,6 +85,7 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
   takeOut,
   makeWay = true,
   along,
+  scrollIn,
   withIt,
   byPointer = false,
   movable = () => true,
@@ -95,6 +99,7 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
   takeOut?: (from: number, at: DOMRect) => void;
   makeWay?: boolean | "shift";
   along?: "x" | "y";
+  scrollIn?: () => { el: HTMLElement; from: number; to: number };
   withIt?: (i: number) => Iterable<HTMLElement>;
   byPointer?: boolean;
   movable?: (i: number) => boolean;
@@ -121,8 +126,9 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
   const glide = useRef<{ from: (DOMRect | undefined)[]; settle?: { at: number; lift: Keyframe } } | null>(null);
   const onScreen = (order: number[], skip?: number) => order.map((j) => (j === skip || !movable(j) ? undefined : child(j)?.getBoundingClientRect()));
   const indices = () => Array.from({ length: count }, (_, j) => j);
-  /** How far each child is shifted from its home to make way ("shift"). */
+  /** How far each child is shifted from its home to make way ("shift"), and the drag they're shifted for. */
   const shifts = useRef<[number, number][]>([]);
+  const shiftedFor = useRef<typeof drag>(null);
   /** Shifts the children to where they'd be in `order`, each to the home of the one whose place it
    *  takes; the dragged one follows the pointer instead. */
   const shiftTo = (order: number[], dragged?: number) =>
@@ -171,7 +177,6 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
     const g = grab.current!;
     [g.to, g.away] = [to, away];
     glide.current = { from: onScreen(indices(), g.from) };
-    if (makeWay === "shift") shiftTo(arrange(g.from, to), g.from);
     setDrag({ from: g.from, to, away });
   };
   /** Picks up what was pressed, which captures the pointer: a child, or the new one a key brings in. */
@@ -184,8 +189,10 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
       g.bring(true);
       return reorder(count, true);
     }
-    // Picked up mid-glide: from where it is on screen.
+    // Picked up mid-glide: from where it is on screen. Where the children were at the last drag isn't
+    // where they are: nothing moves until they're measured again.
     for (const el of group(g.from)) el.getAnimations().forEach((a) => a.cancel());
+    homes.current = [];
     onPick?.(g.from);
     reorder(g.from);
   };
@@ -205,7 +212,6 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
     const at = el.getBoundingClientRect();
     if (!out) glide.current = { from: onScreen(arrange(g.from, to)), settle: { at: to, lift: lift(el) } };
     for (const e of group(g.from)) e.style.transform = "";
-    if (makeWay === "shift") shiftTo(indices());
     if (out) return takeOut!(g.from, at);
     if (to === g.from && !g.bring) return;
     if (el.contains(document.activeElement)) refocus.current = to;
@@ -221,7 +227,14 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
   useLayoutEffect(() => {
     const g = glide.current;
     glide.current = null;
-    if (!g || !box.current) return;
+    if (!box.current) return;
+    // "shift": the others are where they make way only now, in the frame they start to slide there
+    // from where they were; shifted when the drag said so, they'd show there first, a frame early.
+    if (makeWay === "shift" && shiftedFor.current !== drag) {
+      shiftedFor.current = drag;
+      shiftTo(drag ? arrange(drag.from, drag.to) : indices(), drag?.from);
+    }
+    if (!g) return;
     const b = box.current.getBoundingClientRect();
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     for (let k = 0; k < count; k++) {
@@ -255,16 +268,35 @@ export function useDragOrder<Box extends HTMLElement = HTMLDivElement>({
     refocus.current = null;
   });
   // Escape puts a dragged child back, whatever has the focus: a press on a child that takes none
-  // leaves it where it was. The key does nothing else then.
+  // leaves it where it was. The key does nothing else then. Rendered at once, as a pointer's end
+  // is: the child starts back in the frame it's let go in.
   useEffect(() => {
     if (!drag) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== "Escape" || grab.current?.to == null) return;
       e.stopPropagation();
-      drop(false);
+      flushSync(() => drop(false));
     };
     addEventListener("keydown", onKey, true);
     return () => removeEventListener("keydown", onKey, true);
+  });
+  // While the dragged child is held past an edge of what the box scrolls in (`scrollIn`), that
+  // scrolls, a quarter of how far past each frame, 24px at most; the child stays under the pointer.
+  useEffect(() => {
+    if (!drag || !scrollIn || !along) return;
+    const [start, end, at] = along === "x" ? (["left", "right", "scrollLeft"] as const) : (["top", "bottom", "scrollTop"] as const);
+    let frame = requestAnimationFrame(function step() {
+      frame = requestAnimationFrame(step);
+      const g = grab.current;
+      const r = g?.to != null && child(g.from)?.getBoundingClientRect();
+      if (!r) return;
+      const s = scrollIn();
+      const past = Math.min(0, r[start] - s.from) || Math.max(0, r[end] - s.to);
+      const was = s.el[at];
+      s.el[at] += Math.sign(past) * Math.min(24, Math.ceil(Math.abs(past) / 4));
+      if (s.el[at] !== was) track();
+    });
+    return () => cancelAnimationFrame(frame);
   });
 
   /** A press's handlers, on child `from` or on a key that brings a new child in. */
