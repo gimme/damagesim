@@ -10,6 +10,7 @@ import {
   DISTANCE,
   forceCrit,
   IN_COMBAT,
+  isUltimateDamage,
   optStacks,
   pct,
   SELF_HP,
@@ -883,38 +884,58 @@ const ITEMS: Record<number, Factory> = {
     });
   },
   3118: (item) => {
-    // The target is cursed (damaged, -MR) while Hatefog lasts and it stays inside.
-    let fogEnd = -Infinity;
-    let inZoneUntil = -Infinity;
+    // A zone under the target curses it (damage, -MR) while it lasts and the target is inside. The
+    // target walks out of it, in the option's seconds from when it appeared, not counting those it
+    // spends immobilized; from then your ultimate makes the next zone once the cooldown allows.
     const TICK = 0.25;
-    const cursed = (sim: Sim) => sim.time <= Math.min(fogEnd, inZoneUntil) + 1e-9;
+    const stay: KitOption = {
+      key: "malignance.stay",
+      label: "Seconds in Hatefog",
+      default: 1.5,
+      min: 0,
+      max: dv(item, "GroundDuration"),
+      step: 0.25,
+      description: `How long the target takes to walk out of a zone, from when it appears under it; immobilized, it can't. Once it's out, your ultimate makes the next zone no sooner than ${dv(item, "GroundDuration")}s after the last.`,
+    };
+    let zone = 0;
+    let zoneEnd = -Infinity;
+    let leavesAt = -Infinity;
+    let heldUntil = -Infinity;
+    const cursed = (sim: Sim) => sim.time <= Math.min(zoneEnd, leavesAt) + 1e-9;
     return effect(item, {
       description:
-        "+20 ultimate haste. Ultimate damage creates Hatefog under the target: magic damage per second and -10 magic resist while the target stays in it, for 3s at most; ultimate damage to a target inside refreshes it.",
-      options: [
-        { key: "malignance.stay", label: "Seconds the target stays in Hatefog after your last ultimate hit", default: 1.5, min: 0, max: 3, step: 0.25 },
-      ],
+        "+20 ultimate haste. Ultimate damage creates Hatefog under the target, once every 3s: magic damage per second and -10 magic resist for 3s, while the target is in it; ultimate damage to a target still inside refreshes it.",
+      options: [stay],
+      limitations: ["The zone's size, 250 to 550 units by the damage of the hit that made it, isn't modeled: the target leaves any in the option's seconds."],
       stats: () => ({ ultimateHaste: dv(item, "UltimateHaste") }),
       targetResist(sim) {
         if (cursed(sim)) return { mrFlat: calc(sim, item, "MagicResistanceShred") };
       },
+      onCrowdControl(sim, cc) {
+        // Held in the zone for as long as this adds to what already holds it.
+        if (cc.kind !== "immobilize" || !cursed(sim)) return;
+        const until = sim.time + cc.duration;
+        leavesAt += Math.max(0, until - Math.max(sim.time, heldUntil));
+        heldUntil = Math.max(heldUntil, until);
+      },
       afterDamage(sim, inst) {
-        if (inst.flags.slot !== "R" || !isChampionAbilityDamage(inst)) return;
+        if (!isUltimateDamage(inst) || !isChampionAbilityDamage(inst)) return;
         const duration = dv(item, "GroundDuration");
-        const stay = Math.min(duration, sim.opt["malignance.stay"] ?? duration);
         if (cursed(sim)) {
-          // Ultimate damage to the target inside its zone refreshes the zone.
-          fogEnd = sim.time + duration;
-          inZoneUntil = sim.time + stay;
+          // Ultimate damage to the target inside its zone refreshes the zone, which the target leaves no later for it.
+          zoneEnd = sim.time + duration;
           return;
         }
+        // A zone against the same target once every 3s, from when the last appeared (wiki).
         if (!sim.isReady(`item:${item.id}`)) return;
         sim.startCooldown(`item:${item.id}`, duration);
-        fogEnd = sim.time + duration;
-        inZoneUntil = sim.time + stay;
+        zoneEnd = sim.time + duration;
+        heldUntil = Math.max(sim.time, sim.getDebuff("cc:immobilize")?.expires ?? -Infinity);
+        leavesAt = heldUntil + Math.max(0, Math.min(duration, sim.opt[stay.key] ?? stay.default));
         // (60 + 5% AP) per second, dealt every 0.25s; the first tick lands right away.
+        const id = ++zone;
         const tick = () => {
-          if (!cursed(sim)) return;
+          if (id !== zone || !cursed(sim)) return;
           sim.deal(hit(item, "Hatefog", "magic", TICK * calc(sim, item, "GroundBurnDamagePerTickTooltipOnly"), { dot: true, aoe: true }));
           sim.schedule(TICK, tick);
         };

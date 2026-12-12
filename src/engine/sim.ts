@@ -1626,6 +1626,8 @@ export class Sim {
       distance?: number;
       seconds?: number;
       count?: number;
+      /** The cast is the ultimate's though another slot's (VariantSpec.ultimate). */
+      ultimate?: boolean;
     },
   ) {
     const ectx = {
@@ -1693,7 +1695,7 @@ export class Sim {
       hitId: ctx.hitId,
       ...(comp.penPercent !== undefined ? { penPercent: this.evalExpr(comp.penPercent, ectx) } : {}),
       // Abilities that apply on-hit (Ezreal Q, Fizz Q) count as on-hit for marks like Fizz W.
-      flags: { ...componentFlags(comp, ctx.slot), onHit: !!comp.onHit, crit },
+      flags: { ...componentFlags(comp, ctx.slot), onHit: !!comp.onHit, crit, ...(ctx.ultimate ? { ultimate: true } : {}) },
       ...(comp.note ? { note: comp.note } : {}),
     });
     if (comp.onHit) {
@@ -2503,7 +2505,7 @@ export class Sim {
       const cdSpell = spell.cooldown?.some((x) => x > 0) ? spell : (this.siblingsOf(spell).find((x) => x.cooldown?.some((y) => y > 0)) ?? spell);
       const cdExpr = variant?.cooldown ?? spec.cooldown;
       const cd = cdExpr !== undefined ? this.evalExpr(cdExpr, ectx) : (cdSpell.cooldown?.[Math.min(rank, (cdSpell.cooldown?.length ?? 1) - 1)] ?? 0) || 0;
-      const haste = this.stats.abilityHaste + (isUlt ? this.stats.ultimateHaste : this.stats.basicAbilityHaste);
+      const haste = this.stats.abilityHaste + (isUlt || variant?.ultimate ? this.stats.ultimateHaste : this.stats.basicAbilityHaste);
       const cdAfter = spell.cooldownFixed || spec.attackTimer ? cd : hasteCooldown(cd, haste);
       const recasts = spec.recasts !== undefined ? Math.round(this.evalExpr(spec.recasts, ectx)) : 1;
       const used = (this.recastCount.get(slot) ?? 0) + 1;
@@ -2612,6 +2614,7 @@ export class Sim {
             distance: ectx.distance,
             seconds: ectx.seconds,
             count: ectx.count,
+            ultimate: !!variant?.ultimate,
           });
           onHitN(n, "after");
         });

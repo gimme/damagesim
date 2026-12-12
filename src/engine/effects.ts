@@ -44,7 +44,13 @@ export interface DamageFlags {
   /** An item's damage the game deals as the champion's own (Dead Man's Plate): what stores only the
    *  champion's damage stores it too (Yone's Soul Unbound, wiki). */
   championSource?: boolean;
+  /** The ultimate's damage though another slot's (VariantSpec.ultimate: Yunara's Arc of Ruin). See isUltimateDamage. */
+  ultimate?: boolean;
 }
+
+/** The ultimate's damage: its slot's, or another's that the game counts as it (Yunara's Arc of Ruin).
+ *  What Malignance's Hatefog and Axiom Arcanist go by. */
+export const isUltimateDamage = (inst: DamageInstance) => inst.flags.kind === "ability" && (inst.flags.slot === "R" || !!inst.flags.ultimate);
 
 export interface DamageInstance {
   id: number;

@@ -274,6 +274,13 @@ export interface VariantSpec {
   when?: Expr;
   /** Script name of the spell providing calc./dv. for this variant (e.g. another form's spell). */
   spell?: string;
+  /**
+   * The ultimate's ability though cast from this slot (Yunara's Arc of Ruin, wiki): its components'
+   * damage, attacks' aside, is ultimate damage (Malignance's Hatefog, Axiom Arcanist) and ultimate
+   * haste is its cooldown's. Not a cast of the ultimate: what that sets off (Experimental Hexplate)
+   * it doesn't.
+   */
+  ultimate?: boolean;
   components: ComponentSpec[];
   resetsAttack?: boolean;
   dash?: boolean;

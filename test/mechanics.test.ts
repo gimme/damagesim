@@ -910,13 +910,60 @@ test("Guinsoo's Phantom Hit and Dusk and Dawn's repeat add up (on-hit applies th
   assert.equal(r.events.filter((e) => e.label === "Wrath" && e.castId === last.castId).length, 3);
 });
 
-test("Malignance: ultimate hits on a target inside Hatefog refresh it (Malzahar R)", () => {
-  const r = simulate(data, { champion: "Malzahar", level: 18, items: ["Malignance"], combo: "R", target: dummy });
-  const fog = r.events.filter((e) => e.label === "Hatefog").map((e) => e.time);
-  // The target stays in it 1.5s by default: without the refreshes it would end 1.5s after the first hit.
-  assert.ok(fog.at(-1)! - fog[0] > 3, `Hatefog ${fog[0]}–${fog.at(-1)}`);
-  const stayed = simulate(data, { champion: "Malzahar", level: 18, items: ["Malignance"], combo: "R", options: { "malignance.stay": 3 }, target: dummy });
-  assert.ok(stayed.events.filter((e) => e.label === "Hatefog").length > fog.length, "longer for a target that stays all 3s");
+test("Malignance: the target walks out of Hatefog unless it's held there, and the next zone waits 3s from the last", () => {
+  const ticks = (champion: string, combo: string, options?: Record<string, number>) =>
+    simulate(data, { champion, level: 18, items: ["Malignance"], combo, options, target: dummy })
+      .events.filter((e) => e.label === "Hatefog")
+      .map((e) => e.time);
+  // The ticks of each zone, 0.25s apart.
+  const zones = (times: number[]) => times.reduce<number[][]>((z, t) => (z.length && t - z.at(-1)!.at(-1)! < 0.3 ? (z.at(-1)!.push(t), z) : [...z, [t]]), []);
+  const value = (champion: string, expr: string, slot: "P" | "R") => new Sim(data, { champion, level: 18, combo: [] }).evalExpr(expr, { slot });
+
+  // Free to move, it's out 1.5s (the default) after the zone appeared, however many hits of the
+  // ultimate follow: Tibbers on it for 10s makes a zone every 3s, each ticking for 1.5s.
+  const free = zones(ticks("Annie", "R{10s}", { pyromania: 0 }));
+  assert.deepEqual(
+    free.map((z) => z.length),
+    [6, 6, 6, 6],
+  );
+  for (let i = 1; i < free.length; i++) near2(free[i][0] - free[i - 1][0], 3);
+  // Stunned as Tibbers lands, it's out that much later; suppressed by Malzahar's R, whose hits
+  // refresh the zone past its 3s, after the suppression.
+  assert.equal(zones(ticks("Annie", "R{10s}"))[0].length, 6 + value("Annie", "P.calc.StunDuration", "P") / 0.25);
+  const held = zones(ticks("Malzahar", "R"));
+  assert.deepEqual(
+    held.map((z) => z.length),
+    [(value("Malzahar", "R.dv.CCDuration", "R") + 1.5) / 0.25],
+  );
+  assert.ok(held[0].at(-1)! - held[0][0] > 3, "refreshed");
+  // The option: a target that takes all 3s to leave is in each zone to its end, one that's out at once in none.
+  assert.deepEqual(
+    zones(ticks("Annie", "R{10s}", { pyromania: 0, "malignance.stay": 3 })).map((z) => z.length),
+    [12, 12, 12, 12],
+  );
+  assert.deepEqual(ticks("Annie", "R{10s}", { pyromania: 0, "malignance.stay": 0 }), []);
+});
+
+test("Yunara's Arc of Ruin is ultimate damage, and ultimate haste shortens its cooldown (wiki)", () => {
+  const yunara = (combo: string, extra: Partial<Scenario> = {}) => simulate(data, { champion: "Yunara", level: 16, combo, target: dummy, ...extra });
+  const fog = (combo: string) => yunara(combo, { items: ["Malignance"] }).events.filter((e) => e.label === "Hatefog").length;
+  // Malignance's Hatefog: under Arc of Ruin's target, not Arc of Judgment's.
+  assert.equal(fog("R W"), 6);
+  assert.equal(fog("W"), 0);
+  // Axiom Arcanist amps it, as area damage.
+  const amps = (combo: string) =>
+    yunara(combo, { runes: ["Axiom Arcanist"] })
+      .events.filter((e) => /^Arc of/.test(e.label))
+      .map((e) => e.amps.map((a) => a.source));
+  assert.deepEqual(amps("R W"), [["Axiom Arcanist"]]);
+  assert.ok(amps("W").every((a) => !a.length));
+  // Malignance's 20 ultimate haste is Arc of Ruin's, on top of its 15 ability haste; not Arc of Judgment's.
+  const again = (combo: string) => {
+    const t = yunara(combo, { items: ["Malignance"] }).timeline;
+    return t.at(-1)!.start - t.at(-2)!.start;
+  };
+  near2(again("R W W"), 10 / 1.35);
+  near2(again("W W"), 10 / 1.15);
 });
 
 test("Spear of Shojin: innate damage grants no stacks; empowered attacks (Garen Q) are amplified", () => {

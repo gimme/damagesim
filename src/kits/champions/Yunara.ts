@@ -24,6 +24,7 @@ const kit: ChampionKit = {
   notes: [
     "Cultivation of Spirit: the passive on-hit always applies; the active (5s) adds attack speed and a second on-hit. Unleash stacks (4 champion attacks) are not tracked — cast Q when you would have them.",
     "Transcendent State (R) keeps the Q active for its duration (no need to cast Q); while it lasts, W casts Arc of Ruin and E Untouchable Shadow.",
+    "Arc of Ruin is the ultimate's (wiki): its damage is ultimate damage for Malignance's Hatefog and Axiom Arcanist, and ultimate haste shortens its cooldown. Casting it isn't casting the ultimate.",
     "Entering Transcendent State resets the attack timer, as Q's cast does, unless Q was already active; and as it's entered and as it ends, W's remaining cooldown is cut by R.dv.RW_CDR and E's is reset.",
     "Vow of the First Lands amps Shadowflame's crits (below 40% health) of her magic damage, W and Q's on-hits included, and its own bonus damage again (a bug the wiki notes); the results show it as the passive's.",
     "Arc of Judgment: the impact, then 15% of it every 0.25s while the bead lingers on the target (wiki). On an enemy the bead slows to 150 units/s and keeps going to the end of its range, where it lingers 1s, so how long it stays on the target is up to how the target moves: the step's seconds (W{2s}), up to 8.5s. The default, 1.5s (6 ticks), is about a champion standing in its path. A second impact when the bead runs into the target again is not modeled.",
@@ -110,6 +111,9 @@ const kit: ChampionKit = {
           icon: "YunaraW2",
           when: "buff.yunaraR",
           note: "Cast as W in Transcendent State.",
+          // Wiki: its damage is ultimate damage for Malignance's Hatefog and Axiom Arcanist, and what
+          // reduces the ultimate's cooldown reduces its own; it isn't a cast of the ultimate.
+          ultimate: true,
           // Its own cast time, 0.6s down to 0.45s with bonus attack speed (data); the beam hits as it ends (wiki).
           castTime:
             "dv.Cast_Time_Base_Empowered - (dv.Cast_Time_Base_Empowered - dv.Cast_Time_Min_Empowered) * min(1, bonusAs * 100 / dv.Cast_Time_Attack_Speed_Cap_Empowered)",

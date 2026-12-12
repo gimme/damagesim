@@ -437,6 +437,9 @@ long the pet is on the target (`Q{10s}`). Document the default.
   expression for all of them (Aurora R), or per slot, `{ E: 0.5 }` (Fizz Q). Hooks call
   `sim.lockCasts(['Q', 'E'], until)` (Renekton after his empowered W attack).
 * `cooldown`: base cooldown expression when the data's is missing/wrong; `notUltimate: true` for an R that isn't one (Udyr).
+* `ultimate: true` on a variant that is the ultimate's ability though another slot casts it (Yunara's
+  Arc of Ruin): its damage is ultimate damage (Malignance, Axiom Arcanist) and ultimate haste
+  shortens its cooldown, but casting it isn't casting the ultimate.
 * `buff` may be an array (several buffs per cast).
 * `followUpCrits: true`: the cast sets off a hit that can crit outside its components (a hook's;
   Viego R's second strike), so crit marks (`R!`, the web's crit buttons) apply to it.

@@ -2,7 +2,19 @@
 // research notes in docs/research/runes.md (trigger rules, damage types, stacking).
 
 import type { RuneData } from "./data-types.ts";
-import { DISTANCE, IN_COMBAT, optStacks, pct, SELF_HP, selfHp, startStacks, type DamageInstance, type Effect, type SetupCtx } from "./effects.ts";
+import {
+  DISTANCE,
+  IN_COMBAT,
+  isUltimateDamage,
+  optStacks,
+  pct,
+  SELF_HP,
+  selfHp,
+  startStacks,
+  type DamageInstance,
+  type Effect,
+  type SetupCtx,
+} from "./effects.ts";
 import type { Sim } from "./sim.ts";
 import { GAME, type StatMods } from "./stats.ts";
 import { ITEM_STAT_TYPES } from "./items.ts";
@@ -735,7 +747,7 @@ const RUNES: Record<number, Factory> = {
     base(rune, {
       description: "Ultimate damage +12% (+8% if the ultimate damage is area).",
       beforeDamage(sim, inst) {
-        if (inst.flags.slot !== "R" || inst.flags.kind !== "ability" || inst.flags.unamplified) return;
+        if (!isUltimateDamage(inst) || inst.flags.unamplified) return;
         inst.amps.push({ id: `rune:${rune.id}`, source: rune.name, value: inst.flags.aoe ? rune.values.AOEAmp : rune.values.DamageAmp, kind: "dealt" });
       },
     }),

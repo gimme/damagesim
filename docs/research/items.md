@@ -265,9 +265,11 @@ Madness works exactly like Suffering:
 - **Zone size:** radius 250 + 2^(damage/100), capped at 550 (`AOESize` 250, `MaxRadius` 550). Lasts `GroundDuration` 3 s.
 - **Damage:** enemies in the zone take calc `{8e8f7a34}` = 0.25 × (`BaseDamage` 60 + `APRatio` 0.05 × AP) magic damage **every 0.25 s**, which is 15 + 1.25% AP per tick and 180 + 15% AP over 3 s. The first tick hits immediately.
 - **MR reduction:** `MagicResistanceShred` 10 flat while cursed. The first ultimate hit gets no benefit from it.
-- **Limits:** 3 s cooldown per target. A target can only be cursed by one zone at a time.
+- **Limits:** a zone can be created against the same target once every 3 s, counted from when the last one spawned. A target can only be cursed by one zone at a time.
+- **Refresh:** ultimate damage to a target that is still inside its zone refreshes the zone's 3 s instead of creating one. A target that has walked out gets nothing until the 3 s are over, then a new zone under it.
+- **In the simulator:** the target walks out `malignance.stay` seconds (default 1.5) after the zone appears, not counting time it is immobilized. Zone size is not modeled.
 - **Tags:** proc, periodic, AoE; not blocked by spell shields.
-- Many ultimates cannot trigger it; the wiki page has the per-champion list.
+- Many ultimates cannot trigger it; the wiki page has the per-champion list. Yunara's Arc of Ruin (her W in Transcendent State) counts as ultimate damage for it and for Axiom Arcanist, and ultimate haste shortens its cooldown.
 
 #### Rabadon's Deathcap (3089), H
 - `APAmp` 0.30: total AP × 1.30.
