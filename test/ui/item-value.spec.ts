@@ -426,8 +426,8 @@ test("in DPS: ranked by what an item adds per second, its attack speed's time sa
   );
 });
 
-// Liandry's Torment burns for seconds after Ahri's combo: more damage, over far longer.
-test("in DPS: an item whose damage lasts longer takes DPS away, its bar struck out for it", async ({ ui }) => {
+// Liandry's Torment burns for seconds after Ahri's combo: more damage, landing long after her last cast.
+test("in DPS: a burn adds its damage and no time; with the duration to the last damage it takes DPS away, its bar struck out for it", async ({ ui }) => {
   const { step } = ui;
   const { card, rows, damage, bars, caption } = parts(ui);
   const current = async () => (await attrs(rows, "aria-current")).indexOf("true");
@@ -441,8 +441,18 @@ test("in DPS: an item whose damage lasts longer takes DPS away, its bar struck o
     },
   );
   await step(
-    "DPS: it takes some away, its bar struck from its number left of the zero line to what its damage adds right of it",
+    "DPS: the duration counts to the last cast, so it adds DPS too, nothing struck out",
     () => card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "DPS" }).click(),
+    async () => {
+      const i = await current();
+      expect((await damage())[i]).toBeGreaterThan(0);
+      await expect(rows.nth(i).locator(".iv-lost")).toHaveCount(0);
+      await expect(card.locator(".iv-zero")).toHaveCount(0);
+    },
+  );
+  await step(
+    "the Duration setting off, to the last damage: it takes DPS away, its bar struck from its number left of the zero line to what its damage adds right of it",
+    () => ui.card("Settings").getByRole("checkbox", { name: "Duration counts to the last cast" }).uncheck(),
     async () => {
       const i = await current();
       expect((await damage())[i]).toBeLessThan(0);
@@ -461,17 +471,6 @@ test("in DPS: an item whose damage lasts longer takes DPS away, its bar struck o
         .locator(".iv-track")
         .hover(),
     () => expect(ui.tooltip.locator(".tt-row", { hasText: /^\d\.\d\ds longer/ }).locator("strong")).toHaveText(/^−\d+$/),
-  );
-  await step("the pointer away", () => ui.unhover());
-  await step(
-    "the DPS setting, up to the last cast: its burn adds its damage and no time, so it adds DPS, nothing struck out",
-    () => ui.card("Settings").getByRole("checkbox", { name: "DPS up to the last cast, not the last damage" }).check(),
-    async () => {
-      const i = await current();
-      expect((await damage())[i]).toBeGreaterThan(0);
-      await expect(rows.nth(i).locator(".iv-lost")).toHaveCount(0);
-      await expect(card.locator(".iv-zero")).toHaveCount(0);
-    },
   );
 });
 
@@ -751,11 +750,8 @@ test("an item that adds some and takes away more: its bar across the zero line",
     },
   );
   await step(
-    "in DPS, up to the last cast: what it takes away is still struck out, across the zero line",
-    async () => {
-      await card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "DPS" }).click();
-      await ui.card("Settings").getByRole("checkbox", { name: "DPS up to the last cast, not the last damage" }).check();
-    },
+    "in DPS: what it takes away is still struck out, across the zero line",
+    () => card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "DPS" }).click(),
     async () => {
       const i = (await attrs(rows, "aria-current")).indexOf("true");
       expect((await damage())[i]).toBeLessThan(0);

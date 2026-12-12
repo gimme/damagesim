@@ -57,7 +57,7 @@ export interface UIState {
   combo: string;
   target: TargetState;
   /** The simulator's, and questBoots: whether the shop and Item value offer the mid lane role quest's tier 3 boots. */
-  settings: Required<Pick<SimSettings, "finishDots" | "executes" | "castDps">> & { questBoots: boolean; components: boolean };
+  settings: Required<Pick<SimSettings, "finishDots" | "executes" | "castDuration">> & { questBoots: boolean; components: boolean };
   /** Items left out of Item value's ranking. */
   excluded: number[];
   /** How many items Item value ranks for the build: 1, the next item (or one in place of a slot's), or the best sets of this many to buy together for its empty slots and in place of its items to upgrade (room). */
@@ -80,7 +80,7 @@ export const RESET_STATE: UIState = {
   options: {},
   combo: "",
   target: { mode: "squishy", levelDiff: 0, hpPercent: 100, damageReduction: 0 },
-  settings: { finishDots: true, executes: true, castDps: false, questBoots: false, components: false },
+  settings: { finishDots: true, executes: true, castDuration: true, questBoots: false, components: false },
   excluded: [],
   next: 1,
   replace: null,
@@ -110,7 +110,7 @@ export function toScenario(data: GameData, s: UIState): Scenario {
     options: s.options,
     combo: s.combo,
     target: toTargetSpec(s.target),
-    settings: { finishDots: s.settings.finishDots, executes: s.settings.executes, castDps: s.settings.castDps },
+    settings: { finishDots: s.settings.finishDots, executes: s.settings.executes, castDuration: s.settings.castDuration },
   };
 }
 
@@ -510,7 +510,7 @@ const target: Codec<TargetState> = (() => {
 })();
 
 const settings = fields<UIState["settings"]>(
-  { finishDots: [1, bool], executes: [2, bool], questBoots: [3, bool], components: [4, bool], castDps: [5, bool] },
+  { finishDots: [1, bool], executes: [2, bool], questBoots: [3, bool], components: [4, bool], castDuration: [5, bool] },
   RESET_STATE.settings,
 );
 

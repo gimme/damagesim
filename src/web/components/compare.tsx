@@ -137,8 +137,7 @@ export function Compared({
     ["Total damage", (r) => r.totalDamage, 0, ""],
     ["Of its health", (r) => r.percentOfHp * 100, 1, "%"],
     ["Kill at", (r) => (r.killed ? r.killTime : undefined), 2, "s"],
-    // The seconds the DPS is over: to the last damage, or with its setting to the last cast.
-    state.settings.castDps ? ["Cast time", (r) => r.comboTime, 2, "s"] : ["Duration", (r) => r.duration, 2, "s"],
+    ["Duration", (r) => r.duration, 2, "s"],
     ["DPS", (r) => r.dps, 0, ""],
     ["Gold", (r) => r.gold, 0, ""],
   ];

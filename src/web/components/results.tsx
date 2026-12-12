@@ -62,10 +62,9 @@ export function Summary({ r, tabs, state }: { r: SimResult; tabs: Tabs; state: U
           <div className="value">{(r.percentOfHp * 100).toFixed(1)}%</div>
         </div>
         <div className="stat-tile">
-          {/* The seconds the DPS is over: to the last damage, or with its setting to the last cast */}
-          <div className="label">{state.settings.castDps ? "Cast time" : "Duration"} · DPS</div>
+          <div className="label">Duration · DPS</div>
           <div className="value">
-            {(state.settings.castDps ? r.comboTime : r.duration).toFixed(2)}s · {fmt(r.dps)}
+            {r.duration.toFixed(2)}s · {fmt(r.dps)}
           </div>
         </div>
         {r.killed && (

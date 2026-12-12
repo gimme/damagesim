@@ -270,7 +270,8 @@ function observe(source: string, label: string, run: (p: Probe, withEffect: bool
       hits: r.events.filter((e) => e.source === source),
       amped: r.events.filter((e) => e.source !== source && e.amps.some((a) => a.source.startsWith(label))).length,
       delta: r.totalDamage - base.totalDamage,
-      dt: r.duration - base.duration,
+      // To the last damage: an effect that only lands something later still shows.
+      dt: (r.events.at(-1)?.time ?? 0) - (base.events.at(-1)?.time ?? 0),
       stats: statDiff(r.stats, base.stats),
     });
   }

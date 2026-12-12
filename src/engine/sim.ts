@@ -83,10 +83,10 @@ export interface SimSettings {
   executes?: boolean;
   /** Wait for an ability's cooldown when it's used again (default true); otherwise cast anyway. */
   waitForCooldowns?: boolean;
-  /** DPS is the damage over the seconds the combo's actions take (comboTime), not those to the last
-   *  damage (duration): what lands after the last cast, a burn's ticks or a hit on its way, adds its
-   *  damage and no time (default false). */
-  castDps?: boolean;
+  /** The duration, which DPS is over, ends with the combo's last action (default true): what lands
+   *  after it, a burn's ticks or a hit on its way, adds its damage and no time. Off, it ends with the
+   *  last damage. */
+  castDuration?: boolean;
 }
 
 export interface Scenario {
@@ -209,7 +209,8 @@ export interface SimResult {
   timeline: { step: string; start: number; end: number; note?: string; index?: number; variant?: string; icon?: string }[];
   /** What each ability key casts before each step (`keyCasts[k]`: before step k), and after the last. */
   keyCasts: KeyCasts[];
-  /** Seconds from first action to last damage. */
+  /** Seconds the combo lasts, which dps is over: those its actions take (comboTime), or with
+   *  settings.castDuration off those from the first action to the last damage. */
   duration: number;
   /** Seconds the combo's actions take (cast/attack windups). */
   comboTime: number;
@@ -220,11 +221,9 @@ export interface SimResult {
   executeLines: ExecuteLine[];
   /** Fraction of the target's starting HP removed (can exceed 1). */
   percentOfHp: number;
-  /** Damage per second: the total damage over dpsTime. */
+  /** Damage per second: the total damage over the duration, or over a second where that's none (the
+   *  damage all at once). */
   dps: number;
-  /** The seconds dps is over: duration, or with settings.castDps comboTime; a second where that's
-   *  none (the damage all at once). */
-  dpsTime: number;
   warnings: string[];
   notes: string[];
 }
@@ -399,7 +398,7 @@ export class Sim {
       finishDots: scenario.settings?.finishDots ?? true,
       executes: scenario.settings?.executes ?? true,
       waitForCooldowns: scenario.settings?.waitForCooldowns ?? true,
-      castDps: scenario.settings?.castDps ?? false,
+      castDuration: scenario.settings?.castDuration ?? true,
     };
     this.runes = (scenario.runes ?? []).map((q) => findRune(data, q));
     for (const p of runePageProblems(data, this.runes)) this.warn(p);
@@ -2990,7 +2989,7 @@ export class Sim {
       s.type[e.type] = (s.type[e.type] ?? 0) + final;
     }
     const lastDamage = this.events.length ? this.events[this.events.length - 1].time : 0;
-    const dpsTime = (this.settings.castDps ? comboEnd : lastDamage) || 1;
+    const duration = this.settings.castDuration ? comboEnd : lastDamage;
     const st = initialStats;
     const effArmor = effectiveResist(
       { base: this.target.baseArmor, bonus: this.target.bonusArmor },
@@ -3042,14 +3041,13 @@ export class Sim {
       events: this.events,
       timeline,
       keyCasts,
-      duration: lastDamage,
+      duration,
       comboTime: comboEnd,
       killed: this.target.killTime !== undefined,
       ...(this.target.killTime !== undefined ? { killTime: this.target.killTime } : {}),
       executeLines: [...this.executeLines.values()],
       percentOfHp: total / startHp,
-      dps: total / dpsTime,
-      dpsTime,
+      dps: duration > 0 ? total / duration : total,
       warnings: this.warnings,
       notes: [...this.notes],
     };

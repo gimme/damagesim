@@ -18,10 +18,14 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
           Executes kill below their health line
           <input type="checkbox" checked={st.executes} onChange={(e) => upd({ executes: e.target.checked })} />
         </label>
-        {/* What a second of DPS is, wherever it's shown: the Result card, the builds compared, Item value */}
-        <label className="row small" style={{ justifyContent: "space-between" }}>
-          DPS up to the last cast, not the last damage
-          <input type="checkbox" checked={st.castDps} onChange={(e) => upd({ castDps: e.target.checked })} />
+        {/* What the duration is, and so what DPS is over, wherever they're shown: the Result card, the builds compared, Item value */}
+        <label
+          className="row small"
+          style={{ justifyContent: "space-between" }}
+          title="DPS is the damage over the duration. All the damage is counted either way: unchecked, the duration counts to the last of it landing (a burn's last tick, a hit on its way)."
+        >
+          Duration counts to the last cast
+          <input type="checkbox" checked={st.castDuration} onChange={(e) => upd({ castDuration: e.target.checked })} />
         </label>
         <label className="row small" style={{ justifyContent: "space-between" }}>
           Tier 3 boots (mid lane quest)

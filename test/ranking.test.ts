@@ -55,15 +55,17 @@ test("a job's progress, a slice at a time, then its result", async () => {
   const r = await items;
   assert.ok("result" in r);
   assert.deepEqual(r.result, rankItems(data, base, { candidates, limit: Infinity }));
-  // Sets by DPS, as the search for them has them: others than by damage, with a burn among the candidates.
+  // Sets by DPS, as the search for them has them: others than by damage, with a burn among the candidates
+  // and the duration to the last damage, which it makes longer.
+  const late = { ...base, settings: { castDuration: false } };
   const burning = [...candidates, 6653];
   const fits = (b: unknown[]) => b.length <= 6;
   const byDps = settled(1);
-  send({ lane: 1, id: 3, job: { ...sets, candidates: burning, metric: "dps" } });
+  send({ lane: 1, id: 3, job: { ...sets, base: late, candidates: burning, metric: "dps" } });
   const d = await byDps;
   assert.ok("result" in d);
-  assert.deepEqual(d.result, rankItemSets(data, base, { size: 2, candidates: burning, metric: "dps", fits }));
-  assert.notDeepEqual(d.result, rankItemSets(data, base, { size: 2, candidates: burning, fits }));
+  assert.deepEqual(d.result, rankItemSets(data, late, { size: 2, candidates: burning, metric: "dps", fits }));
+  assert.notDeepEqual(d.result, rankItemSets(data, late, { size: 2, candidates: burning, fits }));
 });
 
 test("a lane's new job stops the one before, which never answers; a null job stops it", async () => {

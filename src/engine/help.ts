@@ -27,7 +27,7 @@ export const SCENARIO_HELP = `Scenario JSON (all fields except champion and comb
     "finishDots": true,               // keep simulating burns/bleeds after the last step (else they stop 3s after it)
     "executes": true,                 // executes kill below their health line (else they deal nothing)
     "waitForCooldowns": true,         // repeated abilities wait for their cooldown
-    "castDps": false                  // dps over the seconds the combo's actions take, not until the last damage
+    "castDuration": true              // the duration, which dps is over, ends with the last action (else with the last damage)
   }
 }
 

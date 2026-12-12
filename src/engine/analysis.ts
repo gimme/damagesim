@@ -23,8 +23,6 @@ export interface Summary {
   killTime?: number;
   duration: number;
   dps: number;
-  /** The seconds dps is over (SimResult.dpsTime). */
-  dpsTime: number;
   gold: number;
   items: string[];
   byType: SimResult["byType"];
@@ -42,7 +40,6 @@ export function summarize(r: SimResult, label: string): Summary {
     ...(r.killTime !== undefined ? { killTime: round(r.killTime, 3) } : {}),
     duration: round(r.duration, 3),
     dps: round(r.dps),
-    dpsTime: round(r.dpsTime, 3),
     gold: r.gold,
     items: r.items.map((i) => i.name),
     byType: { physical: round(r.byType.physical), magic: round(r.byType.magic), true: round(r.byType.true) },
@@ -163,18 +160,18 @@ export function rankItems(
     metric,
     base: summarize(baseRes, "current build"),
     items: rows.slice(0, opts.limit ?? 25),
-    note: "gold is what the item costs: its price, less that of the build's items it's built from, which it replaces (replaces lists them). gainPerGold is damage gained per 1000 of that gold. The gain is baseDamage + itemDamage + procDamage + lostDamage: baseDamage its stats making your other hits deal more; itemDamage what the item deals itself; procDamage hits of your other damage that land only with it (procs lists them, e.g. Electrocute); lostDamage (negative) what it takes away from your other damage (lost lists it, e.g. a proc it makes land later). adaptive is your adaptive force's type with the item, where it turns it. dpsGain is the damage per second gained, dpsGainPerGold per 1000 of the gold: dps is the damage over dpsTime, the seconds from the first action to the last damage, so an item adds to it by adding damage and by making the combo shorter (attack speed, ability haste), and takes from it where its damage lasts longer (a burn's last tick); with settings.castDps, the seconds the combo's actions take, which what lands after them doesn't make longer.",
+    note: "gold is what the item costs: its price, less that of the build's items it's built from, which it replaces (replaces lists them). gainPerGold is damage gained per 1000 of that gold. The gain is baseDamage + itemDamage + procDamage + lostDamage: baseDamage its stats making your other hits deal more; itemDamage what the item deals itself; procDamage hits of your other damage that land only with it (procs lists them, e.g. Electrocute); lostDamage (negative) what it takes away from your other damage (lost lists it, e.g. a proc it makes land later). adaptive is your adaptive force's type with the item, where it turns it. dpsGain is the damage per second gained, dpsGainPerGold per 1000 of the gold: dps is the damage over duration, the seconds the combo's actions take, so an item adds to it by adding damage and by making the combo shorter (attack speed, ability haste); with settings.castDuration off, the seconds from the first action to the last damage, so an item takes from it where its damage lasts longer (a burn's last tick).",
   };
 }
 
-/** A build's damage per second beside the base's: the seconds it's over, and what it gains of it, in all and per 1000 of `gold`. */
+/** A build's damage per second beside the base's: its duration, which that's over, and what it gains of it, in all and per 1000 of `gold`. */
 function perSecond(baseRes: SimResult, r: SimResult, gold: number) {
   const gain = r.dps - baseRes.dps;
   return {
-    /** The seconds its dps is over (SimResult.dpsTime): to the last damage, or with settings.castDps those the combo's actions take. */
-    dpsTime: round(r.dpsTime, 3),
+    /** Seconds the combo lasts with it (SimResult.duration): those its actions take, or with settings.castDuration off those to the last damage. */
+    duration: round(r.duration, 3),
     dps: round(r.dps),
-    /** Damage per second gained: by more damage, and by the same in less time; negative where it's over more. */
+    /** Damage per second gained: by more damage, and by the same in less time; negative where it lasts longer. */
     dpsGain: round(gain, 2),
     /** Damage per second gained per 1000 of the gold. */
     dpsGainPerGold: round(gold > 0 ? (gain / gold) * 1000 : 0, 2),
@@ -538,8 +535,8 @@ export interface ItemSet extends GainParts {
   gain: number;
   /** Damage gained per 1000 of the gold. */
   gainPerGold: number;
-  /** The seconds its dps is over (SimResult.dpsTime). */
-  dpsTime: number;
+  /** Seconds the combo lasts with them (SimResult.duration). */
+  duration: number;
   dps: number;
   /** Damage per second gained, and per 1000 of the gold. */
   dpsGain: number;
@@ -659,9 +656,9 @@ const LIST_SWAPS = 5;
  *
  * With `metric` "dps" the same search is for damage per second: what a set adds, alone or to another,
  * is what it adds to that, in all and per gold, so an item that only makes the combo shorter (attack
- * speed, ability haste) adds, and one whose damage lasts longer than it's worth (a burn) doesn't,
- * unless it's over the combo's actions alone (settings.castDps). The sets kept for a type's damage
- * are still those adding the most of it. The numbers above are damage's.
+ * speed, ability haste) adds; and where the duration ends with the last damage (settings.castDuration
+ * off), one whose damage lasts longer than it's worth (a burn) doesn't. The sets kept for a type's
+ * damage are still those adding the most of it. The numbers above are damage's.
  */
 export function* searchItemSets(
   data: GameData,

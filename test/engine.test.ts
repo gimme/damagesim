@@ -711,15 +711,15 @@ test("rank items: a candidate's active in the combo is used with it, though the 
   near(used.gain, without.gain + used.itemDamage, 0.2);
 });
 
-test("rank items: what an item adds per second, by more damage and by the same sooner; less, where its damage lasts longer", () => {
+test("rank items: what an item adds per second, by more damage and by the same sooner", () => {
   const base = { champion: "Jinx", level: 11, items: ["Berserker's Greaves", "Kraken Slayer"], combo: "AA*3 W AA*4", target: { preset: "squishy" as const } };
   const was = simulate(data, base);
   const res = rankItems(data, base, { candidates: ["Infinity Edge", "Yun Tal Wildarrows"], metric: "dps" });
-  // Its numbers, as simulate has them: the damage over the seconds from the first action to the last damage.
+  // Its numbers, as simulate has them: the damage over the seconds the combo's actions take.
   for (const row of res.items) {
     const r = simulate(data, { ...base, items: [...base.items, row.item] });
-    near(row.dpsTime, r.duration, 0.001);
-    near(row.dps, r.totalDamage / r.duration, 0.1);
+    near(row.duration, r.comboTime, 0.001);
+    near(row.dps, r.totalDamage / r.comboTime, 0.1);
     near(row.dpsGain, r.dps - was.dps);
     near(row.dpsGainPerGold, ((r.dps - was.dps) / row.gold) * 1000);
   }
@@ -730,60 +730,48 @@ test("rank items: what an item adds per second, by more damage and by the same s
   );
   const [arrows, edge] = res.items;
   assert.ok(arrows.gain < edge.gain && arrows.dpsGain > edge.dpsGain);
-  assert.equal(edge.dpsTime, res.base.dpsTime);
-  assert.ok(arrows.dpsTime < res.base.dpsTime - 0.5);
+  assert.equal(edge.duration, res.base.duration);
+  assert.ok(arrows.duration < res.base.duration - 0.5);
   // Infinity Edge's is its damage over the combo's seconds; Yun Tal Wildarrows' has the build's own damage sooner too.
-  near(edge.dpsGain, edge.gain / edge.dpsTime, 0.1);
-  near(arrows.dpsGain, arrows.gain / arrows.dpsTime + was.totalDamage * (1 / arrows.dpsTime - 1 / was.dpsTime), 0.1);
-  assert.ok(arrows.dpsGain > arrows.gain / arrows.dpsTime + 30);
-  // A burn adds damage long after the combo: more of it, and less per second.
-  const ahri = { champion: "Ahri", level: 11, items: ["Luden's Echo", "Sorcerer's Shoes"], combo: "E Q W R AA R", target: { preset: "squishy" as const } };
-  const ranked = rankItems(data, ahri, { candidates: ["Liandry's Torment"] });
-  const [torment] = ranked.items;
-  assert.ok(torment.gain > 100 && torment.dpsGain < -100 && torment.dpsGainPerGold < 0);
-  assert.ok(torment.dpsTime > ranked.base.dpsTime + 2);
+  near(edge.dpsGain, edge.gain / edge.duration, 0.1);
+  near(arrows.dpsGain, arrows.gain / arrows.duration + was.totalDamage * (1 / arrows.duration - 1 / was.duration), 0.1);
+  assert.ok(arrows.dpsGain > arrows.gain / arrows.duration + 30);
 });
 
-test("settings.castDps: DPS over the seconds the combo's actions take; what lands after them adds its damage and no time", () => {
+test("settings.castDuration: the duration, which DPS is over, ends with the combo's last action, what lands after it adding damage and no time; off, with the last damage", () => {
   const ahri = { champion: "Ahri", level: 11, items: ["Luden's Echo", "Sorcerer's Shoes"], combo: "E Q W R AA R", target: { preset: "squishy" as const } };
-  const cast = { ...ahri, settings: { castDps: true } };
-  const [was, r] = [simulate(data, ahri), simulate(data, cast)];
+  const toDamage = { ...ahri, settings: { castDuration: false } };
+  const [r, was] = [simulate(data, ahri), simulate(data, toDamage)];
   // The same combo either way, its last hit landing well after its last cast.
   assert.equal(r.totalDamage, was.totalDamage);
-  assert.equal(r.duration, was.duration);
-  assert.ok(was.duration > was.comboTime + 0.5);
-  assert.equal(was.dpsTime, was.duration);
-  near(was.dps, was.totalDamage / was.duration, 1e-9);
-  assert.equal(r.dpsTime, r.comboTime);
+  assert.equal(r.comboTime, was.comboTime);
+  assert.equal(r.duration, r.comboTime);
   near(r.dps, r.totalDamage / r.comboTime, 1e-9);
-  // Liandry's Torment burns on after the combo and Stormsurge's Squall strikes late: to the last damage they add
-  // time, to the last cast only their damage.
+  assert.equal(was.duration, was.events.at(-1)!.time);
+  assert.ok(was.duration > was.comboTime + 0.5);
+  near(was.dps, was.totalDamage / was.duration, 1e-9);
+  // Liandry's Torment burns on after the combo and Stormsurge's Squall strikes late: they add their damage, all of
+  // it, and to the last cast no time; to the last damage, time too, for less per second than their damage over it.
   for (const item of ["Liandry's Torment", "Stormsurge"]) {
     const [row] = rankItems(data, ahri, { candidates: [item] }).items;
-    const [byCast] = rankItems(data, cast, { candidates: [item] }).items;
+    const [late] = rankItems(data, toDamage, { candidates: [item] }).items;
     assert.ok(row.gain > 100, item);
-    assert.ok(row.dpsTime > was.duration + 0.2, item);
-    assert.ok(row.dpsGain < row.gain / row.dpsTime - 20, item);
-    assert.equal(byCast.gain, row.gain, item);
-    near(byCast.dpsTime, r.comboTime, 0.001);
-    near(byCast.dpsGain, byCast.gain / r.comboTime, 0.1);
+    assert.equal(late.gain, row.gain, item);
+    near(row.duration, r.comboTime, 0.001);
+    near(row.dpsGain, row.gain / r.comboTime, 0.1);
+    assert.ok(late.duration > was.duration + 0.2, item);
+    assert.ok(late.dpsGain < late.gain / late.duration - 20, item);
   }
-  // The combo itself made shorter still counts, and the sets by DPS follow: Yun Tal Wildarrows' attack speed.
-  const jinx = { champion: "Jinx", level: 11, items: ["Berserker's Greaves", "Kraken Slayer"], combo: "AA*3 W AA*4", target: { preset: "squishy" as const } };
-  const quick = { ...jinx, settings: { castDps: true } };
-  const base = simulate(data, quick);
-  const [arrows] = rankItems(data, quick, { candidates: ["Yun Tal Wildarrows"] }).items;
-  assert.ok(arrows.dpsTime < base.comboTime - 0.5);
-  near(arrows.dpsGain, arrows.gain / arrows.dpsTime + base.totalDamage * (1 / arrows.dpsTime - 1 / base.comboTime), 0.1);
-  const pair = rankItemSets(data, quick, { size: 2, candidates: ["Yun Tal Wildarrows", "Infinity Edge", "Liandry's Torment", "The Collector"], metric: "dps" })
-    .sets[0];
-  const both = simulate(data, { ...quick, items: [...jinx.items, ...pair.items.map((x) => x.id)] });
-  near(pair.dpsGain, both.totalDamage / both.comboTime - base.dps);
-  // Nothing cast, Ignite alone: over a second, as damage all at once is.
-  const ignite = simulate(data, { ...cast, combo: "ignite" });
-  assert.equal(ignite.comboTime, 0);
-  assert.equal(ignite.dpsTime, 1);
+  // The burn, seconds long: to the last damage, less per second than without it.
+  const [torment] = rankItems(data, toDamage, { candidates: ["Liandry's Torment"] }).items;
+  assert.ok(torment.duration > was.duration + 2 && torment.dpsGain < -100 && torment.dpsGainPerGold < 0);
+  // Nothing cast, Ignite alone: no duration, and its DPS over a second, as damage all at once is; to the last damage, over its burn.
+  const ignite = simulate(data, { ...ahri, combo: "ignite" });
+  assert.equal(ignite.duration, 0);
   assert.equal(ignite.dps, ignite.totalDamage);
+  const burnt = simulate(data, { ...toDamage, combo: "ignite" });
+  assert.ok(burnt.duration > 4);
+  near(burnt.dps, burnt.totalDamage / burnt.duration, 1e-9);
 });
 
 test("item sets: the best by damage and per gold of every set of the candidates", () => {
@@ -885,12 +873,14 @@ test("item sets by DPS: the best in all and per gold of every set of the candida
   near(top.dpsGain, r.dps - was.dps);
   near(top.dpsGainPerGold, ((r.dps - was.dps) / top.gold) * 1000);
   near(top.gain, r.totalDamage - was.totalDamage, 0.1);
-  near(top.dpsTime, r.duration, 0.001);
-  // The search by damage has another best set, slower and of more damage; neither has a burn that only makes the combo longer.
+  near(top.duration, r.duration, 0.001);
+  // The search by damage has another best set, slower and of more damage.
   const byDamage = rankItemSets(data, base, { size: 3, candidates }).sets[0];
   assert.notEqual(keyOf(byDamage), keyOf(top));
-  assert.ok(byDamage.gain > top.gain && byDamage.dpsGain < top.dpsGain && byDamage.dpsTime > top.dpsTime);
-  assert.ok(!res.sets.some((s) => s.items.some((x) => x.item === "Liandry's Torment")));
+  assert.ok(byDamage.gain > top.gain && byDamage.dpsGain < top.dpsGain && byDamage.duration > top.duration);
+  // Where the duration ends with the last damage, a burn that mostly makes it longer is in none of the best.
+  const late = rankItemSets(data, { ...base, settings: { castDuration: false } }, { size: 3, candidates, metric: "dps" }).sets;
+  assert.ok(late.length > 0 && !late.some((s) => s.items.some((x) => x.item === "Liandry's Torment")));
 });
 
 test("item sets: an item that adds nothing alone, tried with the best sets until it adds to one: Stormsurge, short of its burst alone", () => {
