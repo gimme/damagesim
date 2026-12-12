@@ -1547,10 +1547,18 @@ table.data .source-name {
 .iv-out:focus-visible .icon {
   box-shadow: 0 0 0 1.5px var(--critical);
 }
-/* A row's bar is its button for the keyboard */
+/* A row's button for the keyboard, in its bar: what it buys is the row's, as a click anywhere on the
+   row does, so its focus shows around the whole row */
 .iv-track > .iv-buy {
   flex: 1 1 auto;
   height: 100%;
+}
+.iv-track > .iv-buy:focus-visible {
+  outline: none;
+}
+.iv-row:has(> .iv-track > .iv-buy:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 /* How far a search for sets has got: a thin bar above the list, in the space under the slots */
 .iv-results {

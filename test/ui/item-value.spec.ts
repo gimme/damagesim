@@ -160,10 +160,17 @@ test("ranking, sorting and buying", async ({ ui }) => {
     },
   );
   await step(
-    "Enter on a row's bar, its button, buys its item",
+    "Tab from a row's icon to its button: the whole row outlined, as a click anywhere on it buys; Enter buys its item",
     async () => {
       top = (await names())[1];
-      await rows.nth(1).getByRole("button", { name: /^Buy / }).focus();
+      await expect(rows.nth(1)).toHaveCSS("outline-style", "none");
+      await rows
+        .nth(1)
+        .getByRole("button", { name: /^Exclude / })
+        .focus();
+      await page.keyboard.press("Tab");
+      await expect(rows.nth(1).getByRole("button", { name: /^Buy / })).toBeFocused();
+      await expect(rows.nth(1)).toHaveCSS("outline-style", "solid");
       await page.keyboard.press("Enter");
     },
     async () => expect((await build())[2]).toBe(top),

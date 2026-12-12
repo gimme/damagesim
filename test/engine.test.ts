@@ -1140,7 +1140,7 @@ test("item sets: an item that adds nothing alone, tried with the best sets until
   assert.ok(threes.every((s) => !names(s).includes("Boots of Swiftness")));
 });
 
-test("item sets: none where no set of as many has each item adding, and how many the largest have: the boots slot's pair, on a target without magic resist", () => {
+test("item sets: none where no set of as many has each item adding, and how many the largest have; filled with the filler instead, where there's one: Boots for the boots slot, on a target without magic resist", () => {
   // A slot and the boots slot: a set of two has a pair of boots. Sorcerer's Shoes add their magic
   // penetration's worth, and nothing on a target with no magic resist, as Boots of Swiftness do on any.
   const base = { champion: "Ahri", level: 11, combo: "E Q W R AA R" };
@@ -1151,11 +1151,27 @@ test("item sets: none where no set of as many has each item adding, and how many
   assert.equal(resisting.most, 2);
   assert.ok(resisting.sets.length > 0);
   assert.ok(resisting.sets.every((s) => names(s).includes("Sorcerer's Shoes")));
-  const bare = rankItemSets(data, { ...base, target: { maxHp: 2000, armor: 0, mr: 0 } }, { size: 2, candidates, fits });
+  const target = { maxHp: 2000, armor: 0, mr: 0 };
+  const bare = rankItemSets(data, { ...base, target }, { size: 2, candidates, fits });
   assert.deepEqual(bare.sets, []);
   assert.equal(bare.most, 1);
-  // Nothing at all adds to a combo of nothing.
-  assert.equal(rankItemSets(data, { ...base, combo: "", target: { preset: "squishy" as const } }, { size: 2, candidates, fits }).most, 0);
+  // With Boots to fill the sets with: each item that adds damage and Boots, for what the item adds
+  // alone and 300 gold more. The largest sets in which each adds are still of one.
+  const filled = rankItemSets(data, { ...base, target }, { size: 2, candidates, fits, filler: "Boots" });
+  const alone = rankItems(data, { ...base, target }, { candidates: ["Rabadon's Deathcap", "Shadowflame"] }).items;
+  assert.deepEqual(
+    filled.sets.map((s) => [names(s), s.gain, s.gold]),
+    alone.map((r) => [[r.item, "Boots"], r.gain, r.gold + 300]),
+  );
+  assert.equal(filled.most, 1);
+  // Not where a candidate adds: the pair that does.
+  assert.deepEqual(
+    rankItemSets(data, { ...base, target: { preset: "squishy" as const } }, { size: 2, candidates, fits, filler: "Boots" }).sets,
+    resisting.sets,
+  );
+  // Nothing at all adds to a combo of nothing, Boots neither.
+  const idle = rankItemSets(data, { ...base, combo: "", target: { preset: "squishy" as const } }, { size: 2, candidates, fits, filler: "Boots" });
+  assert.deepEqual([idle.sets, idle.most], [[], 0]);
 });
 
 test("item sets: a build of the other kind than the best smaller sets': Yunara's AP items, behind her AD ones up to five and ahead at six", () => {

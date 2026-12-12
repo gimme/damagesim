@@ -714,6 +714,8 @@ export interface ItemSetOptions {
   limit?: number;
   /** Whether a set has its items' actives used where the combo has no steps for them (true), or only by the combo's own steps. */
   actives?: boolean;
+  /** An item the sets are filled with where no candidate adds anything to them: Boots, for the boots slot. None by default, and no sets there. */
+  filler?: number | string;
 }
 
 /** Progress, in simulations: those run, and a guess at how many the search takes in all (the buy order's aside), which can go up as well as down. */
@@ -816,7 +818,9 @@ const LIST_SWAPS = 5;
  * No set at all, where none of `size` items has each of them adding: the bot lane quest's boots slot
  * takes only a pair of boots, and a build of seven from nothing has none where no pair adds damage
  * (on a target without magic resist, Sorcerer's Shoes don't). `most` is how many items the largest
- * sets found have, `size` where there are any: 6 there.
+ * sets have in which each adds: 6 there. With a `filler`, the sets kept of a size no candidate adds
+ * anything to are each filled with it instead, where it can be bought: Boots, the pair every other
+ * is built from and the least a pair costs, for that slot: the best sets of 6, and Boots.
  *
  * With `metric` "dps" the same search is for damage per second: what a set adds, alone or to another,
  * is what it adds to that, in all and per gold, so an item that only makes the combo shorter (attack
@@ -838,6 +842,7 @@ export function* searchItemSets(
   type Node = { added: ItemData[]; replaced: ItemData[]; build: ItemData[]; gold: number; r?: SimResult; gain: number; perGold: number };
   const root: Node = { added: [], replaced: [], build: (base.items ?? []).map((q) => findItem(data, q)), gold: 0, r: baseRes, gain: 0, perGold: 0 };
   const candidates = opts.candidates ? opts.candidates.map((q) => findItem(data, q)) : defaultCandidates(data, base);
+  const filler = opts.filler != null ? findItem(data, opts.filler) : null;
 
   /** The set with one more item, as the shop buys it; null where it can't be bought. */
   const buy = (n: Node | null, it: ItemData): Node | null => {
@@ -959,6 +964,12 @@ export function* searchItemSets(
       found.push(...more);
     }
     if (found.length) most = size;
+    // No candidate adds anything to the sets kept: each with the filler, where there's one to buy.
+    else if (filler)
+      found = yield* run(
+        kept.map((n) => buy(n, filler)),
+        after(size),
+      );
     kept = leading(found);
   }
   /** A set with each of its items swapped for each of `items`: the sets one item from it. */

@@ -9,6 +9,9 @@ export const BOOTS_SLOT = 6;
 
 export const isBoots = (id: number) => !!DATA.items[id]?.tags.includes("Boots");
 
+/** Boots, the pair every other is built from, and the least a pair costs: what the boots slot gets in Item value's sets where no pair adds anything. */
+export const PLAIN_BOOTS = 1001;
+
 /** Whether slot i of a build can hold an item, or be empty (null): with the boots slot, the boots go there and only there. */
 export function slotFits(items: (number | null)[], i: number, id: number | null): boolean {
   return id == null || items.length <= BOOTS_SLOT || isBoots(id) === (i === BOOTS_SLOT);

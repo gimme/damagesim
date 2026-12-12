@@ -12,8 +12,8 @@ import { rankItems, searchItemSets, type GainMetric, type SearchProgress } from 
 export type RankJob =
   /** What each candidate would add as the next item (all of them, unlimited), its active cast where it adds the most damage or of `metric`, unless `actives` is false; `held`, the one the build has in their place (see rankItems). */
   | { kind: "items"; base: Scenario; candidates?: number[]; held?: number; metric?: GainMetric; actives?: boolean }
-  /** The best sets of `size` candidates to add, in a build of `slots` slots (7 with the bot lane quest's boots slot), by damage or by `metric`, their actives cast unless `actives` is false. */
-  | { kind: "sets"; base: Scenario; size: number; slots: number; candidates?: number[]; metric?: GainMetric; actives?: boolean };
+  /** The best sets of `size` candidates to add, in a build of `slots` slots (7 with the bot lane quest's boots slot), by damage or by `metric`, their actives cast unless `actives` is false; filled with `filler` where no candidate adds anything (see searchItemSets). */
+  | { kind: "sets"; base: Scenario; size: number; slots: number; candidates?: number[]; metric?: GainMetric; actives?: boolean; filler?: number };
 
 export type ItemRanking = ReturnType<typeof rankItems>;
 export type SetRanking = ReturnType<typeof searchItemSets> extends Generator<unknown, infer R> ? R : never;
@@ -35,7 +35,14 @@ function* steps(data: GameData, job: RankJob): Generator<SearchProgress, RankRes
   if (job.kind === "items")
     return rankItems(data, job.base, { candidates: job.candidates, held: job.held, metric: job.metric, actives: job.actives, limit: Infinity });
   const fits = (items: ItemData[]) => items.length <= job.slots && items.filter((it) => !it.tags.includes("Boots")).length <= INVENTORY;
-  return yield* searchItemSets(data, job.base, { size: job.size, candidates: job.candidates, metric: job.metric, actives: job.actives, fits });
+  return yield* searchItemSets(data, job.base, {
+    size: job.size,
+    candidates: job.candidates,
+    metric: job.metric,
+    actives: job.actives,
+    filler: job.filler,
+    fits,
+  });
 }
 
 /**
