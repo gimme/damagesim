@@ -8,6 +8,7 @@ import { loadGameData } from "../node/load.ts";
 import { loadAllKits } from "../node/kits.ts";
 import { simulate, Sim, type Scenario, type TargetSpec, type SimResult } from "../engine/sim.ts";
 import {
+  activePlace,
   compare,
   rankItems,
   rankItemSets,
@@ -15,11 +16,13 @@ import {
   optimizeCombo,
   resistSweep,
   summarize,
+  type ActiveUse,
   type GainParts,
   type ItemSet,
   type Metric,
   type Summary,
 } from "../engine/analysis.ts";
+import { parseCombo } from "../engine/combo.ts";
 import { describeChampion, describeItem, listItems, listRunes, listChampions } from "../engine/describe.ts";
 import { SCENARIO_HELP } from "../engine/help.ts";
 import { isTargetPreset } from "../engine/presets.ts";
@@ -34,6 +37,8 @@ Commands
   rank-items   Value of adding each item to a build.   damagesim rank-items -c Zed -l 11 -i "Youmuu's Ghostblade" --combo "W E Q AA R"
                --size <n>: of sets of n items instead.  damagesim rank-items -c Ahri -l 11 -i "Luden's Echo" --size 3
   optimize     Best N items from a pool.               damagesim optimize -c Syndra -l 16 --slots 3 --combo "Q E W R"
+               rank-items and optimize cast an item's active (Hextech Gunblade's, a Hydra's) though the combo has no
+               item:<name> step for it: before the step where it adds the most, which they name.
   combo-order  Best ordering of the given combo steps. damagesim combo-order -c Ahri -l 11 --combo "E Q W R"
   sweep        Damage vs. target armor or MR.          damagesim sweep -c Ahri --combo "E Q W" --stat mr
   champion     Abilities, formulas and kit details.    damagesim champion Ahri -l 11
@@ -178,6 +183,13 @@ const gainOf = (
 const partsOf = (x: Pick<GainParts, "procs" | "lost" | "adaptive">) =>
   `${x.procs.length ? `  procs ${x.procs.map((p) => `${p.name} +${num(p.damage)}`).join(", ")}` : ""}${x.lost.length ? `  lost ${x.lost.map((l) => `${l.name} ${num(l.damage)}`).join(", ")}` : ""}${x.adaptive ? `  (adaptive force ${x.adaptive === "physical" ? "AD" : "AP"})` : ""}`;
 
+/** The actives an item, a set or a build is ranked with, which the combo has no steps for, and where each is cast in its `steps` steps. */
+const castsOf = (uses: ActiveUse[] | undefined, steps: number) =>
+  uses?.length ? `  casting ${uses.map((u) => [u.name, activePlace(u, steps)].filter(Boolean).join(" ")).join(", ")}` : "";
+
+/** How many steps a scenario's combo has. */
+const stepCount = (sc: Scenario) => (typeof sc.combo === "string" ? parseCombo(sc.combo) : sc.combo).length;
+
 function printResult(r: SimResult, events: boolean) {
   const st = r.stats;
   console.log(
@@ -268,23 +280,34 @@ async function main() {
         const top = Number(o.top ?? 25);
         // The sets that add the most damage, or with dps the most damage per second: a search of its own.
         const dps = metric === "dps";
-        const res = rankItemSets(data, buildScenario(), { size, candidates: pool, limit: top, metric: dps ? "dps" : "damage" });
+        const sc = buildScenario();
+        const res = rankItemSets(data, sc, { size, candidates: pool, limit: top, metric: dps ? "dps" : "damage" });
         const perGold = metric === "damagePerGold";
         const by = perGold || dps ? metric : "damage";
         const sets = perGold ? [...res.sets].sort((a, b) => b.gainPerGold - a.gainPerGold).slice(0, top) : res.sets.slice(0, top);
         return out({ metric: by, base: res.base, evaluated: res.evaluated, sets }, () => {
           console.log(`Base: ${baseOf(res.base, dps)}. Adding ${size} items (ranked by ${by}, ${res.evaluated} builds simulated):`);
-          sets.forEach((x, i) => console.log(`${pad(i + 1 + ".", 4)}${x.items.map((it) => it.item).join(" + ")}  ${gainOf(x, dps)}${partsOf(x)}`));
+          sets.forEach((x, i) =>
+            console.log(
+              `${pad(i + 1 + ".", 4)}${x.items.map((it) => it.item).join(" + ")}  ${gainOf(x, dps)}${partsOf(x)}${castsOf(x.actives, stepCount(sc))}`,
+            ),
+          );
         });
       }
-      const res = rankItems(data, buildScenario(), { metric, limit: Number(o.top ?? 25), candidates: pool, components: o.components });
+      const sc = buildScenario();
+      const res = rankItems(data, sc, { metric, limit: Number(o.top ?? 25), candidates: pool, components: o.components });
       return out(res, () => {
         console.log(`Base: ${baseOf(res.base, metric === "dps")}. Adding one item (ranked by ${metric}):`);
-        res.items.forEach((x, i) => console.log(`${pad(i + 1 + ".", 4)}${pad(x.item, 28)}${gainOf(x, metric === "dps", 8)}${partsOf(x)}`));
+        res.items.forEach((x, i) =>
+          console.log(
+            `${pad(i + 1 + ".", 4)}${pad(x.item, 28)}${gainOf(x, metric === "dps", 8)}${partsOf(x)}${castsOf(x.active && [x.active], stepCount(sc))}`,
+          ),
+        );
       });
     }
     case "optimize": {
-      const res = optimizeItems(data, buildScenario(), {
+      const sc = buildScenario();
+      const res = optimizeItems(data, sc, {
         slots: Number(o.slots ?? 3),
         pool: o.pool != null ? list(o.pool) : undefined,
         metric,
@@ -295,7 +318,7 @@ async function main() {
         console.log(`Evaluated ${res.evaluated} builds from a pool of ${res.poolSize} (metric ${metric}):`);
         res.best.forEach((x, i) =>
           console.log(
-            `${i + 1}. ${num(x.summary.totalDamage)} dmg${x.summary.killed ? ` kill @${x.summary.killTime}s` : ""}  ${x.summary.gold}g — ${x.items.join(", ")}`,
+            `${i + 1}. ${num(x.summary.totalDamage)} dmg${x.summary.killed ? ` kill @${x.summary.killTime}s` : ""}  ${x.summary.gold}g — ${x.items.join(", ")}${castsOf(x.actives, stepCount(sc))}`,
           ),
         );
       });

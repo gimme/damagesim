@@ -15,15 +15,18 @@ import { clampCombo, critMarking, fitCombo, formatCombo, markCrit, parseCombo, r
 import { getKit } from "../src/kits/index.ts";
 import { combineAmps } from "../src/engine/sim.ts";
 import {
+  activePlace,
   builtFrom,
   componentCandidates,
   conflicts,
   defaultCandidates,
   isComponent,
+  optimizeItems,
   rankItems,
   rankItemSets,
   searchItemSets,
   upgradeRoom,
+  withActiveSteps,
   type ItemSet,
 } from "../src/engine/analysis.ts";
 import { findItem } from "../src/engine/gamedata.ts";
@@ -698,17 +701,135 @@ test("rank items: a proc or lost line is named as its hits are called in the run
   // Hits called several things there are named by what they share: Achooo! and its explosion (see the lost test).
 });
 
-test("rank items: a candidate's active in the combo is used with it, though the build hasn't the item", () => {
+test("rank items: an item is ranked with its active cast, where it adds the most; the combo's own step for it where the combo has it", () => {
   const base = { champion: "Ahri", level: 11, items: ["Luden's Echo"], combo: "E Q W R AA R", target: { preset: "squishy" as const } };
-  const gunblade = (combo: string) => rankItems(data, { ...base, combo }, { candidates: ["Hextech Gunblade"] }).items[0];
-  const without = gunblade(base.combo);
-  const used = gunblade(base.combo + " item:Hextech_Gunblade");
-  assert.equal(without.itemDamage, 0);
+  const gunblade = (combo: string, opts: { held?: number } = {}) => rankItems(data, { ...base, combo }, { candidates: ["Hextech Gunblade"], ...opts }).items[0];
+  const was = simulate(data, base).totalDamage;
+  const total = (combo: string, items = [...base.items, "Hextech Gunblade"]) => simulate(data, { ...base, items, combo }).totalDamage;
+  // The combo has no step for Lightning Bolt: cast first, where it deals as much as anywhere, the row says.
+  const used = gunblade(base.combo);
+  assert.deepEqual(used.active, { id: 3146, name: "Lightning Bolt", step: "item:Hextech_Gunblade", at: 0 });
   assert.deepEqual(
     used.itemHits.map((h) => h.name),
     ["Lightning Bolt"],
   );
-  near(used.gain, without.gain + used.itemDamage, 0.2);
+  near(used.gain, total("item:Hextech_Gunblade " + base.combo) - was, 0.1);
+  near(used.gain, total(base.combo) - was + used.itemDamage, 0.2);
+  // The combo's own step for it, though the build hasn't the item: cast there, and the row has none to add.
+  const own = gunblade(base.combo + " item:Hextech_Gunblade");
+  assert.equal(own.active, undefined);
+  near(own.gain, total(base.combo + " item:Hextech_Gunblade") - was, 0.1);
+  // The item held in the candidates' place is as the combo has it: without.
+  const held = gunblade(base.combo, { held: 3146 });
+  assert.equal(held.active, undefined);
+  assert.equal(held.itemDamage, 0);
+  near(held.gain, total(base.combo) - was, 0.1);
+  // An item without an active has none.
+  assert.equal(rankItems(data, base, { candidates: ["Rabadon's Deathcap"] }).items[0].active, undefined);
+});
+
+test("rank items: an active goes before the step it's worth the most before, by the ranking's metric; nowhere where it adds nothing", () => {
+  const rank = (base: Scenario, item: string, metric?: "damage" | "dps") => rankItems(data, base, { candidates: [item], metric }).items[0];
+  // After Zed's Death Mark, which deals a part of the damage dealt after it again.
+  const zed: Scenario = { champion: "Zed", level: 11, items: ["Youmuu's Ghostblade"], combo: "R W E Q AA", target: { preset: "squishy" } };
+  const bolt = rank(zed, "Hextech Gunblade");
+  assert.equal(bolt.active?.at, 1);
+  const zedTotal = (combo: string) => simulate(data, { ...zed, items: [...zed.items!, "Hextech Gunblade"], combo }).totalDamage;
+  near(bolt.totalDamage, zedTotal("R item:Hextech_Gunblade W E Q AA"), 0.1);
+  assert.ok(bolt.totalDamage > zedTotal("item:Hextech_Gunblade R W E Q AA") + 10);
+  // Titanic Hydra's Crescent is for the next attack: first with one to follow, and with none, not cast.
+  const ahri: Scenario = { champion: "Ahri", level: 11, items: ["Luden's Echo"], combo: "E Q W R AA", target: { preset: "squishy" } };
+  assert.deepEqual(rank(ahri, "Titanic Hydra").active, { id: 3748, name: "Titanic Crescent", step: "item:Titanic_Hydra", at: 0 });
+  const none = rank({ ...ahri, combo: "E Q W R" }, "Titanic Hydra");
+  assert.equal(none.active, undefined);
+  near(none.totalDamage, simulate(data, { ...ahri, combo: "E Q W R", items: [...ahri.items!, "Titanic Hydra"] }).totalDamage, 0.1);
+  // By damage a Hydra's Crescent deals the same before any step; by DPS it's worth the most after an
+  // attack, which it resets: the next one comes sooner.
+  const jax: Scenario = { champion: "Jax", level: 11, items: ["Trinity Force"], combo: "E Q AA W AA AA R AA", target: { preset: "squishy" } };
+  const [byDamage, byDps] = [rank(jax, "Ravenous Hydra", "damage"), rank(jax, "Ravenous Hydra", "dps")];
+  assert.equal(byDps.active?.at, 5);
+  assert.notEqual(byDamage.active?.at, 5);
+  assert.ok(byDps.dpsGain > 2 * byDamage.dpsGain);
+  assert.ok(byDps.duration < byDamage.duration - 0.5);
+  // An empty combo's only step.
+  const alone = rank({ ...ahri, combo: "" }, "Hextech Gunblade");
+  assert.equal(alone.active?.at, 0);
+  assert.ok(alone.gain > 100);
+});
+
+test("rank items: an active isn't cast after the combo's last step, which is 3s more beside the target for an aura", () => {
+  // Sunfire Aegis' Immolate burns through the wait and no longer. A cast after it would be the combo's
+  // last: 3s more of the burn, more than Gunblade's bolt deals, and all of what Titanic Hydra's Crescent
+  // would add with no attack to follow.
+  const base = { champion: "Singed", level: 6, items: ["Sunfire Aegis"], combo: "wait{3s}", target: { maxHp: 2000, armor: 0, mr: 0 } };
+  const burn = (r: { bySource: { source: string; damage: number }[] }) => r.bySource.find((s) => s.source === "item:3068")!.damage;
+  const after = simulate(data, { ...base, items: [...base.items, "Hextech Gunblade"], combo: "wait{3s} item:Hextech_Gunblade" });
+  assert.ok(burn(after) > 1.9 * burn(simulate(data, base)));
+  const res = rankItems(data, base, { candidates: ["Hextech Gunblade", "Titanic Hydra"] });
+  const [gunblade, titanic] = ["Hextech Gunblade", "Titanic Hydra"].map((name) => res.items.find((x) => x.item === name)!);
+  assert.equal(gunblade.active?.at, 0);
+  near(gunblade.totalDamage, simulate(data, { ...base, items: [...base.items, "Hextech Gunblade"], combo: "item:Hextech_Gunblade wait{3s}" }).totalDamage, 0.1);
+  assert.ok(gunblade.totalDamage < after.totalDamage - 50);
+  assert.equal(titanic.active, undefined);
+});
+
+test("actives' steps go in a combo where they were ranked, but those the combo has", () => {
+  const steps = parseCombo("E Q W R");
+  const bolt = { id: 3146, name: "Lightning Bolt", step: "item:Hextech_Gunblade", at: 1 };
+  const rocket = { id: 3152, name: "Supersonic", step: "item:Hextech_Rocketbelt", at: 0 };
+  const placed = (combo: string, uses: (typeof bolt)[]) => formatCombo(withActiveSteps(data, parseCombo(combo), uses));
+  assert.equal(placed("E Q W R", [bolt]), "E item:Hextech_Gunblade Q W R");
+  assert.equal(placed("E Q W R", [bolt, rocket]), "item:Hextech_Rocketbelt E item:Hextech_Gunblade Q W R");
+  // Before the same step, in the order given.
+  assert.equal(placed("E Q", [bolt, { ...rocket, at: 1 }]), "E item:Hextech_Gunblade item:Hextech_Rocketbelt Q");
+  // Placed in a longer combo than this one: last.
+  assert.equal(placed("E", [{ ...bolt, at: 4 }]), "E item:Hextech_Gunblade");
+  assert.equal(placed("", [bolt]), "item:Hextech_Gunblade");
+  // The combo has a step for the item, by any name of it: none added, and the steps are the same.
+  assert.equal(placed("E item:gunblade Q", [bolt, rocket]), "item:Hextech_Rocketbelt E item:gunblade Q");
+  const own = parseCombo("E item:3146 Q");
+  assert.equal(withActiveSteps(data, own, [bolt]), own);
+  assert.equal(withActiveSteps(data, steps, []), steps);
+  // In words, among a combo's steps.
+  assert.equal(activePlace({ at: 0 }, 4), "first");
+  assert.equal(activePlace({ at: 2 }, 4), "as step 3");
+  assert.equal(activePlace({ at: 0 }, 0), "");
+});
+
+test("item sets and optimize: a build has its items' actives cast, each where its item alone is ranked with it", () => {
+  const base = { champion: "Ahri", level: 11, items: ["Luden's Echo"], combo: "E Q W R AA", target: { preset: "squishy" as const } };
+  const candidates = ["Hextech Gunblade", "Hextech Rocketbelt", "Rabadon's Deathcap", "Shadowflame"];
+  const alone = new Map(rankItems(data, base, { candidates }).items.map((x) => [x.id, x.active]));
+  assert.deepEqual(
+    [...alone.values()]
+      .filter(Boolean)
+      .map((a) => a!.name)
+      .sort(),
+    ["Lightning Bolt", "Supersonic"],
+  );
+  const was = simulate(data, base).totalDamage;
+  const sets = rankItemSets(data, base, { size: 2, candidates }).sets;
+  assert.equal(sets.length, 6);
+  for (const s of sets) {
+    const uses = s.items.flatMap((x) => alone.get(x.id) ?? []);
+    assert.deepEqual(s.actives, uses.length ? uses : undefined);
+    const combo = withActiveSteps(data, parseCombo(base.combo), uses);
+    near(s.gain, simulate(data, { ...base, items: [...base.items, ...s.items.map((x) => x.id)], combo }).totalDamage - was, 0.1);
+  }
+  const both = sets.find((s) => s.actives?.length === 2)!;
+  assert.deepEqual(both.itemHits.map((h) => h.name).sort(), ["Lightning Bolt", "Supersonic"]);
+  // The combo's own step for one of them: cast there, and no set has it to add.
+  const own = rankItemSets(data, { ...base, combo: base.combo + " item:Hextech_Gunblade" }, { size: 2, candidates }).sets;
+  assert.ok(own.every((s) => (s.actives ?? []).every((a) => a.name === "Supersonic")));
+  assert.ok(own.some((s) => s.itemHits.some((h) => h.name === "Lightning Bolt")));
+  // optimize's builds, the same.
+  const best = optimizeItems(data, base, { slots: 2, pool: candidates }).best;
+  assert.equal(best.length, 6);
+  for (const b of best) {
+    const uses = b.ids.flatMap((id) => alone.get(id) ?? []);
+    assert.deepEqual(b.actives, uses.length ? uses : undefined);
+    near(b.summary.totalDamage, sets.find((s) => s.items.every((x) => b.ids.includes(x.id)))!.totalDamage, 0.1);
+  }
 });
 
 test("rank items: what an item adds per second, by more damage and by the same sooner", () => {

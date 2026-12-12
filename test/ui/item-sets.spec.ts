@@ -229,6 +229,8 @@ test("sets with the build's components: more items than empty slots, one in plac
   const { card, rows, names, picker, build } = parts(ui);
   const count = (n: number) => picker.getByRole("button", { name: String(n), exact: true });
   const labels = () => attrs(rows.locator(".iv-track .iv-buy"), "aria-label");
+  // A set's label ends with what it's bought in place of, then the actives it's ranked with (a Hydra's).
+  const forDirk = /, in place of Serrated Dirk(, with [^,]+ in the combo)*$/;
   const talon = { champion: "Talon", level: 13, combo: "W E Q AA R AA" };
 
   // Ionian Boots of Lucidity, Voltaic Cyclosword, Hubris and Serrated Dirk.
@@ -248,7 +250,7 @@ test("sets with the build's components: more items than empty slots, one in plac
     async () => {
       const all = await labels();
       expect(all.length).toBeGreaterThan(0);
-      for (const l of all) expect(l).toMatch(/, in place of Serrated Dirk$/);
+      for (const l of all) expect(l).toMatch(forDirk);
     },
   );
   let set: string[] = [];
@@ -275,7 +277,7 @@ test("sets with the build's components: more items than empty slots, one in plac
     async () => {
       await expect(count(4)).toBeEnabled();
       const all = await labels();
-      expect(all.some((l) => l!.endsWith(", in place of Serrated Dirk"))).toBe(true);
+      expect(all.some((l) => forDirk.test(l!))).toBe(true);
       expect(all.some((l) => !l!.includes("in place of"))).toBe(true);
     },
   );

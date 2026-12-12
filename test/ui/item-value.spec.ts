@@ -1,7 +1,8 @@
 // The Item value card: the item to rank in place of (the build's, in its address, followed as it moves and brought back by undo) and the empty slot to
 // rank for (the card's own, for the next change to the build), the ranking sorted two ways, Show more, buying from a row or by dragging its item onto
 // a slot, the gold map, the ranking in DPS (the list, its cards, the map and the sets), every pair of boots for the boots slot (those that add
-// nothing, or take damage away, too), what a card calls a hit, and the components, ranked with their setting.
+// nothing, or take damage away, too), what a card calls a hit, the components, ranked with their setting, and an item's active, which it's
+// ranked with and bought with, its step where it adds the most.
 
 import { test, expect, attrs, num, texts, DATA, type UI } from "./ui.ts";
 import { defaultCandidates } from "../../src/engine/analysis.ts";
@@ -1067,5 +1068,124 @@ test("a row's item dragged onto a slot is bought there alone", async ({ ui }) =>
       await ui.drag(rows.first().locator(".iv-icon"), { x: 5, y: 5 });
     },
     async () => expect(await build()).toEqual(was),
+  );
+});
+
+test("an item is ranked with its active cast, and bought here its step goes in the combo, where it adds the most", async ({ ui }) => {
+  const { step } = ui;
+  const { card, slots, rows, damage, build } = parts(ui);
+  const combo = async () => (await ui.state()).combo;
+  const chips = ui.card("Combo").getByRole("listitem");
+  const row = (name: string) => rows.filter({ hasText: name });
+  const gainOf = async (name: string) => (await damage())[(await texts(rows.locator(".iv-name"))).indexOf(name)];
+  let total = 0;
+  let gain = 0;
+
+  await step(
+    "Zed with a Youmuu's Ghostblade, R first: Profane Hydra's card has its Heretical Cleave, cast after Death Mark",
+    async () => {
+      await ui.open({ champion: "Zed", items: [3142, null, null, null, null, null], combo: "R W E Q AA" });
+      await card.getByRole("button", { name: "Show more" }).click();
+      await row("Profane Hydra").locator(".iv-track").hover();
+    },
+    async () => {
+      await expect(ui.tooltip).toContainText("Heretical Cleave");
+      await expect(ui.tooltip).toContainText("With Heretical Cleave cast as step 2 in the combo");
+      await expect(row("Profane Hydra").getByRole("button")).toHaveAccessibleName(
+        /^Buy Profane Hydra in slot 2, with Heretical Cleave cast as step 2 in the combo/,
+      );
+      // An item without an active has no such line.
+      await row("Voltaic Cyclosword").locator(".iv-track").hover();
+      await expect(ui.tooltip).not.toContainText("in the combo");
+      total = await ui.total();
+      gain = await gainOf("Profane Hydra");
+      expect(gain).toBeGreaterThan(0);
+    },
+  );
+  await step(
+    "bought: its step second in the combo, and the damage its row had",
+    () => row("Profane Hydra").click(),
+    async () => {
+      expect((await build())[1]).toBe("Profane Hydra");
+      expect(await combo()).toBe("R item:Profane_Hydra W E Q AA");
+      await expect(chips.nth(1)).toHaveText(/^Heretical Cleave/);
+      await expect(chips.nth(1)).not.toHaveClass(/\binert\b/);
+      expect(Math.abs((await ui.total()) - total - gain)).toBeLessThanOrEqual(1);
+    },
+  );
+  await step(
+    "undone: the step stays, skipped, and the Hydra is ranked with it where it is, with none to add",
+    async () => {
+      await ui.card("Items").getByRole("button", { name: "Undo" }).click();
+      await ui.settle();
+      await row("Profane Hydra").locator(".iv-track").hover();
+    },
+    async () => {
+      expect((await build())[1]).toBeNull();
+      expect(await combo()).toBe("R item:Profane_Hydra W E Q AA");
+      await expect(chips.nth(1)).toHaveClass(/\binert\b/);
+      await expect(ui.tooltip).toContainText("Heretical Cleave");
+      await expect(ui.tooltip).not.toContainText("in the combo");
+      expect(await gainOf("Profane Hydra")).toBe(gain);
+      expect(await ui.total()).toBe(total);
+    },
+  );
+  await step("the pointer away", () => ui.unhover());
+  await step(
+    "bought again, by its row: the combo as it is",
+    () => row("Profane Hydra").click(),
+    async () => {
+      expect(await combo()).toBe("R item:Profane_Hydra W E Q AA");
+      expect(Math.abs((await ui.total()) - total - gain)).toBeLessThanOrEqual(1);
+    },
+  );
+  await step(
+    "Jax, by damage: a Hydra's Cleave first, where it deals as much as anywhere",
+    async () => {
+      await ui.open({ champion: "Jax", items: [3078, null, null, null, null, null], combo: "E Q AA W AA AA R AA" });
+      await row("Profane Hydra").locator(".iv-track").hover();
+    },
+    () => expect(ui.tooltip).toContainText("With Heretical Cleave cast first in the combo"),
+  );
+  await step(
+    "by DPS: after his second attack, which it resets, the third sooner",
+    async () => {
+      await card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "DPS" }).click();
+      await ui.settle();
+      await row("Profane Hydra").locator(".iv-track").hover();
+    },
+    () => expect(ui.tooltip).toContainText("With Heretical Cleave cast as step 6 in the combo"),
+  );
+  await step(
+    "dragged onto a slot from its row: bought there, its step sixth",
+    () => ui.drag(row("Profane Hydra").locator(".iv-icon"), slots.nth(3)),
+    async () => {
+      expect((await build())[3]).toBe("Profane Hydra");
+      expect(await combo()).toBe("E Q AA W AA item:Profane_Hydra AA R AA");
+    },
+  );
+  await step(
+    "Zed again, 2 items: a set with the Hydra has its Cleave; bought, the step with it",
+    async () => {
+      await ui.open({ champion: "Zed", items: [3142, null, null, null, null, null], combo: "R W E Q AA" });
+      await card.getByRole("group", { name: "Items" }).getByRole("button", { name: "2", exact: true }).click();
+      await ui.settle();
+      await rows
+        .filter({ has: ui.page.getByRole("button", { name: "Exclude Profane Hydra from the ranking" }) })
+        .first()
+        .locator(".iv-track")
+        .hover();
+    },
+    async () => {
+      await expect(ui.tooltip).toContainText("With Heretical Cleave cast as step 2 in the combo");
+      await rows
+        .filter({ has: ui.page.getByRole("button", { name: "Exclude Profane Hydra from the ranking" }) })
+        .first()
+        .locator(".iv-track")
+        .click();
+      await ui.settle();
+      expect(await build()).toContain("Profane Hydra");
+      expect(await combo()).toBe("R item:Profane_Hydra W E Q AA");
+    },
   );
 });

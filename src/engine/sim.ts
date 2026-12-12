@@ -2336,7 +2336,8 @@ export class Sim {
   /**
    * Why a step does nothing with this champion and build, where it doesn't: an ability not learned,
    * a P without a step, an item active whose item isn't bought or isn't modeled. The step is skipped,
-   * and can stay in the combo for when it applies again (Gunblade's active, for the item it's worth).
+   * and can stay in the combo for when it applies again (Gunblade's active, sold: its item is ranked
+   * with it cast there).
    */
   skipReason(step: ComboStep): string | null {
     if (step.type === "ability") {
@@ -2355,8 +2356,8 @@ export class Sim {
     return this.itemActive(item) ? null : `${item.name} has no modeled active`;
   }
 
-  /** The effect with an item's active, if it's modeled. */
-  private itemActive(item: ItemData): Effect | undefined {
+  /** The effect with an item's active, if it's modeled and the build has the item. */
+  itemActive(item: ItemData): Effect | undefined {
     return this.effects.find((e) => e.source === "item" && e.active && (e.id === `item:${item.id}` || (e as any).itemIds?.includes(item.id)));
   }
 

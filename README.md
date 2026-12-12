@@ -42,7 +42,9 @@ passives or actives, the rest stats only), as are all live runes and Ignite. See
   with items, or raw health, armor and magic resist.
 - **Item value ranking.** See which item adds the most damage to your build, or the most DPS, either
   per gold or in total, for your next slot or in place of an item you already own. It can also rank
-  sets of several items bought together.
+  sets of several items bought together. An item with an active, such as Hextech Gunblade or a Hydra,
+  is ranked with the active cast, before the step of your combo where it adds the most, and brings
+  that step to the combo when you buy it from the ranking.
 - **Build comparison.** Keep several builds side by side as tabs and compare their damage, time to kill
   and gold.
 - **Shareable links.** The page's address encodes the whole setup, so you can bookmark or share a
@@ -150,6 +152,11 @@ TOTAL 1040 damage (48 physical, 807 magic, 185 true) = 63.6% of target HP over 1
 
 Add `--json` to any command for machine-readable output, `--events` to list every damage instance, and
 `--scenario <file.json>` to load a full scenario. Run `damagesim --help` for every option.
+
+`rank-items` and `optimize` value an item with its active cast, even when the combo has no step for
+it: they try the step before each of the combo's steps, keep the one that adds the most, and name it
+(`casting Lightning Bolt first`, `active` in the JSON). Put `item:<name>` in the combo yourself to
+choose where it's cast instead. `simulate` and `compare` run the combo exactly as given.
 
 ### Scenario format
 

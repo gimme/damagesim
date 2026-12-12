@@ -1,7 +1,8 @@
 // Item value: what each legendary or pair of boots would add to the current build (each component too,
 // with its setting), or the best sets of several to buy together (item-sets.tsx), in damage or in
 // damage per second, ranked by it per gold or in all, as a list or a gold-vs-damage map. Recomputed
-// live as the build changes, in the ranking worker (ranking.ts).
+// live as the build changes, in the ranking worker (ranking.ts). An item is ranked with its active
+// cast, in the combo or not (ActiveUse): its card says where, and bought here, its step goes there.
 
 import {
   useEffect,
@@ -23,7 +24,8 @@ import { useItemSlots } from "./drag.tsx";
 import { Card, Chevron, fmt } from "./common.tsx";
 import { GoldScatter, useTooltip, type GoldPoint } from "./charts.tsx";
 import { CountPicker, Excluded, SetItems, setKey, setList, setName } from "./item-sets.tsx";
-import { componentCandidates, defaultCandidates, type GainMetric, type ItemSet } from "../../engine/analysis.ts";
+import { activePlace, componentCandidates, defaultCandidates, withActiveSteps, type ActiveUse, type GainMetric, type ItemSet } from "../../engine/analysis.ts";
+import { formatCombo, parseCombo } from "../../engine/combo.ts";
 import type { Scenario, Sim } from "../../engine/sim.ts";
 import { buildItems, room, setPool, settled, type Set, type UIState } from "../state.ts";
 import { useRanking, type ItemRanking, type RunProgress } from "../ranking.ts";
@@ -49,6 +51,29 @@ const METRICS = {
 const isSet = (r: Entry): r is Sets => "items" in r;
 /** A row's own hits, named by their item. */
 const hitsOf = (r: Entry) => (isSet(r) ? r.itemHits : r.itemHits.map((h) => ({ ...h, source: `item:${r.id}` })));
+/** The actives a row is ranked with, which the combo has no steps for (ActiveUse). */
+const usesOf = (r: Entry): ActiveUse[] => (isSet(r) ? (r.actives ?? []) : r.active ? [r.active] : []);
+
+/** How many steps a combo has; none for one that doesn't read. */
+function stepCount(combo: Scenario["combo"]): number {
+  try {
+    return (typeof combo === "string" ? parseCombo(combo) : combo).length;
+  } catch {
+    return 0;
+  }
+}
+
+/** The state with the steps of actives in its combo, where they were ranked (withActiveSteps). */
+function withActives(s: UIState, uses: ActiveUse[]): UIState {
+  if (!uses.length) return s;
+  try {
+    const steps = parseCombo(s.combo);
+    const next = withActiveSteps(DATA, steps, uses);
+    return next === steps ? s : { ...s, combo: formatCombo(next) };
+  } catch {
+    return s;
+  }
+}
 
 /** What's ranked: the legendaries and boots, which sets are of, with what a legendary turns into
  *  (Muramana), and every component with its setting. */
@@ -193,8 +218,10 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
     () => (state.settings.components ? COMPONENT_IDS.filter((id) => !state.excluded.includes(id)) : []),
     [state.settings.components, state.excluded],
   );
-  const itemsJob = useMemo(() => {
-    if (count > 1) return null;
+  // An item's active goes where it adds the most damage, or the most DPS (a Hydra's reset, the attack
+  // after it sooner): a ranking for each, both kept current, so the switch between them doesn't wait.
+  const itemsJobs = useMemo(() => {
+    if (count > 1) return { damage: null, dps: null };
     const base: Scenario = { ...scenario, items: buildItems(state.items.map((x, i) => (i === slot ? null : x))) };
     // An empty slot ranks what to buy next, as the shop places it: a pair of boots in the boots slot, an
     // upgrade in place of what it's built from. In place of an item, what to buy without it: what could
@@ -202,12 +229,13 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
     // another of the build's items in that one's place too; and the item itself, as it is in the build
     // (held), excluded or not.
     const fit = [...pool, ...components].filter((id) => (current == null && !forBoots) || slotFits(state.items, slot, id));
-    return {
+    const job = {
       kind: "items" as const,
       base,
       candidates: current != null && !fit.includes(current) ? [...fit, current] : fit,
       ...(current != null ? { held: current } : {}),
     };
+    return { damage: { ...job, metric: "damage" as const }, dps: { ...job, metric: "dps" as const } };
   }, [scenario, state.items, slot, current, pool, components, count]);
   // Sets fill the build's empty slots, a pair of boots the boots slot, and an item built from one of the
   // build's takes its place (Youmuu's Ghostblade, the Dirk's); of legendaries and boots, components or not.
@@ -221,8 +249,10 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
 
   // Simulated in the worker, a moment after the job last changed, so typing in the combo box doesn't
   // start a ranking on every key; the last result stays on screen (dimmed) until the new one is ready.
-  // ~120 simulations for the next item (~180 with the components), some 800 to 7,000 for a set.
-  const items = useRanking(itemsJob, 250);
+  // ~120 simulations for the next item (~180 with the components) and a combo's steps more for each
+  // active to place, some 800 to 7,000 for a set.
+  const itemsBy = { damage: useRanking(itemsJobs.damage, 250), dps: useRanking(itemsJobs.dps, 250) };
+  const items = itemsBy[metric];
   const sets = useRanking(setsJob, 250);
   const ranked = count > 1 ? sets : items;
 
@@ -247,12 +277,20 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   }, [sets.result, metric, by, state.excluded]);
   const shown: Entry[] = count > 1 ? setRows : rows;
 
+  // An item bought here comes as it's ranked, its active cast: its step goes in the combo, where it was
+  // placed. By any route: a click on its row, its set's, or a drag from one to a slot.
+  const uses = useMemo(() => new Map(shown.flatMap(usesOf).map((u) => [u.id, u])), [shown]);
+  const bought = (s: UIState, items: (number | null)[]) =>
+    withActives(
+      withItems(s, items),
+      items.flatMap((id) => (id != null && !s.items.includes(id) && uses.get(id)) || []),
+    );
   // In place of an item, bought for the build without it, as it's ranked: an upgrade of another of the
   // build's items takes that one's place, and the item's slot is left empty.
-  const pick = (id: number) => set((s) => withItems(s, buyItem(current != null ? s.items.map((x, k) => (k === slot ? null : x)) : s.items, slot, id)));
+  const pick = (id: number) => set((s) => bought(s, buyItem(current != null ? s.items.map((x, k) => (k === slot ? null : x)) : s.items, slot, id)));
   const buySet = (s: ItemSet) =>
     set((st) =>
-      withItems(
+      bought(
         st,
         buyItems(
           st.items,
@@ -266,8 +304,11 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   // Those excluded, the components among them while they're ranked.
   const excluded = state.settings.components ? state.excluded : state.excluded.filter((id) => !COMPONENT_IDS.includes(id));
 
+  // How many steps the combo has, for where an active's goes among them.
+  const steps = useMemo(() => stepCount(scenario.combo), [scenario.combo]);
+
   const hover = useHoverCard();
-  const slots = useItemSlots(state.items, (fn) => set((s) => withItems(s, fn(s.items))), { onPick: hover.hide, onSell: hover.hide });
+  const slots = useItemSlots(state.items, (fn) => set((s) => bought(s, fn(s.items))), { onPick: hover.hide, onSell: hover.hide });
   // A row's item, or a set's, dragged onto a slot is bought there alone; with a mouse or a pen, as a
   // finger on a row scrolls the list or opens its card.
   const dragOut = (id: number) => {
@@ -281,7 +322,10 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
     return gone.length ? `in place of ${gone.join(" and ")}` : bootsSlot && isBoots(r.id) ? "in the boots slot" : `in slot ${slot + 1}`;
   };
   const buyLabel = (r: Entry) =>
-    isSet(r) ? `Buy ${setList(r)}${r.replaces ? `, in place of ${r.replaces.map((x) => x.item).join(" and ")}` : ""}` : `Buy ${r.item} ${slotLabel(r)}`;
+    (isSet(r) ? `Buy ${setList(r)}${r.replaces ? `, in place of ${r.replaces.map((x) => x.item).join(" and ")}` : ""}` : `Buy ${r.item} ${slotLabel(r)}`) +
+    usesOf(r)
+      .map((u) => `, with ${cast(u, steps)}`)
+      .join("");
 
   return (
     <Card
@@ -408,6 +452,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
                 dragging={slots.bringing}
                 sim={sim}
                 champion={state.champion}
+                steps={steps}
               />
             ) : (
               <GoldScatter
@@ -429,7 +474,15 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
                   const r = count > 1 ? setRows[p.id] : rows.find((x) => x.id === p.id)!;
                   const mine = !isSet(r) && r.id === current;
                   return (
-                    <RowTip row={r} metric={metric} current={current} champion={state.champion} view="map" action={mine || touch ? undefined : buyHint(r)} />
+                    <RowTip
+                      row={r}
+                      metric={metric}
+                      current={current}
+                      champion={state.champion}
+                      steps={steps}
+                      view="map"
+                      action={mine || touch ? undefined : buyHint(r)}
+                    />
                   );
                 }}
                 onPick={(p) => buy(count > 1 ? setRows[p.id] : rows.find((x) => x.id === p.id)!)}
@@ -520,6 +573,12 @@ function Progress({ since, progress }: { since: number | null; progress: RefObje
 /** What a click on a row, or a dot on the map, does. */
 const buyHint = (r: Entry) => (isSet(r) ? `Click to buy all ${r.items.length}` : "Click to buy");
 
+/** An active a row is ranked with, and where in a combo of `steps` steps ("Lightning Bolt cast first in the combo"): bought with the row, its step goes there. */
+const cast = (u: ActiveUse, steps: number) => {
+  const place = activePlace(u, steps);
+  return `${u.name}${place ? ` cast ${place}` : ""} in the combo`;
+};
+
 /** Sizes the item column for every item that can be ranked, listed or not, so the bars stay put as the
  *  list expands and collapses, as the slot or build changes and as the components come and go. */
 const SIZER = (
@@ -567,6 +626,7 @@ function RankList({
   dragging,
   sim,
   champion,
+  steps,
 }: {
   rows: Entry[];
   shown: number;
@@ -584,6 +644,7 @@ function RankList({
   dragging: boolean;
   sim: Sim | null;
   champion: string;
+  steps: number;
 }) {
   const tt = useTooltip();
   const { name: unit, decimals } = METRICS[metric];
@@ -659,7 +720,7 @@ function RankList({
         {at.col === "iv-item" && !isSet(r) ? (
           <ItemTip id={r.id} sim={sim} />
         ) : (
-          <RowTip row={r} metric={metric} current={current} champion={champion} view="list" />
+          <RowTip row={r} metric={metric} current={current} champion={champion} steps={steps} view="list" />
         )}
         {buy}
       </>,
@@ -911,12 +972,14 @@ function nearestColumn(e: PointerEvent<HTMLElement>): string {
  *  whose dots only have positions, the numbers. Both name what the item procs and what it takes away,
  *  and say when it turns your adaptive force, which is often why; in DPS, both say how much sooner
  *  the damage is dealt, or how much longer it lasts, and what that's worth: what DPS has that damage
- *  hasn't. A set's card names its items, and its items' hits by their item. */
+ *  hasn't; and name the actives the row is ranked with that the combo hasn't, and where they're cast:
+ *  half of what a Hextech Gunblade adds. A set's card names its items, and its items' hits by their item. */
 function RowTip({
   row: r,
   metric,
   current,
   champion,
+  steps,
   view,
   action,
 }: {
@@ -924,6 +987,8 @@ function RowTip({
   metric: GainMetric;
   current: number | null;
   champion: string;
+  /** How many steps the combo has. */
+  steps: number;
   view: "list" | "map";
   action?: ReactNode;
 }) {
@@ -993,6 +1058,11 @@ function RowTip({
         </>
       )}
       {r.adaptive && <div className="tt-foot">Turns your adaptive force to {r.adaptive === "physical" ? "AD" : "AP"}</div>}
+      {usesOf(r).map((u) => (
+        <div key={u.id} className="tt-foot">
+          With {cast(u, steps)}
+        </div>
+      ))}
       {action && <div className="tt-foot">{action}</div>}
     </>
   );

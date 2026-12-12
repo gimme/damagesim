@@ -55,6 +55,14 @@ test("a job's progress, a slice at a time, then its result", async () => {
   const r = await items;
   assert.ok("result" in r);
   assert.deepEqual(r.result, rankItems(data, base, { candidates, limit: Infinity }));
+  // By DPS, an active cast where it adds the most of that: a Hydra's after an attack, which it resets.
+  const jax = { champion: "Jax", level: 11, items: [3078], combo: "E Q AA W AA AA R AA", target: { preset: "squishy" as const } };
+  const hydras = settled(1);
+  send({ lane: 1, id: 21, job: { kind: "items", base: jax, candidates: [3074, 3146], metric: "dps" } });
+  const h = await hydras;
+  assert.ok("result" in h);
+  assert.deepEqual(h.result, rankItems(data, jax, { candidates: [3074, 3146], metric: "dps", limit: Infinity }));
+  assert.notDeepEqual(h.result.items, rankItems(data, jax, { candidates: [3074, 3146], limit: Infinity }).items);
   // Sets by DPS, as the search for them has them: others than by damage, with a burn among the candidates
   // and the duration to the last damage, which it makes longer.
   const late = { ...base, settings: { castDuration: false } };
