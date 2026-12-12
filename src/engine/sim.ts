@@ -92,14 +92,15 @@ export interface Scenario {
 /**
  * What a combo step sets about a cast, where the player chooses it: the seconds it lasts after its
  * cast time (AbilitySpec.variableDuration), or the target stays in what it leaves (`stays`, its
- * 'target'), the seconds it's held to charge (charge), how many of its hits it fires
- * (variableCount), or how far the target stands for it (variableDistance). By default `value`, at
- * most `max`.
+ * 'target'), the seconds it's held to charge (charge), how many of its hits it fires, or of what it
+ * doesn't fire by itself it counts (variableCount: `unit` says what), or how far the target stands
+ * for it (variableDistance). By default `value`, at most `max`.
  */
 export interface CastSetting {
   kind: "lasts" | "stays" | "held" | "count" | "distance";
   value: number;
-  /** The least that does something: the first hit, the earliest release, one shot. */
+  /** The least that does something: the first hit, the earliest release, one shot; none of what a
+   *  cast counts without firing it (a Rebuttal that destroys no projectile). */
   min: number;
   max: number;
   /** "s", "u" (units of distance), or what the hits are called ("shots"). */
@@ -112,8 +113,9 @@ const hitsWithin = (first: number, interval: number, maxHits: number, seconds: n
 
 /** castTime: the cast's own cast time, where it differs from its spell's (a kit's castTime);
  *  distance: how far the target stands for it, where its step says (variableDistance);
- *  seconds: how long it lasts or the target stays in it (variableDuration), the step's or its default. */
-type CastCtx = { slot: Slot; spell: SpellData; rank: number; recast?: number; castTime?: number; distance?: number; seconds?: number };
+ *  seconds: how long it lasts or the target stays in it (variableDuration), the step's or its default;
+ *  count: how many it counts of what it doesn't fire by itself (variableCount's object form), likewise. */
+type CastCtx = { slot: Slot; spell: SpellData; rank: number; recast?: number; castTime?: number; distance?: number; seconds?: number; count?: number };
 /** An execute as dealt, and as the results show it (DamageRequest.normalAttack can split it). */
 type Execution = { inst: DamageInstance; records: DamageInstance[] };
 
@@ -127,10 +129,12 @@ export interface ExecuteLine {
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
-/** Why a step's number became `set`: "… lasts 0.1s to 1.25s, so E{5s} lasts 1.25s", "… fires whole shots, so R{2.5} fires 3". */
-function settingWarning(label: string, step: AbilityStep, s: CastSetting, asked: number, set: number) {
+/** Why a step's number became `set`: "… lasts 0.1s to 1.25s, so E{5s} lasts 1.25s", "… fires whole shots, so R{2.5} fires 3",
+ *  "… takes 0 to 7 projectiles, so W{9} takes 7". */
+function settingWarning(label: string, step: AbilityStep, s: CastSetting, asked: number, set: number, fired = true) {
   if (s.kind === "distance") return `${label} reaches ${s.min} to ${s.max} units, so ${formatCombo([step])} is cast at ${set}`;
-  const verb = s.kind === "lasts" ? "lasts" : s.kind === "stays" ? "hits for" : s.kind === "held" ? "is held" : "fires";
+  // What a cast counts without firing it (Rebuttal's projectiles), it takes.
+  const verb = s.kind === "lasts" ? "lasts" : s.kind === "stays" ? "hits for" : s.kind === "held" ? "is held" : fired ? "fires" : "takes";
   const within = asked >= s.min && asked <= s.max;
   const range = s.kind !== "count" ? `${s.min}s to ${s.max}s` : within ? `whole ${s.unit}` : `${s.min} to ${s.max} ${s.unit}`;
   return `${label} ${verb} ${range}, so ${formatCombo([step])} ${verb} ${set}${s.kind === "count" ? "" : "s"}`;
@@ -745,7 +749,18 @@ export class Sim {
   /** Evaluate a kit expression in the context of an ability slot. */
   evalExpr(
     e: Expr,
-    ctx: { slot: Slot; spell?: SpellData; rank?: number; hit?: number; hits?: number; recast?: number; castTime?: number; distance?: number; seconds?: number },
+    ctx: {
+      slot: Slot;
+      spell?: SpellData;
+      rank?: number;
+      hit?: number;
+      hits?: number;
+      recast?: number;
+      castTime?: number;
+      distance?: number;
+      seconds?: number;
+      count?: number;
+    },
   ): number {
     if (typeof e === "number") return e;
     const spell = ctx.spell ?? this.spellFor(ctx.slot);
@@ -771,7 +786,18 @@ export class Sim {
 
   private resolvePath(
     path: string[],
-    ctx: { slot: Slot; spell: SpellData; rank: number; hit?: number; hits?: number; recast?: number; castTime?: number; distance?: number; seconds?: number },
+    ctx: {
+      slot: Slot;
+      spell: SpellData;
+      rank: number;
+      hit?: number;
+      hits?: number;
+      recast?: number;
+      castTime?: number;
+      distance?: number;
+      seconds?: number;
+      count?: number;
+    },
   ): number {
     const h = path[0];
     const distance = ctx.distance ?? this.distance;
@@ -861,6 +887,8 @@ export class Sim {
         return this.chargeHeld.get(ctx.slot) ?? this.defaultCharge(ctx.slot);
       case "seconds":
         return ctx.seconds ?? this.castSeconds.get(ctx.slot) ?? this.defaultSeconds(ctx.slot);
+      case "count":
+        return ctx.count ?? this.castCount.get(ctx.slot) ?? this.defaultCount(ctx.slot);
       case "hit":
         return ctx.hit ?? 0;
       case "hits":
@@ -1583,6 +1611,7 @@ export class Sim {
       castTime?: number;
       distance?: number;
       seconds?: number;
+      count?: number;
     },
   ) {
     const ectx = {
@@ -1595,6 +1624,7 @@ export class Sim {
       castTime: ctx.castTime,
       distance: ctx.distance,
       seconds: ctx.seconds,
+      count: ctx.count,
     };
     let amount = this.evalExpr(comp.amount, ectx);
     if (comp.min !== undefined) amount = Math.max(amount, this.evalExpr(comp.min, ectx));
@@ -2038,6 +2068,32 @@ export class Sim {
     }
   }
 
+  /** How many the slot's last cast counts of what it doesn't fire by itself (expressions' `count`). */
+  private castCount = new Map<Slot, number>();
+  private askingCount = false;
+
+  /** A slot's `count` before it's cast: its default (0 for a cast that counts nothing, and in what the
+   *  count's own range is worked out from). */
+  private defaultCount(slot: Slot): number {
+    const c = this.abilitySpec(slot).variableCount;
+    if (typeof c !== "object" || this.askingCount) return 0;
+    return this.countOf(c, { slot, spell: this.spellFor(slot), rank: this.abilityRank(slot) })?.value ?? 0;
+  }
+
+  /** What a step can set of a cast that counts what it doesn't fire by itself (variableCount's object
+   *  form); nothing where it can count none. */
+  private countOf(c: Exclude<AbilitySpec["variableCount"], string | undefined>, ctx: CastCtx): CastSetting | null {
+    this.askingCount = true;
+    try {
+      const max = Math.round(this.evalExpr(c.max, ctx));
+      if (!(max > 0)) return null;
+      const min = Math.max(0, Math.min(max, c.min !== undefined ? Math.round(this.evalExpr(c.min, ctx)) : 0));
+      return { kind: "count", value: Math.max(min, Math.min(Math.round(this.evalExpr(c.default, ctx)), max)), min, max, unit: c.unit };
+    } finally {
+      this.askingCount = false;
+    }
+  }
+
   private defaultCharge(slot: Slot): number {
     const c = this.abilitySpec(slot).charge;
     return c ? this.evalExpr(c.default, { slot }) : 0;
@@ -2145,6 +2201,7 @@ export class Sim {
       const value = cfg.default !== undefined ? this.evalExpr(cfg.default, ctx) : this.distance;
       return { kind: "distance", value: Math.round(Math.min(value, max)), min: 0, max, unit: "u" };
     }
+    if (typeof spec.variableCount === "object") return this.countOf(spec.variableCount, ctx);
     if (spec.variableCount) {
       const { times, byDefault } = this.firedTimes(comps, ctx);
       return times.length ? { kind: "count", value: byDefault, min: 1, max: times.length, unit: spec.variableCount } : null;
@@ -2345,11 +2402,13 @@ export class Sim {
     // its last counted hit is fired (`span`): its repeating hits land within them, and its lockout
     // ends with them.
     const setting = this.settingOf(spec, variant, ectx);
+    // A count of what it doesn't fire by itself, which its expressions read, not of its hits.
+    const counts = setting?.kind === "count" && typeof spec.variableCount === "object";
     const asked = !setting ? undefined : setting.kind === "count" ? step.count : setting.kind === "distance" ? step.distance : step.duration;
     let set: number | undefined;
     if (setting && asked !== undefined) {
       set = Math.max(setting.min, Math.min(setting.kind === "count" ? Math.round(asked) : asked, setting.max));
-      if (Math.abs(set - asked) > 1e-9) this.warn(settingWarning(label, step, setting, asked, set));
+      if (Math.abs(set - asked) > 1e-9) this.warn(settingWarning(label, step, setting, asked, set, !counts));
     }
     if (step.duration !== undefined && (!setting || setting.kind === "count" || setting.kind === "distance"))
       this.warn(`${label} can't be ended early, kept on or charged: ${formatCombo([step])} casts it in full`);
@@ -2364,9 +2423,14 @@ export class Sim {
     } else this.castSeconds.delete(slot);
     // The target stands that far for the cast: its travel and damage go by it.
     if (setting?.kind === "distance") ectx.distance = set ?? setting.value;
+    // How many it counts: the step's, else as many by default.
+    if (counts) {
+      ectx.count = set ?? setting!.value;
+      this.castCount.set(slot, ectx.count);
+    } else this.castCount.delete(slot);
     const comps = variant?.components ?? spec.components ?? [];
     const span =
-      set === undefined || setting?.kind === "held" || setting?.kind === "distance"
+      set === undefined || setting?.kind === "held" || setting?.kind === "distance" || counts
         ? undefined
         : setting?.kind === "count"
           ? this.firedTimes(comps, ectx).times[set - 1]
@@ -2396,6 +2460,7 @@ export class Sim {
       ...(spec.noSpellblade ? { noSpellblade: true } : {}),
       ...(ectx.distance !== undefined ? { distance: ectx.distance } : {}),
       ...(ectx.seconds !== undefined ? { seconds: ectx.seconds } : {}),
+      ...(ectx.count !== undefined ? { count: ectx.count } : {}),
     };
     // A P step is a passive proc, not an ability cast: only the kit's own hooks see it.
     for (const e of this.effects) if (slot !== "P" || e.source === "kit") e.onCast?.(this, cast);
@@ -2513,6 +2578,7 @@ export class Sim {
             castTime,
             distance: ectx.distance,
             seconds: ectx.seconds,
+            count: ectx.count,
           });
           onHitN(n, "after");
         });

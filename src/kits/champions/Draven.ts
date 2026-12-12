@@ -5,7 +5,6 @@ const kit: ChampionKit = {
   id: "Draven",
   status: "curated",
   options: [
-    { key: "axeCatches", icon: "Q", label: "Spinning Axes caught per Q", default: 2, min: 0, max: 20, description: "Each catch re-empowers one more attack." },
     {
       key: "adoration",
       icon: "P",
@@ -18,17 +17,19 @@ const kit: ChampionKit = {
   ],
   buffStacks: { "{577427b5}": "opt.adoration" },
   notes: [
-    "Spinning Axe: Q empowers 1 + axeCatches attacks (option) with bonus physical damage on top of the attack; the bonus is assumed not to crit.",
+    "Spinning Axe: Q empowers the next attack and one more for each time its axe is caught, with bonus physical damage on top of the attack; the step says how many catches (Q{4}), 2 by default. The bonus is assumed not to crit.",
     "Whirling Death hits a lone champion twice (out and back, full damage each — the per-enemy reduction resets on reversal) and executes it if left below the Adoration stacks (option adoration).",
   ],
   abilities: {
     Q: {
+      // Each catch re-empowers one more attack.
+      variableCount: { unit: "catches", default: 2, max: 20 },
       buff: {
         id: "spinningAxe",
         label: "Spinning Axe",
-        duration: "dv.AxeDuration * (1 + opt.axeCatches)",
+        duration: "dv.AxeDuration * (1 + count)",
         empowerAttacks: {
-          count: "1 + opt.axeCatches",
+          count: "1 + count",
           components: [{ id: "axe", label: "Spinning Axe", type: "physical", amount: "Q.calc.TotalDamage" }],
         },
       },

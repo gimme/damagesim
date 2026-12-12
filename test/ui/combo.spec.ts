@@ -801,6 +801,54 @@ test("a hit that takes the target's doing is a variant of its step", async ({ ui
   );
 });
 
+test("how many times the target does it is its step's number, not a parameter", async ({ ui }) => {
+  const { step } = ui;
+  const { card, steps, type } = parts(ui);
+  const projectiles = card.getByRole("spinbutton", { name: "W projectiles" });
+  let one = 0;
+
+  await step("load", () => ui.open());
+  await step(
+    "Mel's W: one projectile destroyed by default, of none to 7",
+    async () => {
+      await pickChampion(ui, "mel");
+      await type("W");
+    },
+    async () => {
+      await expect(projectiles).toHaveValue("");
+      await expect(projectiles).toHaveAttribute("placeholder", "1");
+      await expect(projectiles).toHaveAttribute("min", "0");
+      await expect(projectiles).toHaveAttribute("max", "7");
+      await expect(projectiles.locator("..")).toHaveAttribute("title", "How many projectiles: 0 to 7");
+      await expect(ui.card("Champion").getByText("Projectiles destroyed")).toHaveCount(0);
+      one = await ui.total();
+      expect(one).toBeGreaterThan(0);
+    },
+  );
+  await step(
+    "3: a bolt for each",
+    async () => {
+      await projectiles.fill("3");
+      await projectiles.press("Enter");
+    },
+    async () => {
+      expect(await steps()).toEqual(["W{3}"]);
+      expect(await ui.total()).toBeGreaterThan(one);
+    },
+  );
+  await step(
+    "0: none",
+    async () => {
+      await projectiles.fill("0");
+      await projectiles.press("Enter");
+    },
+    async () => {
+      expect(await steps()).toEqual(["W{0}"]);
+      expect(await ui.total()).toBe(0);
+    },
+  );
+});
+
 test("forms: keys and steps as cast, unchanged while dragged", async ({ ui }) => {
   const { step } = ui;
   const { chips, key, steps } = parts(ui);

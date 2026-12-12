@@ -27,17 +27,6 @@ const kit: ChampionKit = {
       atMax: { consume: true, components: [{ id: "gm", label: "Grandmaster-at-Arms (passive)", type: "magic", amount: "R.calc.OnHitDamage", proc: true }] },
     },
   ],
-  options: [
-    {
-      key: "dodges",
-      icon: "E",
-      label: "Attacks dodged by Counter Strike",
-      default: 0,
-      min: 0,
-      max: 5,
-      description: "Each dodged attack increases Counter Strike damage by 20% (max 5).",
-    },
-  ],
   abilities: {
     Q: {
       dash: true,
@@ -59,16 +48,16 @@ const kit: ChampionKit = {
     E: {
       notes: [
         "Default: Counter Strike ends after dv.DodgeDuration seconds (it can be recast after 1s).",
-        'Option "dodges" raises the damage by dv.PercentIncreasedPerDodge per dodged attack (max dv.MaxDodgesForDamageIncrease).',
+        "Each attack it dodges raises the damage by dv.PercentIncreasedPerDodge (max dv.MaxDodgesForDamageIncrease). The target attacks none by itself, so the step says how many (E{3}), none by default.",
       ],
+      variableCount: { unit: "dodges", default: 0, max: "dv.MaxDodgesForDamageIncrease" },
       cc: [{ kind: "immobilize", duration: "dv.StunDuration" }],
       components: [
         {
           id: "strike",
           label: "Counter Strike",
           type: "magic",
-          amount:
-            "(calc.TotalDamage + dv.PercentHealthDamage / 100 * target.maxHp) * (1 + dv.PercentIncreasedPerDodge * min(opt.dodges, dv.MaxDodgesForDamageIncrease))",
+          amount: "(calc.TotalDamage + dv.PercentHealthDamage / 100 * target.maxHp) * (1 + dv.PercentIncreasedPerDodge * count)",
           delay: "dv.DodgeDuration",
           aoe: true,
         },

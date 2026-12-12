@@ -35,20 +35,8 @@ const kit: ChampionKit = {
   notes: [
     "Overwhelm: every damage instance of Mel's attacks, passive projectiles and abilities adds a stack (5s, refreshed). When the stored damage (R.calc.PassiveFlatDamage + R.calc.PassiveStackDamage per stack, after MR) reaches the target's health, the target is executed.",
     "Each ability cast gives the next attack P.dv.PassiveBonusMissiles extra projectiles (max P.dv.MaxPassiveBonusMissiles, P.dv.BonusAttackDuration s); all are assumed to hit the target.",
-    "Rebuttal's shield and move speed are not modeled. Its bolts need the target to fire projectiles into the nova: it fires none by itself, so how many is an option.",
+    "Rebuttal's shield and move speed are not modeled. Its bolts need the target to fire projectiles into the nova: it fires none by itself, so the step says how many it destroys (W{3}), one by default.",
     "Radiant Barrage hitting the target reduces its current cooldown by Q.calc.CDRefundChampHit.",
-  ],
-  options: [
-    {
-      key: "rebuttal",
-      icon: "W",
-      label: "Projectiles destroyed by Rebuttal",
-      default: 0,
-      min: 0,
-      max: 7,
-      description:
-        "The target's projectiles (attacks and abilities) each Rebuttal destroys: it fires a bolt back for each, at most dv.MaxRetaliation at one enemy.",
-    },
   ],
   marks: [
     {
@@ -123,8 +111,9 @@ const kit: ChampionKit = {
     },
     W: {
       notes: [
-        "The nova turns each projectile of an enemy's it destroys into a bolt and fires them back as it ends: the first for calc.InitialDamage, the rest for calc.SubsequentDamage each. Option \"rebuttal\": how many of the target's it destroys.",
+        "The nova turns each projectile of an enemy's it destroys into a bolt and fires them back as it ends: the first for calc.InitialDamage, the rest for calc.SubsequentDamage each. The step's count is how many of the target's projectiles (attacks and abilities) it destroys (W{3}): one by default, at most dv.MaxRetaliation at one enemy, none with W{0}.",
       ],
+      variableCount: { unit: "projectiles", default: 1, max: "dv.MaxRetaliation" },
       // The bolts home to the target at their speed (wiki) once the nova ends, dv.Duration after the cast.
       components: [
         {
@@ -132,7 +121,7 @@ const kit: ChampionKit = {
           label: "Rebuttal",
           type: "magic",
           amount: "calc.InitialDamage",
-          hits: "min(1, opt.rebuttal)",
+          hits: "min(1, count)",
           delay: "dv.Duration",
           travel: "distance / missileSpeed",
           aoe: true,
@@ -142,7 +131,7 @@ const kit: ChampionKit = {
           label: "Rebuttal (subsequent)",
           type: "magic",
           amount: "calc.SubsequentDamage",
-          hits: "min(opt.rebuttal, dv.MaxRetaliation) - 1",
+          hits: "count - 1",
           delay: "dv.Duration",
           travel: "distance / missileSpeed",
           aoe: true,

@@ -87,11 +87,10 @@ function StepNumber({
   );
 }
 
-const SETTING_TITLE: Record<CastSetting["kind"], string> = {
+const SETTING_TITLE: Record<Exclude<CastSetting["kind"], "count">, string> = {
   lasts: "How long it lasts, in seconds",
   stays: "How long the target stays in it, in seconds",
   held: "How long it charges, in seconds",
-  count: "How many it fires",
   distance: "How far the target stands, in units",
 };
 
@@ -109,7 +108,8 @@ function CastSettingField({ step, setting, onChange }: { step: AbilityStep; sett
       step={setting.kind === "count" ? 1 : setting.kind === "distance" ? 25 : 0.25}
       unit={setting.unit}
       label={`${step.slot} ${setting.unit === "s" ? "seconds" : setting.unit === "u" ? "distance" : setting.unit}`}
-      title={`${SETTING_TITLE[setting.kind]}: ${num(setting.min)} to ${num(setting.max)}`}
+      // A count is of what its unit names: the shots it fires, the projectiles it destroys.
+      title={`${setting.kind === "count" ? `How many ${setting.unit}` : SETTING_TITLE[setting.kind]}: ${num(setting.min)} to ${num(setting.max)}`}
       onChange={(v) => onChange(v === undefined ? rest : { ...rest, [key]: v })}
     />
   );

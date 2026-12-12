@@ -706,11 +706,23 @@ const ITEMS: Record<number, Factory> = {
       },
     });
   },
-  2503: (item) =>
-    effect(item, {
-      description: "Ability damage burns for magic damage over 3s; +4% AP while the target burns.",
+  2503: (item) => {
+    // Blackfire: AP for each enemy champion, epic and large monster burning. The others the abilities
+    // hit burn when the target does.
+    const burning: KitOption = {
+      key: "blackfire.targets",
+      label: "Blackfire Torch: enemies burning",
+      default: 1,
+      min: 1,
+      max: 5,
+      step: 1,
+      description: `The target and the other champions, epic and large monsters your abilities hit with it: each burns while the target does, for +${pct(dv(item, "APPerStack"))}% AP.`,
+    };
+    return effect(item, {
+      description: `Ability damage burns for magic damage over 3s; +${pct(dv(item, "APPerStack"))}% AP for each enemy burning, the target and those hit with it (an option).`,
+      options: [burning],
       dynamicStats(sim) {
-        if (sim.counter(`burn:${item.id}`) === 1) return { apMult: [1 + dv(item, "APPerStack")] };
+        if (sim.counter(`burn:${item.id}`) === 1) return { apMult: [1 + dv(item, "APPerStack") * Math.max(1, optStacks(sim, burning))] };
       },
       afterDamage(sim, inst) {
         if (!isAbilityDamage(inst)) return;
@@ -718,7 +730,8 @@ const ITEMS: Record<number, Factory> = {
         burn(item, sim, inst, "Baleful Blaze", () => calc(sim, item, "BurnDamagePerSecondCalc"), dv(item, "BurnDuration"), dv(item, "TickFrequency"));
         if (!was) sim.invalidateStats();
       },
-    }),
+    });
+  },
   2508: (item) =>
     effect(item, {
       description: "Ability damage deals bonus magic damage over 3s.",
@@ -758,11 +771,23 @@ const ITEMS: Record<number, Factory> = {
   6655: (item) =>
     effect(item, {
       description: "Damaging abilities fire 6 Echoes (12s cooldown). Against a single target: one full Echo plus 5 at 20% (2× damage total).",
-      options: [{ key: "luden.targets", label: "Luden's: enemies hit by Echoes", default: 1, min: 1, max: 6 }],
+      options: [
+        {
+          key: "luden.targets",
+          label: "Luden's: enemies hit by Echoes",
+          default: 1,
+          min: 0,
+          max: dv(item, "MaxCharges"),
+          step: 1,
+          description: "Each takes one Echo, the target first, and the Echoes left over hit the target for 20% each. 0: they hit no one.",
+        },
+      ],
       afterDamage(sim, inst) {
         if (!isAbilityDamage(inst) || !sim.isReady(`item:${item.id}`)) return;
         sim.startCooldown(`item:${item.id}`, dv(item, "Cooldown"));
-        const targets = Math.max(1, Math.min(dv(item, "MaxCharges"), sim.opt["luden.targets"] ?? 1));
+        const targets = Math.max(0, Math.min(dv(item, "MaxCharges"), Math.round(sim.opt["luden.targets"] ?? 1)));
+        // Fired all the same, at no one.
+        if (!targets) return;
         const leftover = dv(item, "MaxCharges") - targets;
         sim.deal(hit(item, "Echo", "magic", calc(sim, item, "Damage")));
         // Leftover Echoes hit the primary target for 20% each, 0.25s apart.
@@ -772,8 +797,21 @@ const ITEMS: Record<number, Factory> = {
     }),
   4646: (item) => {
     const window: { t: number; v: number }[] = [];
+    const ready: KitOption = {
+      key: "stormsurge.ready",
+      label: "Stormsurge ready at start",
+      default: 1,
+      min: 0,
+      max: 1,
+      step: 1,
+      description: `Off: Squall was triggered just before the combo, so Stormraider is on its ${dv(item, "Cooldown")}s cooldown as it starts.`,
+    };
     return effect(item, {
       description: "Dealing 25% of the target's max health within 2.5s triggers Squall: magic damage after 2s (30s cooldown).",
+      options: [ready],
+      onStart(sim) {
+        if (!(sim.opt[ready.key] ?? ready.default)) sim.startCooldown(`item:${item.id}`, dv(item, "Cooldown"));
+      },
       afterDamage(sim, inst) {
         if (inst.source === `item:${item.id}`) return;
         window.push({ t: sim.time, v: inst.final ?? 0 });

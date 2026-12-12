@@ -237,6 +237,9 @@ export interface CastInfo {
   /** How long it lasts, or the target stays in it, where a step can set it (AbilitySpec.variableDuration;
    *  expressions' `seconds`): the step's, else its default. */
   seconds?: number;
+  /** How many it counts of what it doesn't fire by itself, where a step can set it (AbilitySpec.variableCount's
+   *  object form; expressions' `count`): the step's, else its default. */
+  count?: number;
 }
 
 /**

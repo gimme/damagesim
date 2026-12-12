@@ -7,7 +7,7 @@ import { loadAllKits } from "../src/node/kits.ts";
 import { Sim, simulate, type Scenario, type TargetSpec } from "../src/engine/sim.ts";
 import type { DamageInstance } from "../src/engine/effects.ts";
 import { findItem } from "../src/engine/gamedata.ts";
-import { formatCombo, parseCombo } from "../src/engine/combo.ts";
+import { clampCombo, formatCombo, parseCombo } from "../src/engine/combo.ts";
 import { rankItems } from "../src/engine/analysis.ts";
 import { getKit, curatedChampionIds } from "../src/kits/index.ts";
 
@@ -163,6 +163,33 @@ test("Luden's Echo: one full echo plus five at 20% on a single target", () => {
   assert.equal(echoes.length, 6);
   const total = echoes.reduce((s, x) => s + x.raw, 0);
   assert.ok(Math.abs(total - 2 * echoes[0].raw) < 0.01);
+  // Six enemies take one Echo each, the target's the only one of them here; hitting none, there's none.
+  const hit = (targets: number) =>
+    bySource(
+      simulate(data, { champion: "Ahri", level: 11, items: ["Luden's Echo"], options: { "luden.targets": targets }, combo: "E", target: dummy }),
+      "item:6655",
+    );
+  assert.deepEqual(
+    hit(6).map((e) => e.label),
+    ["Echo"],
+  );
+  assert.equal(hit(0).length, 0);
+});
+
+test("Stormsurge: on cooldown as the combo starts, where its option says so", () => {
+  const squalls = (options: Record<string, number> = {}) =>
+    simulate(data, { champion: "Ahri", level: 11, items: ["Stormsurge"], options, combo: "Q W", target: { maxHp: 600, armor: 0, mr: 0 } }).events.filter(
+      (e) => e.label === "Squall",
+    ).length;
+  assert.equal(squalls(), 1);
+  assert.equal(squalls({ "stormsurge.ready": 0 }), 0);
+});
+
+test("Ultimate Hunter: all five stacks by default", () => {
+  const haste = (options: Record<string, number> = {}) =>
+    new Sim(data, { champion: "Ahri", level: 11, runes: ["Ultimate Hunter"], options, combo: [] }).stats.ultimateHaste;
+  assert.equal(haste(), 31);
+  assert.equal(haste({ "ultimateHunter.stacks": 0 }), 6);
 });
 
 test("Ability charges (ammo) limit casts: Rengar Q waits for its recharge", () => {
@@ -704,10 +731,55 @@ test("A channel ended early lands the hits fired by then, not the one at its end
   assert.equal(belveth.timeline[1].start, 0.5);
 });
 
+test("A cast counts what it doesn't fire by itself: the step's number, which its expressions read, not a parameter", () => {
+  const run = (champion: string, combo: string) => simulate(data, { champion, level: 11, combo, target: dummy });
+  const of = (champion: string, combo: string, source: string) => bySource(run(champion, combo), source);
+  const setting = (champion: string, slot: "Q" | "W" | "E" | "R") => new Sim(data, { champion, level: 11, combo: [] }).castSetting({ slot });
+  // Mel's Rebuttal destroys one projectile by default, and fires a bolt back for each: none for W{0}.
+  assert.deepEqual(setting("Mel", "W"), { kind: "count", value: 1, min: 0, max: 7, unit: "projectiles" });
+  const bolts = (combo: string) => of("Mel", combo, "W").map((e) => e.label);
+  assert.deepEqual(bolts("W"), ["Rebuttal"]);
+  assert.deepEqual(bolts("W{3}"), ["Rebuttal", "Rebuttal (subsequent)", "Rebuttal (subsequent)"]);
+  assert.deepEqual(bolts("W{0}"), []);
+  assert.equal(bolts("W{9}").length, 7);
+  // Each cast has its own.
+  assert.equal(bolts("W{3} W{2}").length, 5);
+  assert.equal(
+    formatCombo(clampCombo(parseCombo("W{9} W{0} W"), (st) => new Sim(data, { champion: "Mel", level: 11, combo: [] }).castSetting(st))),
+    "W{7} W{0} W",
+  );
+  // Jax's Counter Strike deals 20% more for each attack it dodges, none by default.
+  assert.deepEqual(setting("Jax", "E"), { kind: "count", value: 0, min: 0, max: 5, unit: "dodges" });
+  near2(of("Jax", "E{2}", "E")[0].raw / of("Jax", "E", "E")[0].raw, 1.4);
+  // Rammus's Defensive Ball Curl answers each attack he takes in it, evenly over its duration.
+  assert.equal(of("Rammus", "W", "W").length, 0);
+  const curl = of("Rammus", "W{2}", "W").map((e) => e.time);
+  assert.equal(curl.length, 2);
+  near2(curl[1] - curl[0], 2 * curl[0]);
+  // Draven's Q empowers the next attack and one more for each catch, two by default.
+  const axes = (combo: string) => run("Draven", combo).events.filter((e) => e.label === "Spinning Axe").length;
+  assert.equal(axes("Q AA*5"), 3);
+  assert.equal(axes("Q{0} AA*5"), 1);
+  assert.equal(axes("Q{4} AA*5"), 5);
+  // Taliyah's Seismic Shove knocks the target through two of Unraveled Earth's stones by default, where they're on the ground.
+  const stones = (combo: string) => of("Taliyah", combo, "W").length;
+  assert.equal(stones("E W"), 2);
+  assert.equal(stones("E W{4}"), 4);
+  assert.equal(stones("W{4}"), 0);
+  // None is a parameter of the champion's.
+  for (const id of ["Mel", "Jax", "Rammus", "Taliyah"]) assert.equal(getKit(data.champions[id]).options, undefined, id);
+  assert.deepEqual(
+    getKit(data.champions.Draven).options!.map((o) => o.key),
+    ["adoration"],
+  );
+});
+
 test("A number or hit a cast doesn't take is warned about", () => {
   const warnings = (champion: string, combo: string) => simulate(data, { champion, level: 11, combo, target: dummy }).warnings;
   assert.deepEqual(warnings("Xerath", "R{2.5}"), ["Rite of the Arcane fires whole shots, so R{2.5} fires 3"]);
   assert.deepEqual(warnings("Xerath", "R{9}"), ["Rite of the Arcane fires 1 to 5 shots, so R{9} fires 5"]);
+  assert.deepEqual(warnings("Mel", "W{9}"), ["Rebuttal takes 0 to 7 projectiles, so W{9} takes 7"]);
+  assert.deepEqual(warnings("Jax", "E{1.5}"), ["Counter Strike takes whole dodges, so E{1.5} takes 2"]);
   assert.deepEqual(warnings("Ahri", "Q{foo:3}"), ['Orb of Deception has no hit "foo" (available: out, back)']);
   assert.deepEqual(warnings("Swain", "R:endflare"), []);
   // A crit mark on a step that can't crit is ignored; "no crit" asks for what it gets.
@@ -1020,6 +1092,23 @@ test("% AP increases add up (Rabadon's + Blackfire Torch while burning)", () => 
   const ap = sim.stats.ap / 1.3;
   sim.setCounter("burn:2503", 1);
   assert.ok(Math.abs(sim.stats.ap - ap * 1.34) < 0.01, `${sim.stats.ap} vs ${ap * 1.34}`);
+});
+
+test("Blackfire Torch: +4% AP for each enemy burning, the target and those hit with it", () => {
+  const burning = (options: Record<string, number> = {}) => {
+    const sim = new Sim(data, { champion: "Brand", level: 18, items: ["Blackfire Torch"], options, combo: "E", target: dummy });
+    const ap = sim.stats.ap;
+    sim.setCounter("burn:2503", 1);
+    return sim.stats.ap / ap;
+  };
+  near2(burning(), 1.04);
+  near2(burning({ "blackfire.targets": 3 }), 1.12);
+  // Nothing burns before an ability hits.
+  const r = simulate(data, { champion: "Brand", level: 18, items: ["Blackfire Torch"], options: { "blackfire.targets": 5 }, combo: "E Q", target: dummy });
+  const [e, q] = [bySource(r, "E")[0], bySource(r, "Q")[0]];
+  const plain = simulate(data, { champion: "Brand", level: 18, items: ["Blackfire Torch"], combo: "E Q", target: dummy });
+  near2(e.raw, bySource(plain, "E")[0].raw);
+  assert.ok(q.raw > bySource(plain, "Q")[0].raw);
 });
 
 test("Lethal Tempo: stacks decay one by one after the duration", () => {

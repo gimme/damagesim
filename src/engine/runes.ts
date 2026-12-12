@@ -722,9 +722,10 @@ const RUNES: Record<number, Factory> = {
   8106: (rune) =>
     base(rune, {
       description: "Ultimate haste per unique champion takedown.",
-      options: [{ key: "ultimateHunter.stacks", label: "Ultimate Hunter stacks", default: 0, min: 0, max: 5 }],
+      // Bounty Hunter stacks, one for each enemy champion taken down: all five by default.
+      options: [{ key: "ultimateHunter.stacks", label: "Ultimate Hunter stacks", default: 5, min: 0, max: 5 }],
       stats(ctx) {
-        return { ultimateHaste: rune.values.StartingUltAH + rune.values.AdditionalUltAH * Math.min(5, ctx.opt["ultimateHunter.stacks"] ?? 0) };
+        return { ultimateHaste: rune.values.StartingUltAH + rune.values.AdditionalUltAH * Math.max(0, Math.min(5, ctx.opt["ultimateHunter.stacks"] ?? 5)) };
       },
     }),
 

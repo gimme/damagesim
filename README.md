@@ -192,7 +192,7 @@ target's items count, because the target never acts.
 | `Q:variant`             | Cast a named variant of the ability                                  |
 | `Q{out:1,back:0}`       | Set how many times each part of the ability hits                     |
 | `E{0.5s}`               | How long a channel, toggle or charge lasts, or the target stays in a zone or aura |
-| `R{3}`                  | How many shots or waves an ability lands (Xerath R, Jhin R, Yuumi R)  |
+| `R{3}`                  | How many shots or waves an ability lands (Xerath R, Jhin R, Yuumi R), or how many it counts of what the target does to it (the projectiles Mel W destroys, the attacks Jax E dodges) |
 | `ignite`                | Cast Ignite                                                          |
 | `item:rocketbelt`       | Use an item's active                                                 |
 | `energize`              | Become Energized, so the next attack fires your Energized items      |

@@ -45,7 +45,10 @@ Combo shorthand: "Q W E R P AA AA*3 3AA AA! AA? Q! Q? Q:variant Q{out:1,back:0} 
   Katarina R), a toggle left on (Karthus E), or a charge held (Sion Q{1s}, Varus Q{0s}); or how long
   the target stays in what it leaves, a zone on the ground or an aura around you (Miss Fortune
   E{2s}, Morgana W{1s}, Nasus R{15s}), by default what a target usually takes of it. R{3}: how
-  many shots Xerath R or Jhin R fires, or of Yuumi R's waves hit. Q{id:N} sets one component's hits. wait = 1 second.
+  many shots Xerath R or Jhin R fires, or of Yuumi R's waves hit; or how many a cast counts of what
+  it doesn't fire by itself: the target's projectiles Mel W destroys (1 by default), the attacks
+  Jax E dodges or Rammus W takes (0), the axes Draven catches after Q (2), the stones Taliyah W
+  knocks the target through (2). Q{id:N} sets one component's hits. wait = 1 second.
   energize: makes you Energized, so the next attack (or Voltaic's Galvanize) fires your Energized
   items; the game's Energize charges, mostly from moving, aren't simulated.
   A number past what the cast allows runs as the nearest it does, with a warning.
@@ -54,7 +57,10 @@ Common options: self.hpPercent (your HP in %, for Last Stand etc.), gameTime (mi
 Conditioning), distance (to the target; Arcane Comet, Hexoptics C44, Horizon Focus), legend.stacks,
 darkHarvest.souls, aery.cycle, grasp.charged, firstStrike.active, suddenImpact.armed, energized.ready
 (0/1, default 1: Energized as the combo starts), heartsteel.ready, heartsteel.stacks, glory.stacks, rodofages.stacks, yuntal.crit,
-deadmans.stacks, luden.targets, combat.seconds (seconds already in combat when the combo starts, 0-4;
+deadmans.stacks, luden.targets (enemies the Echoes hit, 0-6, default 1; 0: none), blackfire.targets
+(enemies burning with the target, itself included, 1-5), stormsurge.ready (0/1, default 1; 0: on
+cooldown as the combo starts), ultimateHunter.stacks (0-5, default 5),
+combat.seconds (seconds already in combat when the combo starts, 0-4;
 Liandry's, Riftmaker and Haunting Guise ramp, Grasp's charge), stacks from hits just before the
 combo (default 0; 2 Kraken stacks proc on the first attack): kraken.stacks (0-2), guinsoo.stacks
 (0-6: 4 is full, 6 makes the first attack a Phantom Hit), hullbreaker.stacks (0-4), terminus.stacks

@@ -6,19 +6,8 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     "Spiked Shell: bonus AD = 15% armor + 15% MR (static, from level and item stats); Defensive Ball Curl's extra resistances add their share while active.",
-    "Defensive Ball Curl deals its return damage for each attack of the target's against Rammus while it lasts: the target makes none by itself, so how many is an option, spread evenly over its duration.",
+    "Defensive Ball Curl deals its return damage for each attack of the target's against Rammus while it lasts: the target makes none by itself, so the step says how many (W{4}), none by default, spread evenly over its duration.",
     'For Soaring Slam during Powerball use "Q:roll R:powerball" (the roll does not collide when Soaring Slam ends it).',
-  ],
-  options: [
-    {
-      key: "curlAttacks",
-      icon: "W",
-      label: "Attacks taken in Defensive Ball Curl",
-      default: 0,
-      min: 0,
-      max: 20,
-      description: "The target's basic attacks (and abilities that apply on-hit effects) against Rammus during each Defensive Ball Curl.",
-    },
   ],
   // Spiked Shell bonus AD from total armor and MR.
   stats: ({ evalExpr }) => ({ ad: evalExpr("P.calc.TotalDamage") }),
@@ -40,8 +29,9 @@ const kit: ChampionKit = {
     },
     W: {
       notes: [
-        'Option "curlAttacks": the attacks the target makes against him while it lasts, each dealt calc.ReturnDamageCalc (with the resistances it grants).',
+        "The step's count is the attacks the target makes against him while it lasts (W{4}; its basic attacks, and abilities that apply on-hit effects): each is dealt calc.ReturnDamageCalc (with the resistances it grants). None by default.",
       ],
+      variableCount: { unit: "attacks", default: 0, max: 20 },
       // Spiked Shell also counts the bonus resistances.
       buff: {
         id: "rammusW",
@@ -59,10 +49,10 @@ const kit: ChampionKit = {
           label: "Defensive Ball Curl",
           type: "magic",
           amount: "calc.ReturnDamageCalc",
-          hits: "opt.curlAttacks",
+          hits: "count",
           // Evenly over its duration: one attack halfway through it, two at a quarter and three quarters.
-          interval: "dv.BuffDuration / max(1, opt.curlAttacks)",
-          delay: "dv.BuffDuration / max(1, opt.curlAttacks) / 2",
+          interval: "dv.BuffDuration / max(1, count)",
+          delay: "dv.BuffDuration / max(1, count) / 2",
           aoe: true,
         },
       ],

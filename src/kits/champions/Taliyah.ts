@@ -9,10 +9,9 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     "Threaded Volley: 5 rocks over ~1.5s; against one target the first deals full damage, the other four 40%. Q:boulder = cast on Worked Ground (one big rock + slow).",
-    "Unraveled Earth stones detonate when Seismic Shove knocks the target through them (E then W within 4s): the stones option sets how many (each one 25% less, max 4).",
+    "Unraveled Earth stones detonate when Seismic Shove knocks the target through them (E then W within 4s): W's step says how many (W{3}; each one 25% less, max 4), 2 by default.",
     "Weaver's Wall and Rock Surfing deal no damage.",
   ],
-  options: [{ key: "stones", icon: "E", label: "Unraveled Earth stones detonated by W", default: 2, min: 0, max: 4, step: 1 }],
   abilities: {
     Q: {
       notes: ["Rocks: first instantly, then four more over ~1.5s (≈0.375s apart)."],
@@ -51,14 +50,15 @@ const kit: ChampionKit = {
       ],
       // Knock lasts ~1s (wiki, not in data); +stun when knocked through the stones.
       cc: [{ kind: "immobilize", duration: "1 + (buff.unraveledEarth ? E.dv.StunDuration : 0)" }],
+      // The stones it knocks the target through, where Unraveled Earth's are on the ground.
+      variableCount: { unit: "stones", default: 2, max: 4 },
       components: [
         {
           id: "stones",
           label: "Unraveled Earth (detonation)",
           type: "magic",
           amount: "E.calc.DetonationDamage * (1 - E.dv.MineDamageFalloff * hit)",
-          hits: "buff.unraveledEarth ? min(opt.stones, 4) : 0",
-          maxHits: 4,
+          hits: "buff.unraveledEarth ? count : 0",
           aoe: true,
           delay: "dv.KnockupDelay + 0.2",
           interval: 0.1,

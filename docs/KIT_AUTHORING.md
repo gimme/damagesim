@@ -18,7 +18,8 @@ auto-generated one (`src/engine/autokit.ts`) that is only a rough guess.
    Ignore minion/monster damage, healing and shields on yourself.
 3. **Default = typical full cast.** Components that normally hit are on by default. A conditional extra
    ("if the target is isolated", "sweet spot", "if the Ball passes through the enemy") is a `variant`,
-   which the Combo card offers on the step; a state the champion is in or a number of times, an option.
+   which the Combo card offers on the step; a number of times for one cast is the step's count
+   (`variableCount`), and a state the champion is in, an option.
 4. **Write down assumptions** in `notes` (kit-level or ability-level). Users and AI agents read them.
 5. **Check your work**: `node scripts/check-kits.ts <Id> --verbose` must pass, and a simulated combo
    must match the rendered tooltip numbers (see "Workflow").
@@ -83,6 +84,7 @@ Amounts, hit counts, durations etc. are expression strings (or plain numbers):
 | `recast` | 1-based index of the cast within a recast chain |
 | `charge` | Seconds the slot's cast was held to charge (`charge` abilities; their default before a cast) |
 | `seconds` | Seconds the slot's cast lasts, or the target stays in it (`variableDuration`): the step's, else its default; 0 for a cast without them |
+| `count` | How many the slot's cast counts of what it doesn't fire by itself (`variableCount`'s object form): the step's, else its default; 0 for a cast without it |
 | `stacks.markId` | Current stacks of a kit mark; `buff.id` / `debuff.id` are 1 while active (or the stack count) |
 | `hit`, `hits` | Index (0-based) and count of the current hit in a multi-hit component |
 | `time`, `combatTime` | Seconds since combo start / since entering combat |
@@ -191,6 +193,19 @@ always the last), and its lockout ends when the last of them is fired. So is a c
 separate hits that a target takes only some of (Yuumi R's waves, `variableCount: 'waves'`), where a
 zone that ticks takes seconds.
 
+When what a cast deals goes by a number of something it doesn't fire by itself, give `variableCount`
+as an object, not an option: `{ unit: 'projectiles', default: 1, max: 'dv.MaxRetaliation' }` (Mel's
+Rebuttal, the target's projectiles it destroys). A step sets it for its cast (`W{3}`), a whole number
+from `min` (0 unless set) to `max`, and expressions read it as `count`: a hit for each
+(`hits: 'count'`, Rammus's Defensive Ball Curl; `'count - 1'` for the bolts after Mel's first), an
+amount that grows with it (Jax's Counter Strike: `'… * (1 + dv.PercentIncreasedPerDodge * count)'`),
+the timing (Rammus's return damage, `interval: 'dv.BuffDuration / max(1, count)'`), a buff's
+attacks (Draven's Spinning Axe, `empowerAttacks.count: '1 + count'`). Hooks get it as `cast.count`.
+`unit` is what the Combo card calls it beside the step's number ("projectiles", "dodges", "attacks",
+"catches", "stones"). Say in the notes what the count is and what it is by default. An option is for
+what holds for the champion through the combo (stacks, a form, how many tentacles stand near the
+target), not for what one cast of an ability meets.
+
 When what it deals goes by how far it goes, mark it `variableDistance: true` rather than giving it
 near and far variants: a step sets the distance for the cast (`Q{1300u}`), which its expressions, and
 those of the buffs it applies, read as `distance` (`reach` capped at its range), travel and damage
@@ -278,9 +293,11 @@ With `storeOwn: true` it stores only the champion's own attacks' and abilities' 
 damage, not items' or runes' (Yone E).
 
 **Damage the target sets off by acting** (it never acts by itself): a variant where it happens once
-(Annie's Molten Shield, `E:reflect`), as any conditional extra is; an option where it's a
-number of times (Rammus's Defensive Ball Curl, the attacks he takes in it; Mel's Rebuttal, the
-projectiles it destroys; Jax's Counter Strike, the attacks dodged). Off by default either way.
+(Annie's Molten Shield, `E:reflect`), as any conditional extra is; the step's count where it's a
+number of times (`variableCount`'s object form: Rammus's Defensive Ball Curl, the attacks he takes in
+it, `W{4}`; Jax's Counter Strike, the attacks dodged, `E{3}`; Mel's Rebuttal, the projectiles it
+destroys, `W{3}`). Off by default, except where the cast would then do nothing: Rebuttal destroys one
+projectile.
 
 **Execute / missing-health scaling**: `'calc.ExecuteThreshold'` with `execute: true` (a literal execute;
 the engine checks the target's health), or use `target.hp`, `target.missingHpPct`:

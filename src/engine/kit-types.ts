@@ -19,6 +19,8 @@
 //   charge          seconds the slot's cast was held to charge (AbilitySpec.charge; its default before a cast)
 //   seconds         seconds the slot's cast lasts, or the target stays in it (AbilitySpec.variableDuration):
 //                   the step's, else its default; 0 for a cast without them
+//   count           how many the slot's cast counts of what it doesn't fire by itself (AbilitySpec.variableCount's
+//                   object form: the projectiles Mel's Rebuttal destroys): the step's, else its default
 
 import type { DamageType } from "./damage.ts";
 import type { StatMods } from "./stats.ts";
@@ -355,8 +357,16 @@ export interface AbilitySpec {
    * The player chooses how many of its hits to fire, called this ("shots": Xerath R, Jhin R): a combo
    * step sets the count (`R{3}`), the first that many in the order they're fired, and its lockout
    * ends when the last of them is fired.
+   *
+   * As an object, a number of something the cast doesn't fire by itself, `unit` what it's called: what
+   * the target does to it while it lasts, never acting by itself (the projectiles Mel's Rebuttal
+   * destroys, the attacks Rammus takes in Defensive Ball Curl, those Jax's Counter Strike dodges), or
+   * what comes of it afterwards (the axes Draven catches, the stones Taliyah's Seismic Shove knocks
+   * the target through). A step sets it for its cast (`W{3}`), a whole number from `min` (default 0)
+   * to `max`, `default` otherwise, and expressions read it as `count`: its hits, amounts and timing,
+   * and its buffs'. A number that holds for the champion rather than for one cast is an option.
    */
-  variableCount?: string;
+  variableCount?: string | { unit: string; default: Expr; min?: Expr; max: Expr };
   /**
    * What it deals goes by how far it goes, which a combo step sets (`Q{1300u}`): the target's distance
    * for what flies at it (Nidalee's Javelin Toss, Fizz's lure), the star's whole flight (Zoe's Paddle
