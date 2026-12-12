@@ -87,7 +87,7 @@ The page is made of cards:
 | **Target**     | A preset, an enemy champion with items, or raw stats                                       |
 | **Result**     | Health bar, timeline, breakdown by source and a resist sweep, for one build or all of them |
 | **Item value** | Live ranking of the items, or sets of items, that add the most damage or DPS, as a list or a gold-vs-damage map |
-| **Settings** | Whether DoTs finish and executes kill, when the duration ends, tier 3 boots, and components in Item value |
+| **Settings** | What the duration counts to, whether DoTs are cut short and executes kill, tier 3 boots, and components in Item value |
 
 Builds open as tabs in the top bar. Each tab has its own items and runes and shares the level, target
 and settings with the others. The combo is shared too, unless you give each build its own.

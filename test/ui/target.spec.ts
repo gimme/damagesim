@@ -329,29 +329,33 @@ test("champion and custom numbers", async ({ ui }) => {
 
 test("settings", async ({ ui }) => {
   const { step } = ui;
-  const box = ui.card("Settings").getByRole("checkbox", { name: "Let burns and bleeds finish after the combo" });
+  const settings = ui.card("Settings");
+  const box = settings.getByRole("checkbox", { name: "Stop burns and bleeds 3s after the combo" });
   let total = 0;
   await step(
-    "load Ignite in the combo: burns and bleeds finish",
+    "load Ignite in the combo: burns and bleeds finish, nothing to switch on; the Duration's setting first",
     () => ui.open({ combo: "E Q W R AA R ignite" }),
     async () => {
-      await expect(box).toBeChecked();
+      await expect(box).not.toBeChecked();
+      expect((await ui.state()).settings.finishDots).toBe(true);
+      await expect(settings.getByRole("checkbox").first()).toHaveAccessibleName("“Duration” counts to the last cast");
       total = await ui.total();
     },
   );
   await step(
-    "uncheck it: only what lands in the combo",
+    "check it: only what lands in the combo and the 3 seconds after",
     () => box.click(),
     async () => {
-      await expect(box).not.toBeChecked();
+      await expect(box).toBeChecked();
+      expect((await ui.state()).settings.finishDots).toBe(false);
       expect(await ui.total()).toBeLessThan(total);
     },
   );
   await step(
-    "check it by its label: as before",
-    () => ui.card("Settings").getByText("Let burns and bleeds finish after the combo").click(),
+    "uncheck it by its label: as before",
+    () => settings.getByText("Stop burns and bleeds 3s after the combo").click(),
     async () => {
-      await expect(box).toBeChecked();
+      await expect(box).not.toBeChecked();
       expect(await ui.total()).toBe(total);
     },
   );

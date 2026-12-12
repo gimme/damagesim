@@ -261,7 +261,7 @@ test("compared", async ({ ui }) => {
       await expect(table.getByRole("rowheader", { name: "Luden's Echo" })).toHaveCount(1);
     },
   );
-  const toLastCast = ui.card("Settings").getByRole("checkbox", { name: "Duration counts to the last cast" });
+  const toLastCast = ui.card("Settings").getByRole("checkbox", { name: "“Duration” counts to the last cast" });
   let casts: number[] = [];
   await step(
     "the Duration setting off: each build's to its last damage, none shorter, and its DPS over it",

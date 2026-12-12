@@ -10,22 +10,23 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
   return (
     <Card title="Settings">
       <div className="stack">
-        <label className="row small" style={{ justifyContent: "space-between" }}>
-          Let burns and bleeds finish after the combo
-          <input type="checkbox" checked={st.finishDots} onChange={(e) => upd({ finishDots: e.target.checked })} />
-        </label>
-        <label className="row small" style={{ justifyContent: "space-between" }}>
-          Executes kill below their health line
-          <input type="checkbox" checked={st.executes} onChange={(e) => upd({ executes: e.target.checked })} />
-        </label>
-        {/* What the duration is, and so what DPS is over, wherever they're shown: the Result card, the builds compared, Item value */}
+        {/* What the Duration shown is, and so what DPS is over, wherever they are: the Result card, the builds compared, Item value */}
         <label
           className="row small"
           style={{ justifyContent: "space-between" }}
           title="DPS is the damage over the duration. All the damage is counted either way: unchecked, the duration counts to the last of it landing (a burn's last tick, a hit on its way)."
         >
-          Duration counts to the last cast
+          “Duration” counts to the last cast
           <input type="checkbox" checked={st.castDuration} onChange={(e) => upd({ castDuration: e.target.checked })} />
+        </label>
+        {/* Burns and bleeds finish unless it's checked: the setting, finishDots, is that they do */}
+        <label className="row small" style={{ justifyContent: "space-between" }}>
+          Stop burns and bleeds 3s after the combo
+          <input type="checkbox" checked={!st.finishDots} onChange={(e) => upd({ finishDots: !e.target.checked })} />
+        </label>
+        <label className="row small" style={{ justifyContent: "space-between" }}>
+          Executes kill below their health line
+          <input type="checkbox" checked={st.executes} onChange={(e) => upd({ executes: e.target.checked })} />
         </label>
         <label className="row small" style={{ justifyContent: "space-between" }}>
           Tier 3 boots (mid lane quest)

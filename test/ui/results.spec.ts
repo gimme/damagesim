@@ -35,7 +35,7 @@ test("summary and the health bar", async ({ ui }) => {
       await expect(result.locator(".stat-tile .label").nth(1)).toHaveText("Duration · DPS");
     },
   );
-  const toLastCast = ui.card("Settings").getByRole("checkbox", { name: "Duration counts to the last cast" });
+  const toLastCast = ui.card("Settings").getByRole("checkbox", { name: "“Duration” counts to the last cast" });
   let casts = 0;
   await step(
     "the Duration setting off: to the last hit's landing, longer, the same damage over it; in the page's address",

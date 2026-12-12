@@ -452,7 +452,7 @@ test("in DPS: a burn adds its damage and no time; with the duration to the last 
   );
   await step(
     "the Duration setting off, to the last damage: it takes DPS away, its bar struck from its number left of the zero line to what its damage adds right of it",
-    () => ui.card("Settings").getByRole("checkbox", { name: "Duration counts to the last cast" }).uncheck(),
+    () => ui.card("Settings").getByRole("checkbox", { name: "“Duration” counts to the last cast" }).uncheck(),
     async () => {
       const i = await current();
       expect((await damage())[i]).toBeLessThan(0);
