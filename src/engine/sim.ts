@@ -109,11 +109,11 @@ export interface Scenario {
 export interface CastSetting {
   kind: "lasts" | "stays" | "held" | "count" | "distance";
   value: number;
-  /** The least that does something: the first hit, the earliest release, one shot; none of what a
+  /** The least that does something: the first hit, the earliest release, one wave; none of what a
    *  cast counts without firing it (a Rebuttal that destroys no projectile). */
   min: number;
   max: number;
-  /** "s", "u" (units of distance), or what the hits are called ("shots"). */
+  /** "s", "u" (units of distance), or what it counts ("waves", "projectiles"). */
   unit: string;
 }
 
@@ -139,7 +139,7 @@ export interface ExecuteLine {
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
-/** Why a step's number became `set`: "… lasts 0.1s to 1.25s, so E{5s} lasts 1.25s", "… fires whole shots, so R{2.5} fires 3",
+/** Why a step's number became `set`: "… lasts 0.1s to 1.25s, so E{5s} lasts 1.25s", "… fires whole waves, so R{2.5} fires 3",
  *  "… takes 0 to 7 projectiles, so W{9} takes 7". */
 function settingWarning(label: string, step: AbilityStep, s: CastSetting, asked: number, set: number, fired = true) {
   if (s.kind === "distance") return `${label} reaches ${s.min} to ${s.max} units, so ${formatCombo([step])} is cast at ${set}`;
@@ -2505,7 +2505,7 @@ export class Sim {
       const cd = cdExpr !== undefined ? this.evalExpr(cdExpr, ectx) : (cdSpell.cooldown?.[Math.min(rank, (cdSpell.cooldown?.length ?? 1) - 1)] ?? 0) || 0;
       const haste = this.stats.abilityHaste + (isUlt ? this.stats.ultimateHaste : this.stats.basicAbilityHaste);
       const cdAfter = spell.cooldownFixed || spec.attackTimer ? cd : hasteCooldown(cd, haste);
-      const recasts = spec.recasts ?? 1;
+      const recasts = spec.recasts !== undefined ? Math.round(this.evalExpr(spec.recasts, ectx)) : 1;
       const used = (this.recastCount.get(slot) ?? 0) + 1;
       this.counters.set(`lastcast:${slot}`, this.time);
       if (used >= recasts || variant?.endsRecasts) {

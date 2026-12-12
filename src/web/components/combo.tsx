@@ -32,7 +32,7 @@ const moveStep = <T,>(steps: T[], from: number, to: number) => {
 };
 
 /**
- * A number a step sets (seconds a cast lasts or charges, the shots it fires, seconds to wait), typed
+ * A number a step sets (seconds a cast lasts or charges, the waves that hit, seconds to wait), typed
  * in its chip. Unset, the field is empty with the default as its placeholder, so a click types a
  * number from scratch; emptying it goes back to the default. A number outside what there can be
  * (the first hit, the most) counts as the nearest, and shows as it once the field is left.
@@ -128,7 +128,7 @@ function CastSettingField({
       step={setting.kind === "count" ? 1 : setting.kind === "distance" ? 25 : 0.25}
       unit={setting.unit}
       label={`${step.type === "attack" ? "AA" : step.slot} ${setting.unit === "s" ? "seconds" : setting.unit === "u" ? "distance" : setting.unit}`}
-      // A count is of what its unit names: the shots it fires, the projectiles it destroys.
+      // A count is of what its unit names: the waves that hit, the projectiles it destroys.
       title={`${setting.kind === "count" ? `How many ${setting.unit}` : SETTING_TITLE[setting.kind]}: ${num(setting.min)} to ${num(setting.max)}`}
       onChange={(v) => onChange(withValue(v))}
     />

@@ -695,18 +695,11 @@ test("A charge held for a step's seconds: damage, crowd control and cast time fo
 });
 
 test("A channel ended early lands the hits fired by then, not the one at its end", () => {
-  // Xerath R: the shots fired, the last at 1.7s (0.5s, then every 0.6s) and landing 0.627s later.
-  const xerath = simulate(data, { champion: "Xerath", level: 11, combo: "R{3} Q", target: dummy });
-  assert.deepEqual(
-    xerath.events.filter((e) => e.source === "R").map((e) => Math.round(e.time * 1000) / 1000),
-    [1.127, 1.727, 2.327],
-  );
-  const castTime = new Sim(data, { champion: "Xerath", level: 11, combo: [] }).spellFor("R").castTime ?? 0;
-  assert.ok(Math.abs(xerath.timeline[1].start - (castTime + 1.7)) < 1e-6, "free once the last shot is fired");
+  // Yuumi R: the waves that reach the target, one at least.
   assert.equal(
-    simulate(data, { champion: "Xerath", level: 11, combo: "R{0}", target: dummy }).events.filter((e) => e.source === "R").length,
+    simulate(data, { champion: "Yuumi", level: 11, combo: "R{0}", target: dummy }).events.filter((e) => e.source === "R").length,
     1,
-    "at least one shot",
+    "at least one wave",
   );
   const fiddle = (combo: string) =>
     simulate(data, { champion: "Fiddlesticks", level: 11, combo, target: dummy }).events.filter((e) => e.label === "Bountiful Harvest (final)").length;
@@ -763,8 +756,9 @@ test("A cast counts what it doesn't fire by itself: the step's number, which its
 
 test("A number or hit a cast doesn't take is warned about", () => {
   const warnings = (champion: string, combo: string) => simulate(data, { champion, level: 11, combo, target: dummy }).warnings;
-  assert.deepEqual(warnings("Xerath", "R{2.5}"), ["Rite of the Arcane fires whole shots, so R{2.5} fires 3"]);
-  assert.deepEqual(warnings("Xerath", "R{9}"), ["Rite of the Arcane fires 1 to 5 shots, so R{9} fires 5"]);
+  assert.deepEqual(warnings("Yuumi", "R{2.5}"), ["Final Chapter fires whole waves, so R{2.5} fires 3"]);
+  assert.deepEqual(warnings("Yuumi", "R{9}"), ["Final Chapter fires 1 to 5 waves, so R{9} fires 5"]);
+  assert.deepEqual(warnings("Xerath", "R{3}"), ["Rite of the Arcane's hits aren't counted: R{3} casts it in full"]);
   assert.deepEqual(warnings("Mel", "W{9}"), ["Rebuttal takes 0 to 7 projectiles, so W{9} takes 7"]);
   assert.deepEqual(warnings("Jax", "E{1.5}"), ["Counter Strike takes whole dodges, so E{1.5} takes 2"]);
   assert.deepEqual(warnings("Ahri", "Q{foo:3}"), ['Orb of Deception has no hit "foo" (available: out, back)']);
@@ -1344,6 +1338,40 @@ test("Jhin's 4th shot is the combo's to name, of his attacks and of Curtain Call
   assert.ok(again[2].start - again[1].start > 60, `${again[2].start}`);
   const five = jhin("R R R R R").timeline;
   assert.ok(five[4].start - five[3].start > 60, "four shots at most");
+});
+
+test("Xerath's Rite of the Arcane is a missile a step, each that hits raising the next ones' damage", () => {
+  const xerath = (combo: string, level = 11) => simulate(data, { champion: "Xerath", level, combo, target: dummy });
+  const sim = new Sim(data, { champion: "Xerath", level: 11, combo: [] });
+  const [base, ramp, shots] = ["R.calc.TooltipTotalDamage", "R.calc.RampDamageCalc", "R.dv.NumberOfShots"].map((e) => sim.evalExpr(e, { slot: "R" }));
+  assert.equal(sim.castSetting({ slot: "R" }), null);
+  // Fired 0.5s in, then every 0.6s, each landing 0.627s later; free once the last is fired.
+  const three = xerath("R R R Q");
+  assert.deepEqual(
+    bySource(three, "R").map((e) => Math.round(e.time * 1000) / 1000),
+    [1.127, 1.727, 2.327],
+  );
+  near2(three.timeline[3].start, 1.7);
+  bySource(three, "R").forEach((e, i) => near2(e.raw, base + i * ramp));
+  // One step, one missile; a wait between them doesn't lose the ramp, within the channel.
+  assert.equal(bySource(xerath("R"), "R").length, 1);
+  near2(bySource(xerath("R wait{3s} R"), "R")[1].raw, base + ramp);
+  // As many as its rank has: the next is another channel, after the cooldown, from no ramp.
+  const more = xerath(`R*${shots + 1}`);
+  assert.ok(more.timeline[shots].start - more.timeline[shots - 1].start > 60);
+  near2(bySource(more, "R")[shots].raw, base);
+  near2(bySource(more, "R")[shots - 1].raw, base + (shots - 1) * ramp);
+  // A missile that misses raises nothing.
+  const missed = simulate(data, {
+    champion: "Xerath",
+    level: 11,
+    combo: [
+      { type: "ability", slot: "R", miss: true },
+      { type: "ability", slot: "R" },
+    ],
+    target: dummy,
+  });
+  near2(bySource(missed, "R")[0].raw, base);
 });
 
 test("An attack's step takes its champion's variant and number: Graves's pellets that hit", () => {

@@ -45,14 +45,15 @@ Combo shorthand: "Q W E R P AA AA*3 3AA AA! AA? Q! Q? Q:variant AA:variant Q{out
   Katarina R), a toggle left on (Karthus E), or a charge held (Sion Q{1s}, Varus Q{0s}); or how long
   the target stays in what it leaves, a zone on the ground or an aura around you (Miss Fortune
   E{2s}, Morgana W{1s}, Nasus R{15s}), by default what a target usually takes of it. R{3}: how
-  many shots Xerath R fires, or of Yuumi R's waves hit; or how many a cast counts of what
+  many of Yuumi R's waves hit; or how many a cast counts of what
   it doesn't fire by itself: the target's projectiles Mel W destroys (1 by default), the attacks
   Jax E dodges or Rammus W takes (0), the axes Draven catches after Q (2), the stones Taliyah W
   knocks the target through (2). Q{id:N} sets one component's hits. wait = 1 second.
   AA:variant, AA{2}: an attack's variant or number, where the champion's attacks have one. Jhin's 4th
   shot is AA:4th (a crit, missing-health damage, then the reload), and each R step one shot of
-  Curtain Call, the 4th R:4th ("R R R R:4th"): nothing counts his shots. Graves's AA{2} hits with 2
-  of its 4 pellets.
+  Curtain Call, the 4th R:4th ("R R R R:4th"): nothing counts his shots. Xerath's R is a missile a
+  step too ("R R R"), each that hits raising the next ones' damage. Graves's AA{2} hits with 2 of
+  its 4 pellets.
   energize: makes you Energized, so the next attack (or Voltaic's Galvanize) fires your Energized
   items; the game's Energize charges, mostly from moving, aren't simulated.
   A number past what the cast allows runs as the nearest it does, with a warning.

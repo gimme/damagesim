@@ -180,16 +180,20 @@ test("a champion switch drops the other champion's variants, durations, hit coun
 });
 
 test("a step's number is clamped to what its cast allows at the build's ranks", () => {
-  const steps = parseCombo("R{5} Q");
-  const at = (r: number) => new Sim(data, { champion: "Xerath", level: 18, ranks: { Q: 5, W: 5, E: 5, R: r }, combo: [] });
-  assert.equal(formatCombo(clampCombo(steps, (st) => at(1).stepSetting(st))), "R{4} Q");
-  const kept = clampCombo(steps, (st) => at(3).stepSetting(st));
+  // Urgot's Purge is a toggle at its last rank, and lasts 4s before.
+  const steps = parseCombo("W{10s} Q");
+  const at = (w: number) => new Sim(data, { champion: "Urgot", level: 18, ranks: { Q: 5, W: w, E: 5, R: 3 }, combo: [] });
+  assert.equal(formatCombo(clampCombo(steps, (st) => at(1).stepSetting(st))), "W{4s} Q");
+  const kept = clampCombo(steps, (st) => at(5).stepSetting(st));
   assert.ok(
     kept.every((st, i) => st === steps[i]),
     "unchanged steps stay the same objects",
   );
+  // A count is a whole number of what there is.
+  const yuumi = new Sim(data, { champion: "Yuumi", level: 18, combo: [] });
+  assert.equal(formatCombo(clampCombo(parseCombo("R{9} R{2.4}"), (st) => yuumi.stepSetting(st))), "R{5} R{2}");
   // A number the cast doesn't take is dropped: seconds on a count, a count on a cast that has none.
-  assert.equal(formatCombo(clampCombo(parseCombo("R{2s} Q{3} W{1s}"), (st) => at(3).stepSetting(st))), "R Q W");
+  assert.equal(formatCombo(clampCombo(parseCombo("R{2s} Q{3} W{1s}"), (st) => yuumi.stepSetting(st))), "R Q W");
 });
 
 test("a step that does nothing for the champion or build is skipped, and says why", () => {

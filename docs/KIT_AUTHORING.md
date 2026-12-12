@@ -158,8 +158,8 @@ within them and its lockout ends with them. It lasts its lockout by default, els
 hits take; give hits that can go on longer a `maxHits`, and a channel that can a `maxDuration`
 (Aurelion Sol Q). It lasts at least until its first hit is fired, or `minDuration` when it can only
 be ended later (a recast after 0.5s: Urgot W). Hits fired before it ends still land (a missile's
-`travel` comes after its firing, Xerath R), and a hit at the end of a full channel
-(Fiddlesticks W's last tick) doesn't. Don't mark what neither the player nor the target can end (a
+`travel` comes after its firing), and a hit at the end of a full channel (Fiddlesticks W's last
+tick) doesn't. Don't mark what neither the player nor the target can end (a
 burn on the target, a poison).
 
 What the target can walk out of takes `variableDuration: 'target'`: a zone left on the ground (Miss
@@ -188,11 +188,14 @@ fear only for a tether that wasn't broken (Nocturne E: `'seconds >= dv.LeashDura
 swing lasts (Akshan E: `'castTime + seconds'`). Hooks get them as `cast.seconds`. The hits and timing
 the default is worked out from can't read it.
 
-When the player chooses how many hits it fires rather than for how long (Xerath R's shots), mark it
-`variableCount: 'shots'` instead: a step sets the count (`R{3}`, at least 1), the first that many of
-its hits in the order they're fired, and its lockout ends when the last of them is fired. So is a
-cast of a few separate hits that a target takes only some of (Yuumi R's waves,
-`variableCount: 'waves'`), where a zone that ticks takes seconds.
+A cast of a few separate hits that a target takes only some of is counted rather than timed (Yuumi
+R's waves, `variableCount: 'waves'`): a step sets the count (`R{3}`, at least 1), the first that many
+of its hits in the order they're fired, and its lockout ends when the last of them is fired. A zone
+that ticks takes seconds. An ability the player fires shot by shot isn't one cast with a count but a
+cast a shot: `recasts` (an expression: Xerath's `'dv.NumberOfShots'`), with `recastDelay` between
+them and `recastWindow` for as long as it can go on, the first cast taking what comes before the
+first shot (Xerath R, Jhin R: `castTime: 'recast == 1 ? castTime + 0.5 : 0'`). What each shot that
+hits adds to the next is a counter the kit's hooks keep, read as `stacks.name` (Xerath's ramp).
 
 When what a cast deals goes by a number of something it doesn't fire by itself, give `variableCount`
 as an object, not an option: `{ unit: 'projectiles', default: 1, max: 'dv.MaxRetaliation' }` (Mel's

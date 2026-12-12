@@ -106,7 +106,7 @@ export function describeChampion(sim: Sim) {
       buffs: buffs.map((b) => ({ id: b.id, label: b.label, stats: b.stats ?? {} })),
       debuff: spec.debuff ? { id: spec.debuff.id, label: spec.debuff.label } : null,
       cc: spec.cc ?? [],
-      recasts: spec.recasts ?? 1,
+      recasts: spec.recasts !== undefined ? Math.round(sim.evalExpr(spec.recasts, { slot })) : 1,
       notes: spec.notes ?? [],
     };
   });

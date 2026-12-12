@@ -14,7 +14,7 @@ export type ComboStep =
       hits?: Record<string, number>;
       /** Seconds the cast lasts, where the player chooses it (Smolder E's flight, Karthus E's toggle), or is held to charge (Sion Q). */
       duration?: number;
-      /** How many of its hits it fires, the first in the order they're fired, where the player chooses it (Xerath R's shots, Yuumi R's waves). */
+      /** How many of its hits it fires, the first in the order they're fired, or reach the target (Yuumi R's waves). */
       count?: number;
       /** How far the target stands for the cast, in units, where what it deals goes by it (Nidalee's Javelin Toss). */
       distance?: number;
@@ -74,7 +74,7 @@ const SLOTS = new Set(["P", "Q", "W", "E", "R"]);
  *   Q:empowered        cast a variant
  *   Q{out:1,back:0}    override component hit counts
  *   E{0.5s}  R{3}      how long the cast lasts (a channel ended early, a toggle left on, a
- *                      charge held), or how many hits it fires (Xerath R's shots)
+ *                      charge held), or how many of its hits land (Yuumi R's waves)
  *   Q{1300u}           how far the target stands for the cast (Nidalee's Javelin Toss)
  *   AA  A  AA*3  3AA   basic attacks;  AA! = forced crit,  AA? = forced non-crit
  *   AA:4th  AA{2}      an attack's variant (Jhin's 4th shot), or the number it takes (the pellets of
@@ -231,7 +231,7 @@ export function fitCombo(steps: ComboStep[], kit: ChampionKit): ComboStep[] {
 
 /**
  * The steps with each number they set kept within what its cast allows now (`range`, a CastSetting),
- * and dropped where it takes none: after a lower rank, Xerath's R{5} fires 4 shots and says so, and
+ * and dropped where it takes none: after a lower rank, Urgot's W{10s} lasts 4s and says so, and
  * Ahri's Q{3} is a plain Q. An attack's number likewise (Graves's AA{9} hits with 4 pellets).
  */
 export function clampCombo(steps: ComboStep[], range: (step: AbilityStep | AttackStep) => Pick<CastSetting, "kind" | "min" | "max"> | null): ComboStep[] {

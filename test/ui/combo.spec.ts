@@ -463,51 +463,58 @@ test("variants, numbers and refits", async ({ ui }) => {
     () => expect(menu).toHaveCount(0),
   );
 
-  const shots = number("R shots");
+  const waves = number("R waves");
   await step(
-    "Q W E R AA typed: R's shots, empty, the default as its placeholder",
-    () => type("Q W E R AA"),
+    "Yuumi, Q W E R AA typed: R's waves, empty, the default as its placeholder",
     async () => {
-      await expect(shots).toHaveValue("");
-      const [shown, max] = [Number(await shots.getAttribute("placeholder")), Number(await shots.getAttribute("max"))];
+      await pickChampion(ui, "yuumi");
+      await type("Q W E R AA");
+    },
+    async () => {
+      await expect(waves).toHaveValue("");
+      const [shown, max] = [Number(await waves.getAttribute("placeholder")), Number(await waves.getAttribute("max"))];
       expect(shown).toBeGreaterThan(0);
       expect(shown).toBeLessThanOrEqual(max);
     },
   );
   await step(
-    "99 shots: the most once left",
+    "99 waves: the most once left",
     async () => {
-      await shots.fill("99");
-      await shots.press("Tab");
+      await waves.fill("99");
+      await waves.press("Tab");
     },
     async () => {
-      const max = (await shots.getAttribute("max"))!;
-      await expect(shots).toHaveValue(max);
+      const max = (await waves.getAttribute("max"))!;
+      await expect(waves).toHaveValue(max);
       expect(await steps()).toContain(`R{${max}}`);
     },
   );
   await step(
-    "2 shots, Enter",
+    "2 waves, Enter",
     async () => {
-      await shots.fill("2");
-      await shots.press("Enter");
+      await waves.fill("2");
+      await waves.press("Enter");
     },
     async () => expect(await steps()).toContain("R{2}"),
   );
+  const stay = number("W seconds");
   let most = 0;
   await step(
-    "R rank 1: the shots set become the most it has then",
+    "Malzahar, W typed, its seconds the most; W rank 1: they become the most it has then",
     async () => {
-      most = Number(await shots.getAttribute("max"));
-      await shots.fill(String(most));
-      await shots.press("Enter");
-      await ui.card("Champion").getByRole("spinbutton", { name: "R rank" }).fill("1");
+      await pickChampion(ui, "malzahar");
+      await type("W");
+      most = Number(await stay.getAttribute("max"));
+      await stay.fill(String(most));
+      await stay.press("Enter");
+      expect(await steps()).toEqual([`W{${most}s}`]);
+      await ui.card("Champion").getByRole("spinbutton", { name: "W rank" }).fill("1");
     },
     async () => {
-      const max = Number(await shots.getAttribute("max"));
+      const max = Number(await stay.getAttribute("max"));
       expect(max).toBeLessThan(most);
-      await expect(shots).toHaveValue(String(max));
-      expect(await steps()).toContain(`R{${max}}`);
+      await expect(stay).toHaveValue(String(max));
+      expect(await steps()).toEqual([`W{${max}s}`]);
     },
   );
 

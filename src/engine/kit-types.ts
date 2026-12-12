@@ -48,7 +48,7 @@ export interface ComponentSpec {
   /**
    * Seconds a fired hit is in flight before it lands, after `delay`: `true` to the target at its
    * missile's speed (reach / missileSpeed, from the data). A cast ended early still lands the hits
-   * fired before it ends (Xerath R's shots).
+   * fired before it ends (Yuumi R's waves).
    */
   travel?: Expr | true;
   /** Area damage (some items/runes treat AoE differently). */
@@ -367,7 +367,7 @@ export interface AbilitySpec {
   /** The fewest seconds, when it can't be ended sooner (a recast allowed after 0.5s); never less than until its first hit is fired. */
   minDuration?: Expr;
   /**
-   * The player chooses how many of its hits to fire, called this ("shots": Xerath R): a combo
+   * A cast of a few separate hits that a target takes only some of, called this ("waves": Yuumi R): a combo
    * step sets the count (`R{3}`), the first that many in the order they're fired, and its lockout
    * ends when the last of them is fired.
    *
@@ -405,8 +405,8 @@ export interface AbilitySpec {
   cc?: CCSpec[];
   /** The cast dashes or blinks (Sudden Impact). */
   dash?: boolean;
-  /** Ability can be cast this many times per cooldown (Ahri R, Akali R, Riven Q…). */
-  recasts?: number;
+  /** Ability can be cast this many times per cooldown (Ahri R, Akali R, Riven Q…; Xerath R's missiles, by its rank). */
+  recasts?: Expr;
   /** Seconds before the next recast is possible (default: the cast time). */
   recastDelay?: Expr;
   /** Seconds during which the next recast is allowed; afterwards the chain ends and the cooldown applies. */
