@@ -479,3 +479,35 @@ test("another champion: a page of their own with a fresh build and the rest as i
     async () => expect(await ui.state()).toEqual({ ...zed, champion: "Ahri", items: empty, runes: RESET_STATE.runes }),
   );
 });
+
+// Sunfire Aegis's Immolate reaches the target for a while after each attack and cast: how long is a parameter.
+test("the aura parameter: how long the target stays in Sunfire Aegis's after a cast", async ({ ui }) => {
+  const { step } = ui;
+  const params = ui.card("Champion").locator("details");
+  const seconds = params.getByRole("spinbutton", { name: "Seconds in your aura after a cast" });
+  let total = 0;
+  await step(
+    "Garen with Sunfire Aegis, two attacks: 3 seconds by default",
+    async () => {
+      await ui.open({ champion: "Garen", items: [3068, null, null, null, null, null], combo: "AA AA" });
+      await params.locator("summary").click();
+    },
+    async () => {
+      await expect(seconds).toHaveValue("3");
+      total = await ui.total();
+    },
+  );
+  await step(
+    "8 seconds: more of its burn",
+    () => seconds.fill("8"),
+    async () => {
+      expect((await ui.state()).options).toMatchObject({ "aura.seconds": 8 });
+      expect(await ui.total()).toBeGreaterThan(total);
+    },
+  );
+  await step(
+    "0: none of it after a cast",
+    () => seconds.fill("0"),
+    async () => expect(await ui.total()).toBeLessThan(total),
+  );
+});

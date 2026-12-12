@@ -679,7 +679,7 @@ Physical damage to champions applies 40% Grievous Wounds for 3 s.
 
 #### Sunfire Aegis (3068), H
 - **Immolate:**
-  - **Activation:** taking or dealing damage turns it on for `AuraDuration` 3 s. Its own damage counts, so it burns for as long as an enemy is in range (wiki). In the simulator that's the whole combo, the target standing where it is: it burns a target within `Range` from the combo's start to its end, through any wait, and not after it.
+  - **Activation:** taking or dealing damage turns it on for `AuraDuration` 3 s. Its own damage counts, so it burns for as long as an enemy is in range (wiki). How long one is isn't the combo's to say; the simulator's option says it (`aura.seconds`, 3 by default): it burns a target within `Range` from the combo's start and for that long after each of your attacks and casts, a wait not one of them, and like a burn after the combo's end unless burns stop there.
   - **Damage:** `DamagePerTick` = 20 + 0.015 × bonus HP magic damage, every 1 s, within 325 + bonus size.
   - **Non-champions:** ×1.5 against minions (`MinionMod` +0.5) and ×1.8 against monsters.
   - **Tags:** proc and periodic.
@@ -700,6 +700,7 @@ Immolate: 15 per second. Minions ×1.5, monsters ×2.
 - **Heal:** `HealMultiplier` 2.5 × the post-mitigation damage dealt.
 - **Tags:** area damage, so it **triggers ability effects** (Liandry's, Luden's and so on).
 - **Timer:** leaving combat resets it. Whether the first pulse comes at 0 s or 4 s is not documented (L); the wiki wording suggests 4 s.
+- **In combat:** any damage dealt is combat (wiki, Combat status: most out-of-combat effects come 5 s after it), its own with nothing said against it, so like Immolate it goes on for as long as an enemy is in range: in the simulator, for the same option's seconds after each of your attacks and casts.
 
 #### Dead Man's Plate (3742), H
 - **Shipwrecker build-up:** moving builds Momentum (7 per 0.25 s, up to `MaxStacks` 100 after about 3.75 s), giving up to 20 move speed.

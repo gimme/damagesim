@@ -297,6 +297,23 @@ export const IN_COMBAT: KitOption = {
 };
 
 /**
+ * How long the target stays within an aura around you (Immolate, Unending Despair's Anguish) after
+ * each of your attacks and casts, and from the combo's start. In the game an aura keeps itself on for
+ * as long as an enemy is in range, which isn't the combo's to say: this says it, 3 seconds as
+ * Immolate's own lasts after damage.
+ */
+export const AURA_SECONDS: KitOption = {
+  key: "aura.seconds",
+  label: "Seconds in your aura after a cast",
+  default: 3,
+  min: 0,
+  max: 30,
+  step: 1,
+  description:
+    "How long the target stays within an aura around you (Sunfire Aegis, Unending Despair) after each of your attacks and casts, and from the combo's start. In the game it burns for as long as an enemy is in range.",
+};
+
+/**
  * An item's or rune's stacks as the combo starts, from hits just before it (none by default), `max`
  * at most: they're fresh, lasting as long from the start as stacks gained then would. They count hits
  * already made, so the combo's first is the next: Kraken Slayer at 2 procs on the first attack.
@@ -329,6 +346,8 @@ export interface EffectHooks {
   /** Stat bonuses depending on simulation state (stacks, buffs). */
   dynamicStats?(sim: Sim): Partial<StatMods> | void;
   onStart?(sim: Sim): void;
+  /** An attack, a cast or an active begins, each of a step's (AA*3), whatever it deals: not a wait. */
+  onAct?(sim: Sim): void;
   /** An ability was cast (before its damage). */
   onCast?(sim: Sim, cast: CastInfo): void;
   /**

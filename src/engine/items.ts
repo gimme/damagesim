@@ -7,6 +7,7 @@
 import type { ItemData } from "./data-types.ts";
 import {
   addOnHitRepeat,
+  AURA_SECONDS,
   DISTANCE,
   forceCrit,
   IN_COMBAT,
@@ -946,14 +947,12 @@ const ITEMS: Record<number, Factory> = {
   2502: (item) =>
     effect(item, {
       description: `Every 4s in champion combat, deals magic damage (3% bonus health) to champions within ${dv(item, "DrainRange")} units.`,
-      options: [DISTANCE],
-      // In champion combat: damage dealt within the last 3s.
-      ...aura(dv(item, "DrainRange"), dv(item, "Cooldown"), 3, (sim) =>
+      options: [DISTANCE, AURA_SECONDS],
+      // In champion combat, which its own damage keeps it in (wiki, Combat status: any damage dealt): while the target is there.
+      ...aura(dv(item, "DrainRange"), dv(item, "Cooldown"), (sim) =>
         sim.deal(hit(item, "Anguish", "magic", calc(sim, item, "DrainCalc"), { ability: true, proc: false, aoe: true, aura: true })),
       ),
-      limitations: [
-        `First pulse after 4s in combat. ${AURA_RANGE} while you're in combat with it, from the combo's start until 3s after your last other damage to it and again from your next, ${AURA_END}`,
-      ],
+      limitations: [`First pulse after 4s in combat. ${AURA_LIMITS}`],
     }),
   3068: (item) => immolate(item, "DamagePerTick"),
   6664: (item) => immolate(item, "DamagePerTick"),
@@ -1427,44 +1426,39 @@ const ITEMS: Record<number, Factory> = {
 
 /**
  * An aura around you (Immolate, Unending Despair's Anguish): `deal` every `period` seconds to a target
- * within its `range`, while it's on. In the game it's on for a few seconds after you deal or take
- * damage: `linger` seconds after your last other damage to the target here, and again from your
- * next. Immolate's own damage keeps it on for as long as an enemy is in range (wiki), which the
- * target, standing where it is, is for the whole combo: no `linger`, it burns from the combo's start
- * to its end, through any wait. An aura deals nothing after the combo's end, so a short combo has
- * none of it; a wait at its end is time for it.
+ * within its `range`, while it's there. In the game an aura is on for a few seconds after you deal or
+ * take damage, its own too (wiki: Immolate triggers from its own damage, burning for as long as an
+ * enemy is in range; combat is any damage dealt), so what ends it is the enemy leaving, which isn't
+ * the combo's to say. Its option says it (AURA_SECONDS, 3 by default): the target is within the aura
+ * from the combo's start and for that long after each of your attacks and casts, a wait not one of
+ * them. Like a burn it goes on after the combo's end, and stops there where burns do
+ * (settings.finishDots, Sim.apply).
  */
-function aura(range: number, period: number, linger: number | undefined, deal: (sim: Sim) => void): Pick<Effect, "onStart" | "afterDamage"> {
+function aura(range: number, period: number, deal: (sim: Sim) => void): Pick<Effect, "onStart" | "onAct"> {
   let pending = false;
   const next = (sim: Sim) => {
     if (pending || sim.distance > range) return;
     pending = true;
     sim.schedule(period, () => {
       pending = false;
-      if (sim.distance > range || sim.time > sim.comboEnd || (linger !== undefined && sim.time - sim.lastCombatTime > linger)) return;
+      if (sim.distance > range || sim.time - sim.lastCastEnd > sim.opt[AURA_SECONDS.key] + 1e-9) return;
       deal(sim);
       next(sim);
     });
   };
-  return {
-    // The combo's start counts as entering combat.
-    onStart: next,
-    afterDamage(sim, inst) {
-      if (!inst.flags.aura) next(sim);
-    },
-  };
+  // From the combo's start, and again from an attack or cast that finds the target gone: a period after it, as its timer starts over.
+  return { onStart: next, onAct: next };
 }
 
-const AURA_RANGE = "It reaches a target within its range (the distance option)";
-const AURA_END = "and deals nothing after the combo's end: a wait there is time for it.";
+const AURA_LIMITS =
+  "It reaches a target within its range (the distance option) from the combo's start and for 3s after each of your attacks and casts (the aura option): in the game, for as long as an enemy is in range.";
 
 function immolate(item: ItemData, calcName: string): Effect {
   return effect(item, {
     description: `While in combat, deals magic damage per second to enemies within ${dv(item, "Range")} units.`,
-    limitations: [`${AURA_RANGE} from the combo's start to its end, its own damage keeping it burning as in the game, ${AURA_END}`],
-    options: [DISTANCE],
-    // On for AuraDuration seconds after damage, its own too: for as long as the combo lasts.
-    ...aura(dv(item, "Range"), 1 / (dv(item, "TicksPerSecond") || 1), undefined, (sim) =>
+    limitations: [AURA_LIMITS],
+    options: [DISTANCE, AURA_SECONDS],
+    ...aura(dv(item, "Range"), 1 / (dv(item, "TicksPerSecond") || 1), (sim) =>
       sim.deal(hit(item, "Immolate", "magic", calc(sim, item, calcName), { dot: true, aoe: true, aura: true })),
     ),
   });

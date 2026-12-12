@@ -76,9 +76,9 @@ export interface TargetSpec {
 }
 
 export interface SimSettings {
-  /** Damage-over-time effects, burns and bleeds, go on after the combo's end, its last action's
-   *  (default true). Off, a tick after it deals nothing; a `wait` as the last step puts the end later. A
-   *  hit on its way lands either way. */
+  /** Damage-over-time effects, burns, bleeds and auras, go on after the combo's end, its last
+   *  action's (default true). Off, a tick after it deals nothing; a `wait` as the last step puts the end
+   *  later. A hit on its way lands either way. */
   finishDots?: boolean;
   /** Executes kill the target below their health line (default true); off, they deal nothing and
    *  the results mark no lines. */
@@ -371,6 +371,8 @@ export class Sim {
   combatStart = 0;
   /** When the combo's last action is over; Infinity until then. */
   comboEnd = Infinity;
+  /** When the last of the combo's attacks and casts so far is over (each of a step's, AA*3; not a wait): 0 at its start. An aura reaches the target for a while from it. */
+  lastCastEnd = 0;
   /** Time of the last damage that keeps you in combat (everything except aura damage). */
   lastCombatTime = 0;
   readonly events: DamageInstance[] = [];
@@ -1205,9 +1207,15 @@ export class Sim {
     else this.apply(req);
   }
 
+  /** An attack, a cast or an active has begun, over when you're free again: the last so far, for what goes by it (an aura's reach). */
+  private acted() {
+    this.lastCastEnd = Math.max(this.lastCastEnd, this.freeAt);
+    for (const e of this.effects) e.onAct?.(this);
+  }
+
   private apply(req: DamageRequest) {
-    // Burns and bleeds that stop with the combo (settings.finishDots off): a tick after its end deals nothing.
-    if (!this.settings.finishDots && req.flags?.dot && this.time > this.comboEnd + 1e-9) return;
+    // Burns and bleeds that stop with the combo (settings.finishDots off), an aura's damage with them: a tick after its end deals nothing.
+    if (!this.settings.finishDots && (req.flags?.dot || req.flags?.aura) && this.time > this.comboEnd + 1e-9) return;
     const st = this.stats;
     const execute = !!req.flags?.execute;
     if (execute) {
@@ -2541,6 +2549,7 @@ export class Sim {
     // The seconds a step sets end the cast, unless they're the target's stay in what it leaves.
     const ended = setting?.kind === "stays" ? undefined : span;
     this.freeAt = ended !== undefined && lockExpr !== undefined ? end + ended : Math.max(end, start + lockout);
+    this.acted();
     if (resets) {
       this.attackReadyAt = this.freeAt;
       this.resetAttackTimerCooldowns(this.freeAt);
@@ -2855,6 +2864,7 @@ export class Sim {
       const castId = this.newCastId();
       this.action = castId;
       this.freeAt = start + windup;
+      this.acted();
       this.attackReadyAt = start + period;
       if (ability) {
         const buffs = this.abilitySpec(ability.slot).buff;
@@ -2883,6 +2893,7 @@ export class Sim {
     const castTime = active.castTime ?? 0;
     this.cooldownReady.set(key, start + active.cooldown);
     this.freeAt = start + castTime;
+    this.acted();
     timeline.push({ step: stepLabel, start, end: start + castTime });
     active.cast(this, castId);
   }
