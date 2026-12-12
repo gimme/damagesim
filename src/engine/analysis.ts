@@ -10,6 +10,8 @@ import { groupRivals, itemGroups } from "./items.ts";
 import type { ItemData } from "./data-types.ts";
 
 export type Metric = "damage" | "burst" | "percentHp" | "damagePerGold" | "killTime" | "dps";
+/** What an item's gain is of: the combo's damage, or its damage per second (SimResult.dps). */
+export type GainMetric = Extract<Metric, "damage" | "dps">;
 
 export interface Summary {
   label: string;
@@ -143,6 +145,7 @@ export function rankItems(
       totalDamage: round(r.totalDamage),
       gain: round(gain),
       gainPerGold: round(perGold, 2),
+      ...perSecond(baseRes, r, gold),
       ...parts,
       // The item's hits by name alone: they're all its own.
       itemHits: parts.itemHits.map(({ name, damage }) => ({ name, damage })),
@@ -157,7 +160,21 @@ export function rankItems(
     metric,
     base: summarize(baseRes, "current build"),
     items: rows.slice(0, opts.limit ?? 25),
-    note: "gold is what the item costs: its price, less that of the build's items it's built from, which it replaces (replaces lists them). gainPerGold is damage gained per 1000 of that gold. The gain is baseDamage + itemDamage + procDamage + lostDamage: baseDamage its stats making your other hits deal more; itemDamage what the item deals itself; procDamage hits of your other damage that land only with it (procs lists them, e.g. Electrocute); lostDamage (negative) what it takes away from your other damage (lost lists it, e.g. a proc it makes land later). adaptive is your adaptive force's type with the item, where it turns it.",
+    note: "gold is what the item costs: its price, less that of the build's items it's built from, which it replaces (replaces lists them). gainPerGold is damage gained per 1000 of that gold. The gain is baseDamage + itemDamage + procDamage + lostDamage: baseDamage its stats making your other hits deal more; itemDamage what the item deals itself; procDamage hits of your other damage that land only with it (procs lists them, e.g. Electrocute); lostDamage (negative) what it takes away from your other damage (lost lists it, e.g. a proc it makes land later). adaptive is your adaptive force's type with the item, where it turns it. dpsGain is the damage per second gained, dpsGainPerGold per 1000 of the gold: dps is the damage over duration, the seconds from the first action to the last damage, so an item adds to it by adding damage and by making the combo shorter (attack speed, ability haste), and takes from it where its damage lasts longer (a burn's last tick).",
+  };
+}
+
+/** A build's damage per second beside the base's: how long its damage lasts, and what it gains of it, in all and per 1000 of `gold`. */
+function perSecond(baseRes: SimResult, r: SimResult, gold: number) {
+  const gain = r.dps - baseRes.dps;
+  return {
+    /** Seconds from the first action to the last damage. */
+    duration: round(r.duration, 3),
+    dps: round(r.dps),
+    /** Damage per second gained: by more damage, and by the same in less time; negative where it lasts longer. */
+    dpsGain: round(gain, 2),
+    /** Damage per second gained per 1000 of the gold. */
+    dpsGainPerGold: round(gold > 0 ? (gain / gold) * 1000 : 0, 2),
   };
 }
 
@@ -518,6 +535,12 @@ export interface ItemSet extends GainParts {
   gain: number;
   /** Damage gained per 1000 of the gold. */
   gainPerGold: number;
+  /** Seconds from the first action to the last damage. */
+  duration: number;
+  dps: number;
+  /** Damage per second gained, and per 1000 of the gold. */
+  dpsGain: number;
+  dpsGainPerGold: number;
   killed: boolean;
   killTime?: number;
 }
@@ -530,6 +553,8 @@ export interface ItemSetOptions {
   size: number;
   /** The items to choose from (by default the legendaries and boots, defaultCandidates). */
   candidates?: (number | string)[];
+  /** What the sets are searched for adding the most of, and ranked by: damage (the default), or damage per second. */
+  metric?: GainMetric;
   /** How many sets of each size the search builds on, the best by damage and the best per gold each (6). */
   beam?: number;
   /** Whether a build's items fit its slots (the bot lane quest's boots slot); by default six items do. */
@@ -628,6 +653,11 @@ const LIST_SWAPS = 5;
  * The 5 best sets' items swapped for every candidate, in place of the returned sets' items, took 28%
  * more simulations and returned no more of the best; the 8 best in place of 5, 3% more, for all 25
  * best both ways in 35 of the 40 in place of 31 (15 without these swaps).
+ *
+ * With `metric` "dps" the same search is for damage per second: what a set adds, alone or to another,
+ * is what it adds to that, in all and per gold, so an item that only makes the combo shorter (attack
+ * speed, ability haste) adds, and one whose damage lasts longer than it's worth (a burn) doesn't. The
+ * sets kept for a type's damage are still those adding the most of it. The numbers above are damage's.
  */
 export function* searchItemSets(
   data: GameData,
@@ -637,6 +667,8 @@ export function* searchItemSets(
   const beam = opts.beam ?? 6;
   const fits = opts.fits ?? ((items: ItemData[]) => items.length <= 6);
   const baseRes = simulate(data, base);
+  /** What a build is ranked by: its damage, or its damage per second. A set's gain is what it adds to the base's. */
+  const value = (r: SimResult) => metricValue(r, opts.metric ?? "damage");
   type Node = { added: ItemData[]; replaced: ItemData[]; build: ItemData[]; gold: number; r?: SimResult; gain: number; perGold: number };
   const root: Node = { added: [], replaced: [], build: (base.items ?? []).map((q) => findItem(data, q)), gold: 0, r: baseRes, gain: 0, perGold: 0 };
   const candidates = opts.candidates ? opts.candidates.map((q) => findItem(data, q)) : defaultCandidates(data, base);
@@ -667,7 +699,7 @@ export function* searchItemSets(
       .map((b) => b.id)
       .sort((a, b) => a - b)
       .join();
-  /** The total damage of each build simulated, by its items. */
+  /** What each build simulated is ranked by (value), by its items. */
   const totals = new Map<string, number>();
   let done = 0;
   let last: SearchProgress = { done: 0, total: 0 };
@@ -683,8 +715,8 @@ export function* searchItemSets(
     const total = done + fresh.length + ahead;
     for (const n of fresh) {
       n.r = simulate(data, { ...base, items: n.build.map((b) => b.id) });
-      totals.set(keyOf(n.build), n.r.totalDamage);
-      n.gain = n.r.totalDamage - baseRes.totalDamage;
+      totals.set(keyOf(n.build), value(n.r));
+      n.gain = value(n.r) - value(baseRes);
       n.perGold = n.gold > 0 ? (n.gain / n.gold) * 1000 : 0;
       yield (last = { done: ++done, total });
     }
@@ -731,7 +763,7 @@ export function* searchItemSets(
     // An idle candidate that adds nothing to the set it was tried with makes no set there. One that adds
     // damage wakes, alone, or after that with its set among those kept: one that adds a little to the
     // best sets, as many do, isn't tried with the others but again with the next size's best.
-    const none = new Set(tries.filter((t) => t.set && totals.get(keyOf(t.set.build))! - t.from.r!.totalDamage <= 0.5).map((t) => t.set));
+    const none = new Set(tries.filter((t) => t.set && totals.get(keyOf(t.set.build))! - value(t.from.r!) <= 0.5).map((t) => t.set));
     found = fresh.filter((n) => !none.has(n));
     const keep = new Set(size === 1 ? found : leading(found));
     const wakes = new Set(tries.filter((t) => t.set && keep.has(t.set)).map((t) => t.it));
@@ -798,7 +830,7 @@ export function* searchItemSets(
   let ordering = 0;
   const ordered: ItemData[][] = [];
   for (const n of chosen) {
-    let [at, atTotal] = [root, baseRes.totalDamage];
+    let [at, atTotal] = [root, value(baseRes)];
     const rest = [...n.added];
     while (rest.length > 1) {
       let pick: { k: number; next: Node; total: number; perGold: number } | null = null;
@@ -807,7 +839,7 @@ export function* searchItemSets(
         if (!next) continue;
         let total = totals.get(keyOf(next.build));
         if (total === undefined) {
-          total = simulate(data, { ...base, items: next.build.map((b) => b.id) }).totalDamage;
+          total = value(simulate(data, { ...base, items: next.build.map((b) => b.id) }));
           totals.set(keyOf(next.build), total);
           ordering++;
           yield last;
@@ -824,17 +856,21 @@ export function* searchItemSets(
   }
 
   const baseTally = tally(baseRes);
-  const sets = chosen.map((n, i): ItemSet => ({
-    items: ordered[i].map((it) => ({ item: it.name, id: it.id })),
-    ...(n.replaced.length ? { replaces: n.replaced.map((it) => ({ item: it.name, id: it.id })) } : {}),
-    gold: n.gold,
-    totalDamage: round(n.r!.totalDamage),
-    gain: round(n.gain),
-    gainPerGold: round(n.perGold, 2),
-    ...gainParts(baseRes, baseTally, n.r!, new Set(n.added.map((it) => `item:${it.id}`))),
-    killed: n.r!.killed,
-    ...(n.r!.killTime !== undefined ? { killTime: round(n.r!.killTime, 2) } : {}),
-  }));
+  const sets = chosen.map((n, i): ItemSet => {
+    const gain = n.r!.totalDamage - baseRes.totalDamage;
+    return {
+      items: ordered[i].map((it) => ({ item: it.name, id: it.id })),
+      ...(n.replaced.length ? { replaces: n.replaced.map((it) => ({ item: it.name, id: it.id })) } : {}),
+      gold: n.gold,
+      totalDamage: round(n.r!.totalDamage),
+      gain: round(gain),
+      gainPerGold: round(n.gold > 0 ? (gain / n.gold) * 1000 : 0, 2),
+      ...perSecond(baseRes, n.r!, n.gold),
+      ...gainParts(baseRes, baseTally, n.r!, new Set(n.added.map((it) => `item:${it.id}`))),
+      killed: n.r!.killed,
+      ...(n.r!.killTime !== undefined ? { killTime: round(n.r!.killTime, 2) } : {}),
+    };
+  });
   return { base: summarize(baseRes, "current build"), sets, evaluated: done + ordering };
 }
 

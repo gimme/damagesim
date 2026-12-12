@@ -711,6 +711,39 @@ test("rank items: a candidate's active in the combo is used with it, though the 
   near(used.gain, without.gain + used.itemDamage, 0.2);
 });
 
+test("rank items: what an item adds per second, by more damage and by the same sooner; less, where its damage lasts longer", () => {
+  const base = { champion: "Jinx", level: 11, items: ["Berserker's Greaves", "Kraken Slayer"], combo: "AA*3 W AA*4", target: { preset: "squishy" as const } };
+  const was = simulate(data, base);
+  const res = rankItems(data, base, { candidates: ["Infinity Edge", "Yun Tal Wildarrows"], metric: "dps" });
+  // Its numbers, as simulate has them: the damage over the seconds from the first action to the last damage.
+  for (const row of res.items) {
+    const r = simulate(data, { ...base, items: [...base.items, row.item] });
+    near(row.duration, r.duration, 0.001);
+    near(row.dps, r.totalDamage / r.duration, 0.1);
+    near(row.dpsGain, r.dps - was.dps);
+    near(row.dpsGainPerGold, ((r.dps - was.dps) / row.gold) * 1000);
+  }
+  // Yun Tal Wildarrows' attack speed: less damage than Infinity Edge, in less time, for more per second.
+  assert.deepEqual(
+    res.items.map((r) => r.item),
+    ["Yun Tal Wildarrows", "Infinity Edge"],
+  );
+  const [arrows, edge] = res.items;
+  assert.ok(arrows.gain < edge.gain && arrows.dpsGain > edge.dpsGain);
+  assert.equal(edge.duration, res.base.duration);
+  assert.ok(arrows.duration < res.base.duration - 0.5);
+  // Infinity Edge's is its damage over the combo's seconds; Yun Tal Wildarrows' has the build's own damage sooner too.
+  near(edge.dpsGain, edge.gain / edge.duration, 0.1);
+  near(arrows.dpsGain, arrows.gain / arrows.duration + was.totalDamage * (1 / arrows.duration - 1 / was.duration), 0.1);
+  assert.ok(arrows.dpsGain > arrows.gain / arrows.duration + 30);
+  // A burn adds damage long after the combo: more of it, and less per second.
+  const ahri = { champion: "Ahri", level: 11, items: ["Luden's Echo", "Sorcerer's Shoes"], combo: "E Q W R AA R", target: { preset: "squishy" as const } };
+  const ranked = rankItems(data, ahri, { candidates: ["Liandry's Torment"] });
+  const [torment] = ranked.items;
+  assert.ok(torment.gain > 100 && torment.dpsGain < -100 && torment.dpsGainPerGold < 0);
+  assert.ok(torment.duration > ranked.base.duration + 2);
+});
+
 test("item sets: the best by damage and per gold of every set of the candidates", () => {
   const base = { champion: "Ahri", level: 11, items: ["Luden's Echo", "Sorcerer's Shoes"], combo: "E Q W R AA R", target: { preset: "squishy" as const } };
   const candidates = [
@@ -757,6 +790,65 @@ test("item sets: the best by damage and per gold of every set of the candidates"
   assert.equal(top.gold, gold);
   near(top.gain, simulate(data, { ...base, items: [...base.items, ...top.items.map((x) => x.id)] }).totalDamage - was, 0.1);
   near(top.gainPerGold, (top.gain / gold) * 1000, 0.1);
+});
+
+test("item sets by DPS: the best in all and per gold of every set of the candidates, not those that add the most damage", () => {
+  const base = { champion: "Jinx", level: 11, items: ["Berserker's Greaves", "Kraken Slayer"], combo: "AA*3 W AA*4", target: { preset: "squishy" as const } };
+  const candidates = [
+    "Infinity Edge",
+    "Yun Tal Wildarrows",
+    "Lord Dominik's Regards",
+    "The Collector",
+    "Stormrazor",
+    "Blade of The Ruined King",
+    "Phantom Dancer",
+    "Guinsoo's Rageblade",
+    "Bloodthirster",
+    "Statikk Shiv",
+    "Liandry's Torment",
+  ];
+  const res = rankItemSets(data, base, { size: 3, candidates, metric: "dps" });
+  // Every set of three the shop sells together, simulated.
+  const was = simulate(data, base);
+  const every: { key: string; gain: number; perGold: number }[] = [];
+  for (let i = 0; i < candidates.length; i++)
+    for (let j = i + 1; j < candidates.length; j++)
+      for (let k = j + 1; k < candidates.length; k++) {
+        const set = [candidates[i], candidates[j], candidates[k]].map((q) => findItem(data, q));
+        if (set.some((it, n) => conflicts(set.slice(0, n), it))) continue;
+        const gain = simulate(data, { ...base, items: [...base.items, ...set.map((it) => it.id)] }).dps - was.dps;
+        const gold = set.reduce((sum, it) => sum + it.gold.total, 0);
+        every.push({
+          key: set
+            .map((it) => it.name)
+            .sort()
+            .join(" + "),
+          gain,
+          perGold: (gain / gold) * 1000,
+        });
+      }
+  const keys = (xs: { key: string }[]) => xs.slice(0, 5).map((x) => x.key);
+  const keyOf = (s: ItemSet) =>
+    s.items
+      .map((x) => x.item)
+      .sort()
+      .join(" + ");
+  const found = res.sets.map((s) => ({ key: keyOf(s), gain: s.dpsGain, perGold: s.dpsGainPerGold }));
+  for (const by of ["gain", "perGold"] as const)
+    assert.deepEqual(keys([...found].sort((a, b) => b[by] - a[by])), keys(every.sort((a, b) => b[by] - a[by])), by);
+  // Ranked by the DPS they add, with their damage beside it: each as simulate has it.
+  assert.ok(res.sets.every((s, i) => i === 0 || res.sets[i - 1].dpsGain >= s.dpsGain));
+  const top = res.sets[0];
+  const r = simulate(data, { ...base, items: [...base.items, ...top.items.map((x) => x.id)] });
+  near(top.dpsGain, r.dps - was.dps);
+  near(top.dpsGainPerGold, ((r.dps - was.dps) / top.gold) * 1000);
+  near(top.gain, r.totalDamage - was.totalDamage, 0.1);
+  near(top.duration, r.duration, 0.001);
+  // The search by damage has another best set, slower and of more damage; neither has a burn that only makes the combo longer.
+  const byDamage = rankItemSets(data, base, { size: 3, candidates }).sets[0];
+  assert.notEqual(keyOf(byDamage), keyOf(top));
+  assert.ok(byDamage.gain > top.gain && byDamage.dpsGain < top.dpsGain && byDamage.duration > top.duration);
+  assert.ok(!res.sets.some((s) => s.items.some((x) => x.item === "Liandry's Torment")));
 });
 
 test("item sets: an item that adds nothing alone, tried with the best sets until it adds to one: Stormsurge, short of its burst alone", () => {

@@ -40,9 +40,9 @@ passives or actives, the rest stats only), as are all live runes and Ignite. See
   cast times, attack windups, missile travel, cooldowns, DoTs and stacking effects.
 - **Flexible targets.** Fight a squishy, bruiser or tank preset scaled to its level, a real champion
   with items, or raw health, armor and magic resist.
-- **Item value ranking.** See which item adds the most damage to your build, either per gold or in
-  total, for your next slot or in place of an item you already own. It can also rank sets of several
-  items bought together.
+- **Item value ranking.** See which item adds the most damage to your build, or the most DPS, either
+  per gold or in total, for your next slot or in place of an item you already own. It can also rank
+  sets of several items bought together.
 - **Build comparison.** Keep several builds side by side as tabs and compare their damage, time to kill
   and gold.
 - **Shareable links.** The page's address encodes the whole setup, so you can bookmark or share a
@@ -86,7 +86,7 @@ The page is made of cards:
 | **Combo**      | The steps to play, edited by clicking or typed as [shorthand](#combo-shorthand)            |
 | **Target**     | A preset, an enemy champion with items, or raw stats                                       |
 | **Result**     | Health bar, timeline, breakdown by source and a resist sweep, for one build or all of them |
-| **Item value** | Live ranking of the items, or sets of items, that add the most damage, as a list or a gold-vs-damage map |
+| **Item value** | Live ranking of the items, or sets of items, that add the most damage or DPS, as a list or a gold-vs-damage map |
 | **Settings**   | Whether DoTs finish and executes kill, tier 3 boots, and components in Item value          |
 
 Builds open as tabs in the top bar. Each tab has its own items and runes and shares the level, target
@@ -118,7 +118,7 @@ damagesim <command> [options]
 | ------------- | ------------------------------------------------------------- |
 | `simulate`    | Run a combo and print the damage by source                    |
 | `compare`     | Compare several item builds on the same scenario              |
-| `rank-items`  | Damage each item adds to a build (`--size <n>` for item sets) |
+| `rank-items`  | Damage each item adds to a build (`--size <n>` for item sets, `--metric dps` for DPS) |
 | `optimize`    | Best *n* items from a pool                                    |
 | `combo-order` | Best ordering of the combo's steps                            |
 | `sweep`       | Damage as the target's armor or magic resist varies           |

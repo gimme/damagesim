@@ -7,7 +7,19 @@ import { parseArgs } from "node:util";
 import { loadGameData } from "../node/load.ts";
 import { loadAllKits } from "../node/kits.ts";
 import { simulate, Sim, type Scenario, type TargetSpec, type SimResult } from "../engine/sim.ts";
-import { compare, rankItems, rankItemSets, optimizeItems, optimizeCombo, resistSweep, summarize, type GainParts, type Metric } from "../engine/analysis.ts";
+import {
+  compare,
+  rankItems,
+  rankItemSets,
+  optimizeItems,
+  optimizeCombo,
+  resistSweep,
+  summarize,
+  type GainParts,
+  type ItemSet,
+  type Metric,
+  type Summary,
+} from "../engine/analysis.ts";
 import { describeChampion, describeItem, listItems, listRunes, listChampions } from "../engine/describe.ts";
 import { SCENARIO_HELP } from "../engine/help.ts";
 import { isTargetPreset } from "../engine/presets.ts";
@@ -44,7 +56,7 @@ Scenario options (simulate / compare / rank-items / optimize / combo-order / swe
 Other options
   --metric damage|burst|percentHp|damagePerGold|killTime|dps   (compare/rank/optimize)
   --slots <n> --pool <a,b,c> --top <n>                                (optimize)
-  --size <n> --pool <a,b,c> --top <n>  --metric damage|damagePerGold  (rank-items)
+  --size <n> --pool <a,b,c> --top <n>  --metric damage|damagePerGold|dps  (rank-items)
   --components                          every component too, one item at a time, without --pool  (rank-items)
   --stat armor|mr --from 0 --to 300 --step 10                         (sweep)
 `;
@@ -148,6 +160,20 @@ function buildScenario(): Scenario {
 const pad = (s: string | number, n: number) => String(s).padEnd(n);
 const num = (v: number, d = 0) => v.toFixed(d);
 
+/** The build items are ranked for: its damage, with `dps` over its seconds, and its items. */
+const baseOf = (b: Summary, dps: boolean) =>
+  `${num(b.totalDamage)} dmg${dps ? ` in ${b.duration.toFixed(2)}s, ${num(b.dps)} DPS,` : ""} with ${b.items.join(", ") || "no items"}`;
+
+/** What a ranked item or set gains, the build's total with it, its cost and its gain per gold: of damage, or with `dps` of damage per second. */
+const gainOf = (
+  x: Pick<ItemSet, "gain" | "totalDamage" | "gainPerGold" | "dps" | "dpsGain" | "dpsGainPerGold" | "gold" | "replaces">,
+  dps: boolean,
+  width = 0,
+) => {
+  const [gain, total, perGold] = dps ? [x.dpsGain, `${num(x.dps)} DPS`, x.dpsGainPerGold] : [x.gain, `${num(x.totalDamage)} total`, x.gainPerGold];
+  return `${pad(`${gain < 0 ? "" : "+"}${num(gain)}`, width + 1)} (${total}, ${x.gold}g${x.replaces ? ` upgrading ${x.replaces.map((r) => r.item).join(", ")}` : ""}, ${perGold}/1000g)`;
+};
+
 /** What an item's or a set's gain procs and takes away, and the adaptive force it turns. */
 const partsOf = (x: Pick<GainParts, "procs" | "lost" | "adaptive">) =>
   `${x.procs.length ? `  procs ${x.procs.map((p) => `${p.name} +${num(p.damage)}`).join(", ")}` : ""}${x.lost.length ? `  lost ${x.lost.map((l) => `${l.name} ${num(l.damage)}`).join(", ")}` : ""}${x.adaptive ? `  (adaptive force ${x.adaptive === "physical" ? "AD" : "AP"})` : ""}`;
@@ -240,28 +266,21 @@ async function main() {
         if (o.components) throw new Error("--components ranks one item at a time: sets are of legendaries and boots");
         const size = Number(o.size);
         const top = Number(o.top ?? 25);
-        const res = rankItemSets(data, buildScenario(), { size, candidates: pool, limit: top });
+        // The sets that add the most damage, or with dps the most damage per second: a search of its own.
+        const dps = metric === "dps";
+        const res = rankItemSets(data, buildScenario(), { size, candidates: pool, limit: top, metric: dps ? "dps" : "damage" });
         const perGold = metric === "damagePerGold";
+        const by = perGold || dps ? metric : "damage";
         const sets = perGold ? [...res.sets].sort((a, b) => b.gainPerGold - a.gainPerGold).slice(0, top) : res.sets.slice(0, top);
-        return out({ metric: perGold ? metric : "damage", base: res.base, evaluated: res.evaluated, sets }, () => {
-          console.log(
-            `Base: ${num(res.base.totalDamage)} dmg with ${res.base.items.join(", ") || "no items"}. Adding ${size} items (ranked by ${perGold ? metric : "damage"}, ${res.evaluated} builds simulated):`,
-          );
-          sets.forEach((x, i) =>
-            console.log(
-              `${pad(i + 1 + ".", 4)}${x.items.map((it) => it.item).join(" + ")}  +${num(x.gain)} (${num(x.totalDamage)} total, ${x.gold}g${x.replaces ? ` upgrading ${x.replaces.map((r) => r.item).join(", ")}` : ""}, ${x.gainPerGold}/1000g)${partsOf(x)}`,
-            ),
-          );
+        return out({ metric: by, base: res.base, evaluated: res.evaluated, sets }, () => {
+          console.log(`Base: ${baseOf(res.base, dps)}. Adding ${size} items (ranked by ${by}, ${res.evaluated} builds simulated):`);
+          sets.forEach((x, i) => console.log(`${pad(i + 1 + ".", 4)}${x.items.map((it) => it.item).join(" + ")}  ${gainOf(x, dps)}${partsOf(x)}`));
         });
       }
       const res = rankItems(data, buildScenario(), { metric, limit: Number(o.top ?? 25), candidates: pool, components: o.components });
       return out(res, () => {
-        console.log(`Base: ${num(res.base.totalDamage)} dmg with ${res.base.items.join(", ") || "no items"}. Adding one item (ranked by ${metric}):`);
-        res.items.forEach((x, i) =>
-          console.log(
-            `${pad(i + 1 + ".", 4)}${pad(x.item, 28)}+${pad(num(x.gain), 8)} (${num(x.totalDamage)} total, ${x.gold}g${x.replaces ? ` upgrading ${x.replaces.map((r) => r.item).join(", ")}` : ""}, ${x.gainPerGold}/1000g)${partsOf(x)}`,
-          ),
-        );
+        console.log(`Base: ${baseOf(res.base, metric === "dps")}. Adding one item (ranked by ${metric}):`);
+        res.items.forEach((x, i) => console.log(`${pad(i + 1 + ".", 4)}${pad(x.item, 28)}${gainOf(x, metric === "dps", 8)}${partsOf(x)}`));
       });
     }
     case "optimize": {

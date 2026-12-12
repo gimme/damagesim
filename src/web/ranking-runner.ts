@@ -7,13 +7,13 @@
 import type { GameData } from "../engine/gamedata.ts";
 import type { Scenario } from "../engine/sim.ts";
 import type { ItemData } from "../engine/data-types.ts";
-import { rankItems, searchItemSets, type SearchProgress } from "../engine/analysis.ts";
+import { rankItems, searchItemSets, type GainMetric, type SearchProgress } from "../engine/analysis.ts";
 
 export type RankJob =
   /** What each candidate would add as the next item (all of them, unlimited); `held`, the one the build has in their place (see rankItems). */
   | { kind: "items"; base: Scenario; candidates?: number[]; held?: number }
-  /** The best sets of `size` candidates to add, in a build of `slots` slots (7 with the bot lane quest's boots slot). */
-  | { kind: "sets"; base: Scenario; size: number; slots: number; candidates?: number[] };
+  /** The best sets of `size` candidates to add, in a build of `slots` slots (7 with the bot lane quest's boots slot), by damage or by `metric`. */
+  | { kind: "sets"; base: Scenario; size: number; slots: number; candidates?: number[]; metric?: GainMetric };
 
 export type ItemRanking = ReturnType<typeof rankItems>;
 export type SetRanking = ReturnType<typeof searchItemSets> extends Generator<unknown, infer R> ? R : never;
@@ -34,7 +34,7 @@ const INVENTORY = 6;
 function* steps(data: GameData, job: RankJob): Generator<SearchProgress, RankResult> {
   if (job.kind === "items") return rankItems(data, job.base, { candidates: job.candidates, held: job.held, limit: Infinity });
   const fits = (items: ItemData[]) => items.length <= job.slots && items.filter((it) => !it.tags.includes("Boots")).length <= INVENTORY;
-  return yield* searchItemSets(data, job.base, { size: job.size, candidates: job.candidates, fits });
+  return yield* searchItemSets(data, job.base, { size: job.size, candidates: job.candidates, metric: job.metric, fits });
 }
 
 /**

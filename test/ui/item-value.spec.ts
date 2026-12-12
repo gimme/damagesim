@@ -1,7 +1,7 @@
 // The Item value card: the item to rank in place of (the build's, in its address, followed as it moves and brought back by undo) and the empty slot to
 // rank for (the card's own, for the next change to the build), the ranking sorted two ways, Show more, buying from a row or by dragging its item onto
-// a slot, the gold map, every pair of boots for the boots slot (those that add nothing, or take damage away, too), what a card calls a hit, and
-// the components, ranked with their setting.
+// a slot, the gold map, the ranking in DPS (the list, its cards, the map and the sets), every pair of boots for the boots slot (those that add
+// nothing, or take damage away, too), what a card calls a hit, and the components, ranked with their setting.
 
 import { test, expect, attrs, num, texts, DATA, type UI } from "./ui.ts";
 import { defaultCandidates } from "../../src/engine/analysis.ts";
@@ -312,6 +312,155 @@ test("slots and the gold map", async ({ ui }) => {
       await expect(map).toHaveCount(0);
       expect(await rows.count()).toBeGreaterThan(0);
     },
+  );
+});
+
+// Jinx's attacks: an item's attack speed adds no damage to them, and lands them sooner.
+test("in DPS: ranked by what an item adds per second, its attack speed's time saved a part of its bar; the map and the sets too", async ({ ui }) => {
+  const { step } = ui;
+  const { card, rows, names, perGold, damage } = parts(ui);
+  const value = card.getByRole("group", { name: "Value in" });
+  const row = (name: string) => rows.filter({ has: ui.page.locator(".iv-name", { hasText: name }) });
+  const rankOf = async (name: string) => (await names()).indexOf(name);
+  const legend = card.locator(".iv-head .iv-track");
+  let byDamage = 0;
+
+  await step(
+    "load: in damage, no time saved in any bar",
+    async () => {
+      await ui.open({ champion: "Jinx", combo: "AA*3 W AA*4", items: [3006, 6672, null, null, null, null] });
+      await card.getByRole("button", { name: "Show more" }).click();
+    },
+    async () => {
+      await expect(value.getByRole("button", { name: "Damage" })).toHaveAttribute("aria-pressed", "true");
+      await expect(card.locator(".iv-bar.iv-faster")).toHaveCount(0);
+      await expect(legend).not.toContainText("faster");
+      byDamage = await rankOf("Yun Tal Wildarrows");
+      expect(byDamage).toBeGreaterThan(0);
+    },
+  );
+  await step(
+    "DPS: ranked by DPS per gold, to a decimal, Yun Tal Wildarrows higher, the time it saves a part of its bar and in the legend",
+    () => value.getByRole("button", { name: "DPS" }).click(),
+    async () => {
+      await expect(card.getByRole("table", { name: "Items ranked by the DPS they add" })).toBeVisible();
+      await expect(card.getByRole("columnheader", { name: "per 1000g", exact: true })).toHaveAttribute("aria-sort", "descending");
+      await expect(card.getByRole("columnheader", { name: "DPS", exact: true })).toBeVisible();
+      await expect(card.getByRole("columnheader", { name: "damage", exact: true })).toHaveCount(0);
+      expect(descending(await perGold())).toBe(true);
+      expect((await texts(rows.locator(".iv-pg"))).filter((t) => !/^\d+\.\d$/.test(t))).toEqual([]);
+      expect(await rankOf("Yun Tal Wildarrows")).toBeLessThan(byDamage);
+      await expect(row("Yun Tal Wildarrows").locator(".iv-bar.iv-faster")).toHaveCount(1);
+      await expect(row("Infinity Edge").locator(".iv-bar.iv-faster")).toHaveCount(0);
+      await expect(legend).toContainText("faster");
+    },
+  );
+  await step(
+    "hover its bar: how much sooner, and the DPS that's worth",
+    () => row("Yun Tal Wildarrows").locator(".iv-track").hover(),
+    async () => {
+      await expect(ui.tooltip).toContainText("Yun Tal Wildarrows · ");
+      await expect(ui.tooltip.locator(".tt-row", { hasText: /^\d\.\d\ds faster/ }).locator("strong")).toHaveText(/^\+\d+$/);
+    },
+  );
+  await step("the pointer away", () => ui.unhover());
+  await step(
+    "sort by DPS",
+    () => card.getByRole("button", { name: "DPS", exact: true }).last().click(),
+    async () => {
+      expect(descending(await damage())).toBe(true);
+      await expect(card.getByRole("columnheader", { name: "DPS", exact: true })).toHaveAttribute("aria-sort", "descending");
+    },
+  );
+  const map = card.getByRole("img", { name: "DPS gained versus item cost" });
+  let listed = 0;
+  await step(
+    "Gold map: DPS gained by cost, a dot per item listed",
+    async () => {
+      listed = await rows.count();
+      await card.getByRole("button", { name: "Gold map" }).click();
+    },
+    async () => {
+      await expect(map).toBeVisible();
+      await expect(map.locator('circle[stroke-width="2"]:not([r="9"])')).toHaveCount(listed);
+      await expect(map).toContainText("DPS gained");
+    },
+  );
+  await step(
+    "hover a dot: its DPS",
+    async () => {
+      const b = (await map.locator('circle[stroke-width="2"]:not([r="9"])').first().boundingBox())!;
+      await ui.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    },
+    async () => {
+      await expect(ui.tooltip).toContainText("DPS gained");
+      await expect(ui.tooltip).toContainText("Per 1000 gold");
+    },
+  );
+  await step("the pointer away", () => ui.unhover());
+  const sets = async () => (await attrs(rows.getByRole("button", { name: /^Buy / }), "aria-label")) as string[];
+  let byDps: string[] = [];
+  await step(
+    "List, 2 items: the sets that add the most DPS, searched for",
+    async () => {
+      await card.getByRole("button", { name: "List" }).click();
+      await card.locator(".iv-count").getByRole("button", { name: "2", exact: true }).click();
+    },
+    async () => {
+      await expect(card.getByRole("table", { name: "Sets of items ranked by the DPS they add" })).toBeVisible();
+      expect(descending(await damage())).toBe(true);
+      byDps = await sets();
+      expect(byDps[0]).toContain("Yun Tal Wildarrows");
+      await expect(rows.first().locator(".iv-bar.iv-faster")).toHaveCount(1);
+    },
+  );
+  await step(
+    "Damage: other sets, those that add the most damage",
+    () => value.getByRole("button", { name: "Damage" }).click(),
+    async () => {
+      await expect(card.getByRole("table", { name: "Sets of items ranked by the damage they add" })).toBeVisible();
+      expect(descending(await damage())).toBe(true);
+      expect(await sets()).not.toEqual(byDps);
+      await expect(card.locator(".iv-bar.iv-faster")).toHaveCount(0);
+    },
+  );
+});
+
+// Liandry's Torment burns for seconds after Ahri's combo: more damage, over far longer.
+test("in DPS: an item whose damage lasts longer takes DPS away, its bar struck out for it", async ({ ui }) => {
+  const { step } = ui;
+  const { card, rows, damage, bars, caption } = parts(ui);
+  const current = async () => (await attrs(rows, "aria-current")).indexOf("true");
+
+  await step(
+    "Ahri, in place of her Liandry's Torment: it adds damage",
+    () => ui.open({ items: [6655, 3020, 6653, null, null, null], replace: 6653 }),
+    async () => {
+      await expect(caption).toHaveText("In place of Liandry's Torment");
+      expect((await damage())[await current()]).toBeGreaterThan(0);
+    },
+  );
+  await step(
+    "DPS: it takes some away, its bar struck from its number left of the zero line to what its damage adds right of it",
+    () => card.getByRole("group", { name: "Value in" }).getByRole("button", { name: "DPS" }).click(),
+    async () => {
+      const i = await current();
+      expect((await damage())[i]).toBeLessThan(0);
+      const [from, to] = (await bars())[i];
+      expect(from).toBeLessThan(-1);
+      expect(to).toBeGreaterThan(1);
+      // The rest add DPS: an item that adds none isn't listed.
+      expect((await damage()).filter((d, k) => k !== i && d <= 0)).toEqual([]);
+    },
+  );
+  await step(
+    "hover its bar: how much longer, and the DPS that takes away",
+    async () =>
+      rows
+        .nth(await current())
+        .locator(".iv-track")
+        .hover(),
+    () => expect(ui.tooltip.locator(".tt-row", { hasText: /^\d\.\d\ds longer/ }).locator("strong")).toHaveText(/^−\d+$/),
   );
 });
 

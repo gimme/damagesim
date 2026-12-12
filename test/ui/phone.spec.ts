@@ -81,6 +81,20 @@ test("phone width", async ({ ui }) => {
       await expect(rows.first().locator(".iv-name")).toBeHidden();
     },
   );
+  const value = iv.getByRole("group", { name: "Value in" });
+  await step(
+    "DPS: the one number is DPS's, and the card's heading fits the screen with its switch",
+    () => value.getByRole("button", { name: "DPS" }).tap(),
+    async () => {
+      await expect(swap).toHaveAccessibleName("Ranked by DPS; rank per 1000 gold");
+      await fits();
+    },
+  );
+  await step(
+    "Damage again",
+    () => value.getByRole("button", { name: "Damage" }).tap(),
+    () => expect(swap).toHaveAccessibleName("Ranked by damage; rank per 1000 gold"),
+  );
   let name = "";
   await step(
     "tap a row's item: its card, with Buy",

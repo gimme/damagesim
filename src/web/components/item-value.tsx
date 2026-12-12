@@ -1,7 +1,7 @@
 // Item value: what each legendary or pair of boots would add to the current build (each component too,
-// with its setting), or the best sets of several to buy together (item-sets.tsx), ranked by damage
-// per gold or total damage, as a list or a gold-vs-damage map. Recomputed live as the build changes,
-// in the ranking worker (ranking.ts).
+// with its setting), or the best sets of several to buy together (item-sets.tsx), in damage or in
+// damage per second, ranked by it per gold or in all, as a list or a gold-vs-damage map. Recomputed
+// live as the build changes, in the ranking worker (ranking.ts).
 
 import {
   useEffect,
@@ -23,18 +23,30 @@ import { useItemSlots } from "./drag.tsx";
 import { Card, Chevron, fmt } from "./common.tsx";
 import { GoldScatter, useTooltip, type GoldPoint } from "./charts.tsx";
 import { CountPicker, Excluded, SetItems, setKey, setList, setName } from "./item-sets.tsx";
-import { componentCandidates, defaultCandidates, type ItemSet } from "../../engine/analysis.ts";
+import { componentCandidates, defaultCandidates, type GainMetric, type ItemSet } from "../../engine/analysis.ts";
 import type { Scenario, Sim } from "../../engine/sim.ts";
 import { buildItems, room, setPool, settled, type Set, type UIState } from "../state.ts";
 import { useRanking, type ItemRanking, type RunProgress } from "../ranking.ts";
 import { BOOTS_SLOT, buyItem, buyItems, isBoots, slotFits, withItems } from "../slots.ts";
 
-type Row = ItemRanking["items"][number];
+/** In DPS, what the duration of a row's build adds or takes away beside the base's: the seconds it's
+ *  longer by (shorter: negative), and the DPS that's worth (perSecond). */
+type Timed = { time?: { seconds: number; dps: number } };
+type Row = ItemRanking["items"][number] & Timed;
+type Sets = ItemSet & Timed;
 /** A row of the list: an item, or a set of items. */
-type Entry = Row | ItemSet;
-type By = "perGold" | "damage";
+type Entry = Row | Sets;
+/** Ranked by what's gained per gold, or in all. */
+type By = "perGold" | "total";
 
-const isSet = (r: Entry): r is ItemSet => "items" in r;
+/** What the card's numbers are of, and how many decimals they show per gold: DPS is a few times
+ *  smaller than damage, and a long combo's too small to tell items apart in whole numbers. */
+const METRICS = {
+  damage: { name: "damage", label: "Damage", decimals: 0 },
+  dps: { name: "DPS", label: "DPS", decimals: 1 },
+} as const satisfies Record<GainMetric, unknown>;
+
+const isSet = (r: Entry): r is Sets => "items" in r;
 /** A row's own hits, named by their item. */
 const hitsOf = (r: Entry) => (isSet(r) ? r.itemHits : r.itemHits.map((h) => ({ ...h, source: `item:${r.id}` })));
 
@@ -52,28 +64,69 @@ const signed = (v: number) => (nil(v) ? "0" : `${v > 0 ? "+" : "−"}${fmt(Math.
 /** Per gold: − for a loss, as a gain has it. */
 const perGold = (v: number, d = 0) => `${v < 0 && !nil(v, d) ? "−" : ""}${fmt(Math.abs(v), d)}`;
 
+/** A duration as DPS has it: a second, where the damage lands all at once (SimResult.dps). */
+const seconds = (r: { duration: number }) => r.duration || 1;
+
+/**
+ * A row in DPS: its gain, and each part of it over its build's duration, with `time`: what that
+ * duration adds itself, the damage of the build without the items dealt in it rather than in its own
+ * (attacks sooner with Yun Tal Wildarrows' attack speed, casts with ability haste), or takes away,
+ * where the items' damage lasts longer (a burn's last tick). The parts and it add up to the gain, as
+ * the parts do for damage. None where the two durations show the same: the difference is their rounding's.
+ */
+function perSecond<R extends Entry>(r: R, base: { duration: number }): R {
+  const per = 1 / seconds(r);
+  // Each hit named that shows as any DPS, as those that show as any damage are.
+  const each = <H extends { damage: number }>(hits: H[]) => hits.map((h) => ({ ...h, damage: h.damage * per })).filter((h) => !nil(h.damage));
+  const longer = seconds(r) - seconds(base);
+  return {
+    ...r,
+    gain: r.dpsGain,
+    gainPerGold: r.dpsGainPerGold,
+    baseDamage: r.baseDamage * per,
+    itemDamage: r.itemDamage * per,
+    itemHits: each(r.itemHits),
+    procDamage: r.procDamage * per,
+    procs: each(r.procs),
+    lostDamage: r.lostDamage * per,
+    lost: each(r.lost),
+    time: { seconds: longer, dps: longer ? r.dpsGain - r.gain * per : 0 },
+  } as R;
+}
+
 /** The parts of an item's bar: base, what it adds to your other damage (its stats, Rabadon's-style
  *  multipliers); effect, the damage it deals itself (its procs, burns); procs, the hits of your other
  *  damage that land only with it (Electrocute it procs, an execute it brings the target into range of);
- *  lost, what it takes away from your other damage (a proc it makes land later, adaptive force
- *  turning AD), struck out from the item's number to what it adds: past 0 where it's more. */
-const PARTS = ["base", "effect", "procs", "lost"] as const;
+ *  faster, in DPS, your other damage dealt in less time (its attack speed, its ability haste); lost,
+ *  what it takes away from your other damage (a proc it makes land later, adaptive force turning AD)
+ *  and, in DPS, by its damage lasting longer, struck out from the item's number to what it adds: past
+ *  0 where it's more. */
+const PARTS = ["base", "effect", "procs", "faster", "lost"] as const;
 type Part = (typeof PARTS)[number];
 
-/** A row's bar: a segment per entry of its card, the base, each of the items' hits and each proc,
- *  largest first within each part; a negligible one is left out. */
+/** How much shorter or longer a duration is: to the hundredth of a second, as durations show, or to
+ *  the thousandth where that would show none (Lich Bane's attack, a moment sooner). */
+const stretch = (s: number) => `${Math.abs(s).toFixed(Math.abs(s) < 0.005 ? 3 : 2)}s`;
+
+/** What a shorter duration adds to a row's DPS, and what a longer one takes away. */
+const faster = (r: Entry) => Math.max(0, r.time?.dps ?? 0);
+const slower = (r: Entry) => Math.max(0, -(r.time?.dps ?? 0));
+
+/** A row's bar: a segment per entry of its card, the base, each of the items' hits, each proc and the
+ *  time saved, largest first within each part; a negligible one is left out. */
 function segments(r: Entry): { part: Part; key: string; damage: number }[] {
   return [
     { part: "base" as const, key: "base", damage: r.baseDamage },
     ...hitsOf(r).map((h) => ({ part: "effect" as const, key: `effect|${h.source}|${h.name}`, damage: h.damage })),
     ...r.procs.map((p) => ({ part: "procs" as const, key: `procs|${p.source}|${p.name}`, damage: p.damage })),
+    { part: "faster" as const, key: "faster", damage: faster(r) },
   ].filter((s) => s.damage > 0.5);
 }
 
 /** What the bar's segments add up to, before what the items take away. */
-const added = (r: Entry) => r.baseDamage + r.itemDamage + r.procDamage;
+const added = (r: Entry) => r.baseDamage + r.itemDamage + r.procDamage + faster(r);
 /** What the items take away, the bar's struck part: none, where it rounds to nothing. */
-const taken = (r: Entry) => (r.lostDamage <= -0.5 ? -r.lostDamage : 0);
+const taken = (r: Entry) => (slower(r) - r.lostDamage >= 0.5 ? slower(r) - r.lostDamage : 0);
 const loses = (r: Entry) => taken(r) > 0;
 /** The bar's solid part: what the items add, less what they take away. */
 const kept = (r: Entry) => Math.max(0, added(r) - taken(r));
@@ -92,10 +145,11 @@ const Swatch = ({ part, gap }: { part: Part; gap?: boolean }) => <span className
 /**
  * The items far more gold-efficient than the rest: the best one, or the best two, when they're 15%
  * or more ahead of the next best per gold. About 2 rankings in 5 have one. Only items whose damage
- * per gold shows as more than 0 count: being ahead of a pair of boots that adds nothing isn't standing out.
+ * per gold shows as more than 0 (to `decimals`) count: being ahead of a pair of boots that adds nothing
+ * isn't standing out.
  */
-function standouts(rows: Row[]): ReadonlySet<number> {
-  const v = rows.filter((r) => r.gainPerGold > 0 && !nil(r.gainPerGold)).sort((a, b) => b.gainPerGold - a.gainPerGold);
+function standouts(rows: Row[], decimals: number): ReadonlySet<number> {
+  const v = rows.filter((r) => r.gainPerGold > 0 && !nil(r.gainPerGold, decimals)).sort((a, b) => b.gainPerGold - a.gainPerGold);
   for (let k = 0; k < 2 && k + 1 < v.length; k++) {
     if (v[k].gainPerGold >= STANDOUT * v[k + 1].gainPerGold) return new Set(v.slice(0, k + 1).map((r) => r.id));
   }
@@ -103,6 +157,9 @@ function standouts(rows: Row[]): ReadonlySet<number> {
 }
 
 export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; set: Set; scenario: Scenario; sim: Sim | null }) {
+  // What an item's value is: the damage it adds, or the damage per second, the card's own choice as its
+  // view and its order are. Either way ranked per gold first.
+  const [metric, setMetric] = useState<GainMetric>("damage");
   const [by, setBy] = useState<By>("perGold");
   const [view, setView] = useState<"list" | "map">("list");
   const [showAll, setShowAll] = useState(false);
@@ -152,9 +209,11 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   }, [scenario, state.items, slot, current, pool, components, count]);
   // Sets fill the build's empty slots, a pair of boots the boots slot, and an item built from one of the
   // build's takes its place (Youmuu's Ghostblade, the Dirk's); of legendaries and boots, components or not.
+  // Searched for by the card's metric: the best sets by DPS aren't among the best by damage. One item's
+  // ranking has both of every candidate.
   const setsJob = useMemo(
-    () => (count > 1 ? { kind: "sets" as const, base: scenario, size: count, slots: state.items.length, candidates: pool } : null),
-    [scenario, state.items.length, pool, count],
+    () => (count > 1 ? { kind: "sets" as const, base: scenario, size: count, slots: state.items.length, candidates: pool, metric } : null),
+    [scenario, state.items.length, pool, count, metric],
   );
   const most = useMemo(() => room(DATA, state), [state.champion, state.items, state.settings.questBoots, state.excluded]);
 
@@ -166,19 +225,24 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
   const ranked = count > 1 ? sets : items;
 
   const ranking = items.result;
+  const { decimals } = METRICS[metric];
+  /** A ranking's rows in the card's metric, as the list and the map show them. */
+  const inMetric = <R extends Entry>(rows: R[], base: { duration: number }) => (metric === "dps" ? rows.map((r) => perSecond(r, base)) : rows);
   const rows = useMemo(() => {
-    // The items that add damage; for the boots slot, every pair that could go there, whatever it adds,
-    // as it holds boots or nothing.
-    const useful = (ranking?.items ?? []).filter((r) => (forBoots || r.gain > 0.5 || r.id === current) && (r.id === current || !state.excluded.includes(r.id)));
+    // The items that add damage, or DPS; for the boots slot, every pair that could go there, whatever
+    // it adds, as it holds boots or nothing.
+    const useful = inMetric<Row>(ranking?.items ?? [], ranking?.base ?? { duration: 0 }).filter(
+      (r) => (forBoots || r.gain > 0.5 || r.id === current) && (r.id === current || !state.excluded.includes(r.id)),
+    );
     useful.sort((a, b) => (by === "perGold" ? b.gainPerGold - a.gainPerGold : b.gain - a.gain));
     return useful;
-  }, [ranking, by, current, forBoots, state.excluded]);
-  const lead = useMemo(() => standouts(rows), [rows]);
+  }, [ranking, metric, by, current, forBoots, state.excluded]);
+  const lead = useMemo(() => standouts(rows, decimals), [rows, decimals]);
   // A set with an item just excluded goes at once, before the ranking without it is ready.
   const setRows = useMemo(() => {
     const kept = (sets.result?.sets ?? []).filter((s) => !s.items.some((x) => state.excluded.includes(x.id)));
-    return kept.sort((a, b) => (by === "perGold" ? b.gainPerGold - a.gainPerGold : b.gain - a.gain));
-  }, [sets.result, by, state.excluded]);
+    return inMetric<Sets>(kept, sets.result?.base ?? { duration: 0 }).sort((a, b) => (by === "perGold" ? b.gainPerGold - a.gainPerGold : b.gain - a.gain));
+  }, [sets.result, metric, by, state.excluded]);
   const shown: Entry[] = count > 1 ? setRows : rows;
 
   // In place of an item, bought for the build without it, as it's ranked: an upgrade of another of the
@@ -221,13 +285,22 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
     <Card
       title="Item value"
       right={
-        <div className="segmented small" role="group" aria-label="View">
-          <button aria-pressed={view === "list"} onClick={() => setView("list")}>
-            List
-          </button>
-          <button aria-pressed={view === "map"} onClick={() => setView("map")}>
-            Gold map
-          </button>
+        <div className="row">
+          <div className="segmented small" role="group" aria-label="Value in">
+            {(["damage", "dps"] as const).map((m) => (
+              <button key={m} aria-pressed={metric === m} onClick={() => setMetric(m)}>
+                {METRICS[m].label}
+              </button>
+            ))}
+          </div>
+          <div className="segmented small" role="group" aria-label="View">
+            <button aria-pressed={view === "list"} onClick={() => setView("list")}>
+              List
+            </button>
+            <button aria-pressed={view === "map"} onClick={() => setView("map")}>
+              Gold map
+            </button>
+          </div>
         </div>
       }
     >
@@ -321,6 +394,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
                 shown={SHOWN}
                 expanded={showAll}
                 onExpand={setShowAll}
+                metric={metric}
                 by={by}
                 setBy={setBy}
                 current={current}
@@ -335,6 +409,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
               />
             ) : (
               <GoldScatter
+                unit={METRICS[metric].name}
                 points={shown.map((r, k): GoldPoint =>
                   isSet(r)
                     ? { id: k, label: setName(r), gold: r.gold, gain: r.gain, perGold: r.gainPerGold }
@@ -351,7 +426,9 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
                 tip={(p, touch) => {
                   const r = count > 1 ? setRows[p.id] : rows.find((x) => x.id === p.id)!;
                   const mine = !isSet(r) && r.id === current;
-                  return <RowTip row={r} current={current} champion={state.champion} view="map" action={mine || touch ? undefined : buyHint(r)} />;
+                  return (
+                    <RowTip row={r} metric={metric} current={current} champion={state.champion} view="map" action={mine || touch ? undefined : buyHint(r)} />
+                  );
                 }}
                 onPick={(p) => buy(count > 1 ? setRows[p.id] : rows.find((x) => x.id === p.id)!)}
               />
@@ -476,6 +553,7 @@ function RankList({
   shown,
   expanded,
   onExpand,
+  metric,
   by,
   setBy,
   current,
@@ -492,6 +570,7 @@ function RankList({
   shown: number;
   expanded: boolean;
   onExpand: (expanded: boolean) => void;
+  metric: GainMetric;
   by: By;
   setBy: (by: By) => void;
   current: number | null;
@@ -505,6 +584,7 @@ function RankList({
   champion: string;
 }) {
   const tt = useTooltip();
+  const { name: unit, decimals } = METRICS[metric];
   const isCurrent = (r: Entry) => !isSet(r) && r.id === current;
   // Under the top rows, a line with Show more / Show less, then the rest: collapsed, only the current
   // item, when it isn't in the top rows. Rows come and go only under the line, so it stays in place.
@@ -574,7 +654,11 @@ function RankList({
     tt.show(
       e,
       <>
-        {at.col === "iv-item" && !isSet(r) ? <ItemTip id={r.id} sim={sim} /> : <RowTip row={r} current={current} champion={champion} view="list" />}
+        {at.col === "iv-item" && !isSet(r) ? (
+          <ItemTip id={r.id} sim={sim} />
+        ) : (
+          <RowTip row={r} metric={metric} current={current} champion={champion} view="list" />
+        )}
         {buy}
       </>,
     );
@@ -662,7 +746,7 @@ function RankList({
         named
       ) : (
         // For the keyboard; its click reaches the row, which buys.
-        <button type="button" className="iv-buy" aria-label={`${buyLabel(r)}${ahead ? ", far more damage per gold than the rest" : ""}`} {...dragOut(r.id)}>
+        <button type="button" className="iv-buy" aria-label={`${buyLabel(r)}${ahead ? `, far more ${unit} per gold than the rest` : ""}`} {...dragOut(r.id)}>
           {named}
         </button>
       );
@@ -716,9 +800,9 @@ function RankList({
           </span>
         )}
         <span role="cell" className={`iv-pg num ${by === "perGold" ? "on" : ""}`}>
-          {perGold(r.gainPerGold)}
+          {perGold(r.gainPerGold, decimals)}
         </span>
-        <span role="cell" className={`iv-dmg num ${by === "damage" ? "on" : ""}`}>
+        <span role="cell" className={`iv-dmg num ${by === "total" ? "on" : ""}`}>
           {signed(r.gain)}
         </span>
       </div>
@@ -730,7 +814,7 @@ function RankList({
         <div
           className="iv-grid"
           role="table"
-          aria-label={isSet(all[0]) ? "Sets of items ranked by the damage they add" : "Items ranked by the damage they add"}
+          aria-label={`${isSet(all[0]) ? "Sets of items" : "Items"} ranked by the ${unit} they add`}
           onPointerCancel={endHold}
           onTouchEnd={endHold}
           onTouchCancel={endHold}
@@ -749,17 +833,17 @@ function RankList({
             <span role="columnheader" className={`iv-pg ${by === "perGold" ? "on" : ""}`} aria-sort={by === "perGold" ? "descending" : undefined}>
               {sortBy("perGold", "per 1000g")}
             </span>
-            <span role="columnheader" className={`iv-dmg ${by === "damage" ? "on" : ""}`} aria-sort={by === "damage" ? "descending" : undefined}>
-              {sortBy("damage", "damage")}
+            <span role="columnheader" className={`iv-dmg ${by === "total" ? "on" : ""}`} aria-sort={by === "total" ? "descending" : undefined}>
+              {sortBy("total", unit)}
             </span>
             <span role="columnheader" className="iv-swap on" aria-sort="descending">
               <button
                 className="iv-sort"
-                aria-label={`Ranked ${by === "perGold" ? "per 1000 gold" : "by damage"}; rank ${by === "perGold" ? "by damage" : "per 1000 gold"}`}
-                onClick={() => setBy(by === "perGold" ? "damage" : "perGold")}
+                aria-label={`Ranked ${by === "perGold" ? "per 1000 gold" : `by ${unit}`}; rank ${by === "perGold" ? `by ${unit}` : "per 1000 gold"}`}
+                onClick={() => setBy(by === "perGold" ? "total" : "perGold")}
               >
                 <SwapIcon />
-                {by === "perGold" ? "per 1000g" : "damage"}
+                {by === "perGold" ? "per 1000g" : unit}
               </button>
             </span>
           </div>
@@ -823,23 +907,52 @@ function nearestColumn(e: PointerEvent<HTMLElement>): string {
 /** A row's card shows what its view doesn't: in the list, which already has the numbers, how the bar
  *  splits between base, effect and procs damage, the parts it has, the hits by name; on the map,
  *  whose dots only have positions, the numbers. Both name what the item procs and what it takes away,
- *  and say when it turns your adaptive force, which is often why. A set's card names its items, and
- *  its items' hits by their item. */
+ *  and say when it turns your adaptive force, which is often why; in DPS, both say how much sooner
+ *  the damage is dealt, or how much longer it lasts, and what that's worth: what DPS has that damage
+ *  hasn't. A set's card names its items, and its items' hits by their item. */
 function RowTip({
   row: r,
+  metric,
   current,
   champion,
   view,
   action,
 }: {
   row: Entry;
+  metric: GainMetric;
   current: number | null;
   champion: string;
   view: "list" | "map";
   action?: ReactNode;
 }) {
-  const procs = r.procs.map((p) => <SourceRow key={`${p.source}|${p.name}`} part="procs" {...p} champion={champion} />);
-  const lost = r.lost.map((l) => <SourceRow key={`lost|${l.source}|${l.name}`} part="lost" {...l} champion={champion} />);
+  // The time saved, after what the item procs, or the time more, after what it takes away: one of
+  // them, where it shows as any DPS.
+  const time = (part: "faster" | "lost", dps: number) =>
+    dps >= 0.5 && (
+      <div className="tt-row">
+        <span>
+          <Swatch part={part} gap />
+          {stretch(r.time!.seconds)} {part === "faster" ? "faster" : "longer"}
+        </span>
+        <strong>{signed(part === "faster" ? dps : -dps)}</strong>
+      </div>
+    );
+  const procs = (
+    <>
+      {r.procs.map((p) => (
+        <SourceRow key={`${p.source}|${p.name}`} part="procs" {...p} champion={champion} />
+      ))}
+      {time("faster", faster(r))}
+    </>
+  );
+  const lost = (
+    <>
+      {r.lost.map((l) => (
+        <SourceRow key={`lost|${l.source}|${l.name}`} part="lost" {...l} champion={champion} />
+      ))}
+      {time("lost", slower(r))}
+    </>
+  );
   return (
     <>
       <div className="tt-title">
@@ -866,7 +979,7 @@ function RowTip({
       ) : (
         <>
           <div className="tt-row">
-            <span>Damage gained</span>
+            <span>{METRICS[metric].label} gained</span>
             <strong>{signed(r.gain)}</strong>
           </div>
           <div className="tt-row">

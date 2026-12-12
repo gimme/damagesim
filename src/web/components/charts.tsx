@@ -791,15 +791,16 @@ export function LineChart({
 }
 
 // -----------------------------------------------------------------------------
-// Gold vs damage scatter (item value): x = item cost, y = damage gained. The diagonal lines are
-// equal damage per gold, so the higher-left a dot sits above them, the more gold-efficient it is.
+// Gold vs damage scatter (item value): x = item cost, y = damage gained, or DPS (`unit`). The diagonal
+// lines are equal damage per gold, so the higher-left a dot sits above them, the more gold-efficient it is.
 
 export interface GoldPoint {
   id: number;
   label: string;
   gold: number;
+  /** What's gained, of the map's unit. */
   gain: number;
-  /** Damage gained per 1000 gold. */
+  /** The gain per 1000 gold. */
   perGold: number;
   /** Drawn as a ring (the item currently in the slot being ranked). */
   highlight?: boolean;
@@ -809,11 +810,14 @@ export interface GoldPoint {
 
 export function GoldScatter({
   points,
+  unit = "damage",
   labelTop = 6,
   tip,
   onPick,
 }: {
   points: GoldPoint[];
+  /** What the points gain, as the axis names it: damage, DPS. */
+  unit?: string;
   labelTop?: number;
   tip: (p: GoldPoint, touch: boolean) => ReactNode;
   onPick?: (p: GoldPoint) => void;
@@ -853,15 +857,17 @@ export function GoldScatter({
   const xTicks: number[] = [];
   for (let g = Math.ceil(xLo / xStep) * xStep; g <= xHi; g += xStep) xTicks.push(g);
 
-  // Equal-efficiency lines (damage per 1000 gold), up to just past the best item.
+  // Equal-efficiency lines (damage per 1000 gold), up to just past the best item; named to the
+  // decimals their step has, which a long combo's DPS takes.
   const best = Math.max(0, ...points.map((p) => p.perGold));
   const kStep = niceMax(best / 5 || 1);
+  const perGold = (k: number) => `${fmt(k, kStep < 1 ? 2 : kStep % 1 ? 1 : 0)} per 1000g`;
   const rays: { k: number; x: number; y: number; w: number }[] = [];
   for (let k = kStep; k <= best * 1.2 + 1e-9 && rays.length < 6; k += kStep) {
     // Label where the line leaves the plot: the right edge, or the top if it gets there first.
     const yAtHi = (k * xHi) / 1000;
     const exit = yAtHi <= yMax ? { x: sx(xHi), y: sy(yAtHi) } : { x: sx((yMax * 1000) / k), y: sy(yMax) };
-    rays.push({ k, x: exit.x - 4, y: exit.y + (yAtHi <= yMax ? -5 : 12), w: `${fmt(k)} per 1000g`.length * 5.9 });
+    rays.push({ k, x: exit.x - 4, y: exit.y + (yAtHi <= yMax ? -5 : 12), w: perGold(k).length * 5.9 });
   }
 
   // Dots on one spot (items of a cost adding the same, as pairs of boots adding nothing do) side by
@@ -911,7 +917,7 @@ export function GoldScatter({
 
   return (
     <div className="chart-wrap" ref={tt.ref}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Damage gained versus item cost">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${unit[0].toUpperCase()}${unit.slice(1)} gained versus item cost`}>
         <defs>
           <clipPath id="gold-plot">
             <rect x={m.l} y={m.t} width={W - m.l - m.r} height={H - m.t - m.b} />
@@ -931,7 +937,7 @@ export function GoldScatter({
           </text>
         ))}
         <text x={m.l - 8} y={m.t - 12} fontSize={11} fill="var(--text-muted)">
-          damage gained
+          {unit} gained
         </text>
         <g clipPath="url(#gold-plot)">
           {rays.map((r) => (
@@ -940,7 +946,7 @@ export function GoldScatter({
         </g>
         {rays.map((r) => (
           <text key={r.k} x={r.x} y={r.y} fontSize={10.5} textAnchor="end" fill="var(--text-muted)" className="num">
-            {fmt(r.k)} per 1000g
+            {perGold(r.k)}
           </text>
         ))}
         {points.map(

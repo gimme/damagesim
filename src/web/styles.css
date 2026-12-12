@@ -1706,6 +1706,10 @@ table.data .source-name {
 .iv-procs {
   background: repeating-linear-gradient(135deg, var(--accent-2) 0 3px, color-mix(in srgb, var(--accent-2) 40%, var(--surface)) 3px 6px);
 }
+/* In DPS, your other damage dealt in less time: base's, striped as what the item procs is effect's */
+.iv-faster {
+  background: repeating-linear-gradient(135deg, var(--accent) 0 3px, color-mix(in srgb, var(--accent) 40%, var(--surface)) 3px 6px);
+}
 /* What the item takes away from your other damage, struck out from the item's number to what it adds:
    after the solid part, or across 0 where it's more: a neutral hatch, outlined in red, the same on
    every bar and in the legend */
