@@ -6,8 +6,8 @@
 // redo in Items carry it with the items. A set can be of more items than the empty slots, as many as
 // it buys in place of the build's components. While sets are searched for, the list's skeleton where
 // the last sets were of another size; a count gone back to has its sets at once. The sets are of as
-// many items as each add, fewer than the count where the boots slot's pair would add nothing; where
-// no item adds anything, the card says so.
+// many items as each add, fewer than the count where the boots slot's pair would add nothing; none
+// where no item adds anything.
 
 import { test, expect, attrs, holdAnswers, jobsSent, num, texts, watchWorker, DATA, type UI } from "./ui.ts";
 import type { Locator } from "@playwright/test";
@@ -293,14 +293,14 @@ test("sets awaited: the list's skeleton, not the last sets, of another size; a c
   });
 });
 
-test("sets of as many items as each add, fewer than asked for where the boots slot's pair would add nothing; where no item adds anything, the card says so", async ({
+test("sets of as many items as each add, fewer than asked for where the boots slot's pair would add nothing; none where no item adds anything", async ({
   ui,
 }) => {
   const { page, step } = ui;
   const { card, rows, items, names, picker, caption } = parts(ui);
   const count = (n: number) => picker.getByRole("button", { name: String(n), exact: true });
   const value = card.getByRole("group", { name: "Value in" });
-  const none = card.locator(".iv-none");
+  const listing = card.locator(".iv-results");
   const BOOTS = Object.values(DATA.items)
     .filter((i) => i.tags.includes("Boots"))
     .map((i) => i.name);
@@ -321,7 +321,6 @@ test("sets of as many items as each add, fewer than asked for where the boots sl
     async () => {
       await expect(count(4)).toHaveAttribute("aria-pressed", "true");
       await expect(caption).toHaveText("Next 4 items");
-      await expect(none).toHaveCount(0);
       threes = await listed();
       expect(threes.length).toBeGreaterThan(1);
       for (const set of threes) expect(set.filter((n) => !BOOTS.includes(n))).toHaveLength(3);
@@ -369,15 +368,16 @@ test("sets of as many items as each add, fewer than asked for where the boots sl
   );
   // A combo of no steps, and no active cast: nothing for an item to add to.
   await step(
-    "load with no combo and the actives off: no item adds anything, and the card says so, for one item and for 3",
+    "load with no combo and the actives off: no item adds anything, and none is listed, nor any set of 3; no skeleton left waiting",
     () => ui.open({ combo: "", settings: { actives: false } }),
     async () => {
       await expect(rows).toHaveCount(0);
-      await expect(none).toHaveText("No item adds any damage here.");
+      await expect(listing).toHaveText("");
       await count(3).click();
       await ui.settle();
       await expect(rows).toHaveCount(0);
-      await expect(none).toHaveText("No item adds any damage here.");
+      await expect(listing).toHaveText("");
+      await expect(card.getByRole("status", { name: "Simulating" })).toHaveCount(0);
     },
   );
 });

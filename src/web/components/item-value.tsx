@@ -280,7 +280,7 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
 
   const ranking = items.result;
   const own = current != null ? held.result?.items.find((r) => r.id === current) : undefined;
-  const { name: unit, decimals } = METRICS[metric];
+  const { decimals } = METRICS[metric];
   /** A ranking's rows in the card's metric, as the list and the map show them. */
   const inMetric = <R extends Entry>(rows: R[], base: { duration: number }) => (metric === "dps" ? rows.map((r) => perSecond(r, base)) : rows);
   const rows = useMemo(() => {
@@ -463,12 +463,8 @@ export function ItemValueCard({ state, set, scenario, sim }: { state: UIState; s
         {!listed && (ranked.stale || !ranked.error) && <Skeleton count={count} by={by} view={view} />}
         {listed && (
           <div className="iv-body" style={{ opacity: ranked.stale ? 0.55 : 1 }} aria-busy={ranked.stale}>
-            {!shown.length ? (
-              // Nothing to list, said rather than left blank: no item adds anything (a combo of no steps), or for the boots slot, every pair is left out.
-              <div className="iv-none small secondary" role="status">
-                {forBoots ? "Every pair of boots is left out of the ranking." : `No item adds any ${unit} here.`}
-              </div>
-            ) : view === "list" ? (
+            {/* Nothing listed where no item adds anything: a combo of no steps, with no active cast */}
+            {!shown.length ? null : view === "list" ? (
               <RankList
                 rows={shown}
                 shown={SHOWN}
