@@ -300,7 +300,8 @@ export const IN_COMBAT: KitOption = {
  * How long the target stays within an aura around you (Immolate, Unending Despair's Anguish) after
  * each of your attacks and casts, and from the combo's start; a wait keeps it there as long as it
  * lasts. In the game an aura keeps itself on for as long as an enemy is in range, which isn't the
- * combo's to say: this says it, 3 seconds as Immolate's own lasts after damage.
+ * combo's to say: this says it, 3 seconds as Immolate's own lasts after damage. Not in a combo of no
+ * steps, where the target is never there.
  */
 export const AURA_SECONDS: KitOption = {
   key: "aura.seconds",
@@ -310,7 +311,7 @@ export const AURA_SECONDS: KitOption = {
   max: 30,
   step: 1,
   description:
-    "How long the target stays within an aura around you (Sunfire Aegis, Unending Despair) after each of your attacks and casts, and from the combo's start. A wait keeps it there for as long as the wait lasts. In the game it burns for as long as an enemy is in range.",
+    "How long the target stays within an aura around you (Sunfire Aegis, Unending Despair) after each of your attacks and casts, and from the combo's start. A wait keeps it there for as long as the wait lasts. An empty combo has it there for no time at all. In the game it burns for as long as an enemy is in range.",
 };
 
 /**

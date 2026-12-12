@@ -6,7 +6,7 @@ import { ChampIcon, ItemIcon } from "./icons.tsx";
 import { ItemTip, useHoverCard } from "./hover.tsx";
 import type { ItemData } from "../../engine/data-types.ts";
 import type { Sim } from "../../engine/sim.ts";
-import { builtFrom } from "../../engine/analysis.ts";
+import { builtFrom, isComponent } from "../../engine/analysis.ts";
 import { isUpgraded } from "../../engine/gamedata.ts";
 import { stackedStats } from "../../engine/items.ts";
 import { search } from "../search.ts";
@@ -129,27 +129,29 @@ export function ChampionPicker({
 
 const isBoots = (i: ItemData) => i.tags.includes("Boots");
 
+/** The shop's categories, toggles: each one on narrows the list to the items with its stat, so AP and Haste list those with both. */
 const ITEM_FILTERS: { label: string; test: (i: ItemData) => boolean }[] = [
-  { label: "All", test: () => true },
   { label: "AP", test: (i) => !!i.stats.ap },
   { label: "AD", test: (i) => !!i.stats.ad },
   // Yun Tal Wildarrows' is its passive's.
   { label: "Crit", test: (i) => !!i.stats.critChance || !!stackedStats(i).critChance },
   { label: "Attack speed", test: (i) => !!i.stats.attackSpeed },
+  { label: "Haste", test: (i) => !!i.stats.abilityHaste },
   { label: "Lethality", test: (i) => !!i.stats.lethality || !!i.stats.armorPenPercent },
   { label: "Magic pen", test: (i) => !!i.stats.magicPenFlat || !!i.stats.magicPenPercent },
   { label: "Health", test: (i) => !!i.stats.hp },
   { label: "Boots", test: isBoots },
 ];
 
+/** What the shop sells, in its order: the completed items and boots, then what items are built from. */
 export const SHOP_ITEMS: ItemData[] = Object.values(DATA.items)
   .filter((i) => (i.inStore || isUpgraded(i.id)) && !i.requiredChampion && i.gold.total > 0 && !i.tags.includes("Consumable") && !i.tags.includes("Trinket"))
-  .sort((a, b) => b.depth - a.depth || a.name.localeCompare(b.name));
+  .sort((a, b) => Number(isComponent(a)) - Number(isComponent(b)) || b.depth - a.depth || a.name.localeCompare(b.name));
 
 /**
- * The shop. `bootsOnly`: for the boots slot, which every tier lists; `offers`: which of the items it
- * sells, as the tier 3 boots setting has it; `build`: the items an item's price leaves out, those it's
- * built from.
+ * The shop: every item, the completed ones first. `bootsOnly`: for the boots slot, which lists boots
+ * alone, without categories; `offers`: which of the items it sells, as the tier 3 boots setting has
+ * it; `build`: the items an item's price leaves out, those it's built from.
  */
 export function ItemPicker({
   onPick,
@@ -168,19 +170,11 @@ export function ItemPicker({
 }) {
   const hover = useHoverCard();
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState(0);
-  const [tier, setTier] = useState<"legendary" | "all">("legendary");
-  const filters = bootsOnly ? [] : ITEM_FILTERS;
+  const [on, setOn] = useState<readonly number[]>([]);
+  const toggle = (k: number) => setOn((was) => (was.includes(k) ? was.filter((x) => x !== k) : [...was, k]));
   const price = (i: ItemData) => i.gold.total - (build ? builtFrom(DATA, build, i.id).reduce((sum, k) => sum + DATA.items[build[k]!].gold.total, 0) : 0);
-  // A search finds any item, a component too: Completed is for browsing.
   const list = search(
-    SHOP_ITEMS.filter(
-      (i) =>
-        (!bootsOnly || isBoots(i)) &&
-        offers(i.id) &&
-        (tier === "all" || !!q.trim() || i.depth >= 3 || isBoots(i) || i.gold.total >= 2200) &&
-        (filters[filter]?.test(i) ?? true),
-    ),
+    SHOP_ITEMS.filter((i) => (!bootsOnly || isBoots(i)) && offers(i.id) && on.every((k) => ITEM_FILTERS[k].test(i))),
     (i) => i.name,
     q,
   );
@@ -209,47 +203,41 @@ export function ItemPicker({
           style={{ flex: "1 1 140px" }}
           onKeyDown={(e) => e.key === "Enter" && top !== undefined && onPick(top)}
         />
-        <div className="row" style={{ gap: 4, flexWrap: "nowrap", marginLeft: "auto" }}>
-          {!bootsOnly && (
-            <div className="segmented">
-              <button aria-pressed={tier === "legendary"} onClick={() => setTier("legendary")}>
-                Completed
-              </button>
-              <button aria-pressed={tier === "all"} onClick={() => setTier("all")}>
-                All
-              </button>
-            </div>
-          )}
-          <button className="btn ghost small" onClick={onClose} aria-label="Close item picker">
-            ✕
-          </button>
-        </div>
+        <button className="btn ghost small" onClick={onClose} aria-label="Close item picker">
+          ✕
+        </button>
       </div>
-      {!!filters.length && (
-        <div className="row" style={{ marginTop: 6, gap: 4 }}>
-          {filters.map((f, i) => (
-            <button key={f.label} className="btn small" aria-pressed={filter === i} onClick={() => setFilter(i)}>
+      {!bootsOnly && (
+        <div className="row" role="group" aria-label="Categories" style={{ marginTop: 6, gap: 4 }}>
+          {ITEM_FILTERS.map((f, k) => (
+            <button key={f.label} className="btn small" aria-pressed={on.includes(k)} onClick={() => toggle(k)}>
               {f.label}
             </button>
           ))}
         </div>
       )}
-      <div className="item-grid">
-        {list.map((i) => (
-          <button
-            key={i.id}
-            className={`item-option${i.id === top ? " top" : ""}`}
-            onClick={() => onPick(i.id)}
-            {...hover.bind(<ItemTip id={i.id} sim={sim} />)}
-          >
-            <ItemIcon id={i.id} size="sm" />
-            <span className="stack" style={{ gap: 0, minWidth: 0 }}>
-              <span className="name">{i.name}</span>
-              <span className="muted small">{price(i)}g</span>
-            </span>
-          </button>
-        ))}
-      </div>
+      {list.length ? (
+        <div className="item-grid">
+          {list.map((i) => (
+            <button
+              key={i.id}
+              className={`item-option${i.id === top ? " top" : ""}`}
+              onClick={() => onPick(i.id)}
+              {...hover.bind(<ItemTip id={i.id} sim={sim} />)}
+            >
+              <ItemIcon id={i.id} size="sm" />
+              <span className="stack" style={{ gap: 0, minWidth: 0 }}>
+                <span className="name">{i.name}</span>
+                <span className="muted small">{price(i)}g</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="muted small" style={{ marginTop: 8 }}>
+          No item matches.
+        </div>
+      )}
       {hover.node}
     </div>
   );

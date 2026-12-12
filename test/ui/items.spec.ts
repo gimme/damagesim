@@ -1,4 +1,4 @@
-// The Items card: the shop and its filters, buying, the slots' drags, selling, undo and redo, Clear,
+// The Items card: the shop and its categories, buying, the slots' drags, selling, undo and redo, Clear,
 // the bot lane quest's boots slot, boots that upgrade the build's and the mid lane quest's tier 3 boots.
 
 import { test, expect, attrs, num, pageAddressOf, texts, type UI } from "./ui.ts";
@@ -20,7 +20,7 @@ const parts = (ui: UI) => {
   };
 };
 
-test("shop and filters", async ({ ui }) => {
+test("shop and categories", async ({ ui }) => {
   const { page, step } = ui;
   const { card, shop, slots, search, names, filter, gold } = parts(ui);
   let all: string[] = [];
@@ -40,16 +40,21 @@ test("shop and filters", async ({ ui }) => {
       await expect(shop).toBeVisible();
       await expect(search).toBeFocused();
       expect(await attrs(slots, "aria-expanded")).toEqual(["false", "false", "true", "false", "false", "false"]);
-      await expect(filter("All")).toHaveAttribute("aria-pressed", "true");
+      // Every item, the completed ones before what they're built from; its categories, none of them on, and no tiers to choose.
+      for (const f of ["AP", "Haste", "Boots"]) await expect(filter(f)).toHaveAttribute("aria-pressed", "false");
+      await expect(filter("All")).toHaveCount(0);
+      await expect(shop.getByRole("button", { name: "Completed" })).toHaveCount(0);
       all = await names();
-      expect(all.length).toBeGreaterThan(50);
+      expect(all.length).toBeGreaterThan(150);
+      expect(all.indexOf("Serrated Dirk")).toBeGreaterThan(all.indexOf("Rabadon's Deathcap"));
+      expect(all.indexOf("Serrated Dirk")).toBeGreaterThan(all.indexOf("Sorcerer's Shoes"));
       // A price, and nothing about what the simulator models: that's in the item's card.
       await expect(shop.locator(".item-option .muted").first()).toHaveText(/^\d+g$/);
       await expect(shop).not.toContainText("stats only");
     },
   );
   await step(
-    "filter Crit: Yun Tal Wildarrows among them, whose crit chance is its passive's; its card has it fully stacked",
+    "category Crit: Yun Tal Wildarrows among them, whose crit chance is its passive's; its card has it fully stacked",
     async () => {
       await filter("Crit").click();
       await shop.locator(".item-option").filter({ hasText: "Yun Tal Wildarrows" }).hover();
@@ -60,39 +65,83 @@ test("shop and filters", async ({ ui }) => {
       await ui.unhover();
     },
   );
-  for (const f of ["AP", "Boots"])
+  await step(
+    "Crit again: off, every item",
+    () => filter("Crit").click(),
+    async () => {
+      await expect(filter("Crit")).toHaveAttribute("aria-pressed", "false");
+      expect(await names()).toEqual(all);
+    },
+  );
+  const of: Record<string, string[]> = {};
+  for (const f of ["Boots", "AP", "Haste"])
     await step(
-      `filter ${f}: some of them`,
-      () => filter(f).click(),
+      `category ${f}, alone: some of them`,
+      async () => {
+        for (const on of await shop.locator(".btn[aria-pressed=true]").all()) await on.click();
+        await filter(f).click();
+      },
       async () => {
         await expect(filter(f)).toHaveAttribute("aria-pressed", "true");
-        await expect(filter("All")).toHaveAttribute("aria-pressed", "false");
-        const some = await names();
-        expect(some.length).toBeGreaterThan(0);
-        expect(some.length).toBeLessThan(all.length);
-        expect(all).toEqual(expect.arrayContaining(some));
+        await expect(shop.locator(".btn[aria-pressed=true]")).toHaveCount(1);
+        of[f] = await names();
+        expect(of[f].length).toBeGreaterThan(0);
+        expect(of[f].length).toBeLessThan(all.length);
+        expect(all.filter((n) => of[f].includes(n))).toEqual(of[f]);
       },
     );
+  let both: string[] = [];
   await step(
-    "every tier: more",
+    "AP with it: both on, the items with ability power and haste, Sunfire Aegis and Rabadon's Deathcap not among them",
+    () => filter("AP").click(),
     async () => {
-      await filter("All").click();
-      await shop.locator(".segmented").getByRole("button", { name: "All" }).click();
+      for (const f of ["AP", "Haste"]) await expect(filter(f)).toHaveAttribute("aria-pressed", "true");
+      both = await names();
+      expect(of.Haste).toContain("Sunfire Aegis");
+      expect(of.AP).toContain("Rabadon's Deathcap");
+      expect(both).toEqual(of.AP.filter((n) => of.Haste.includes(n)));
+      expect(both).toEqual(expect.arrayContaining(["Lich Bane", "Fiendish Codex"]));
     },
-    async () => expect((await names()).length).toBeGreaterThan(all.length),
   );
   await step(
-    "completed items again",
-    () => shop.getByRole("button", { name: "Completed" }).click(),
-    async () => expect(await names()).toEqual(all),
+    "search lich: within them, Lich Bane first",
+    () => search.fill("lich"),
+    async () => {
+      const found = await names();
+      expect(found[0]).toBe("Lich Bane");
+      expect(found.filter((n) => !both.includes(n))).toEqual([]);
+    },
   );
   await step(
-    "search dirk: Serrated Dirk, though not a completed item, as a search finds any",
+    "search sunfire: no Sunfire Aegis, which has no ability power",
+    () => search.fill("sunfire"),
+    async () => expect(await names()).not.toContain("Sunfire Aegis"),
+  );
+  await step(
+    "the search emptied and Crit as well: no item has all three, and the shop says so",
+    async () => {
+      await search.fill("");
+      await filter("Crit").click();
+    },
+    async () => {
+      await expect(shop.locator(".item-option")).toHaveCount(0);
+      await expect(shop).toContainText("No item matches.");
+    },
+  );
+  await step(
+    "the three off: every item again",
+    async () => {
+      for (const f of ["Crit", "AP", "Haste"]) await filter(f).click();
+    },
+    async () => {
+      await expect(shop.locator(".btn[aria-pressed=true]")).toHaveCount(0);
+      expect(await names()).toEqual(all);
+    },
+  );
+  await step(
+    "search dirk: Serrated Dirk",
     () => search.fill("dirk"),
-    async () => {
-      await expect(shop.getByRole("button", { name: "Completed" })).toHaveAttribute("aria-pressed", "true");
-      expect((await names())[0]).toBe("Serrated Dirk");
-    },
+    async () => expect((await names())[0]).toBe("Serrated Dirk"),
   );
   let top = { name: "", price: 0 };
   await step(
@@ -433,14 +482,14 @@ test("the bot lane quest's boots slot", async ({ ui }) => {
     },
   );
   await step(
-    "its shop: boots alone, without filters or tiers",
+    "its shop: boots alone, without categories",
     () => slots.nth(6).click(),
     async () => {
       boots = await names();
       expect(boots).toEqual(expect.arrayContaining(["Berserker's Greaves", "Sorcerer's Shoes"]));
       expect(boots.length).toBeLessThan(30);
-      await expect(shop.getByRole("button", { name: "Completed" })).toHaveCount(0);
-      await expect(filter("All")).toHaveCount(0);
+      await expect(shop.getByRole("group", { name: "Categories" })).toHaveCount(0);
+      await expect(filter("Boots")).toHaveCount(0);
     },
   );
   await step(
@@ -452,11 +501,8 @@ test("the bot lane quest's boots slot", async ({ ui }) => {
     async () => expect((await items())[6]).toBe(3006),
   );
   await step(
-    "the slot the boots left: its shop, every tier, lists boots too, with the Boots filter",
-    async () => {
-      await slots.nth(1).click();
-      await shop.locator(".segmented").getByRole("button", { name: "All" }).click();
-    },
+    "the slot the boots left: its shop lists boots too, with the Boots category",
+    () => slots.nth(1).click(),
     async () => {
       await expect(filter("Boots")).toBeVisible();
       const all = await names();

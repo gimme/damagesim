@@ -1026,9 +1026,10 @@ input.combo-text {
   gap: 8px;
   margin-bottom: 3px;
 }
-.compare-head .delta {
-  min-width: 0;
-  margin-left: 4px;
+/* A kill and its overkill, which only some builds have: at the row's end, as the result's own Kill at is */
+.compare-kill {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 .compare-name {
   padding: 0;

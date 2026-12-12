@@ -248,7 +248,7 @@ test("compared", async ({ ui }) => {
   await step(
     "the table: its top rows until Show more, then the rest and the sources",
     async () => {
-      expect(await texts(table.getByRole("rowheader"))).toEqual(["Build", "Total damage", "Of its health"]);
+      expect(await texts(table.getByRole("rowheader"))).toEqual(["Build", "Total damage", "Of target health"]);
       await more.click();
     },
     async () => {
@@ -358,6 +358,85 @@ test("compared", async ({ ui }) => {
       await page.goBack();
     },
     async () => expect(await tabs(ui)).toEqual(["Build 1 *", "Build 2", "Boots"]),
+  );
+});
+
+test("compared: over each bar its build's total, duration, DPS and gold, and at the row's end the kill and overkill of one that kills", async ({ ui }) => {
+  const { page, step } = ui;
+  const card = ui.card("Result");
+  const table = card.getByRole("table", { name: "Compared builds" });
+  const row = (label: string) => table.locator("tr").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) });
+  const cells = (label: string) => texts(row(label).getByRole("cell"));
+  const group = (name: string) => card.getByRole("group", { name });
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  const HP = 1400;
+  let totals: number[] = [];
+
+  await step(
+    "three builds against 1,400 health, the table shown whole: Boots leaves some, the other two kill",
+    async () => {
+      await ui.open(
+        pageAddressOf(
+          { target: { mode: "custom", base: { hp: 1100, armor: 40, mr: 30 }, bonus: { hp: 300, armor: 0, mr: 0 } } },
+          [{ items: [3020, null, null, null, null, null], name: "Boots" }, {}, { items: [6655, 3020, 3089, null, null, null] }],
+          1,
+        ),
+      );
+      await card.getByRole("button", { name: "Show more" }).click();
+    },
+    async () => {
+      totals = (await cells("Total damage")).map(num);
+      expect(totals[0]).toBeLessThan(HP);
+      expect(totals[1]).toBeGreaterThan(HP);
+      expect(totals[2]).toBeGreaterThan(totals[1]);
+      expect((await cells("Kill at")).map((t) => /^[\d.]+s/.test(t))).toEqual([false, true, true]);
+    },
+  );
+  await step(
+    "each bar's line: the table's figures, and neither a difference, a share of the health nor the health left",
+    async () => {},
+    async () => {
+      const [times, dps, gold] = [await cells("Duration"), await cells("DPS"), await cells("Gold")].map((r) => r.map(num));
+      expect(await texts(card.locator(".compare-head .num"))).toEqual(
+        totals.map((t, i) => `${fmt(t)} · ${times[i].toFixed(2)}s · ${fmt(dps[i])} DPS · ${fmt(gold[i])}g`),
+      );
+      for (const head of await texts(card.locator(".compare-head"))) expect(head).not.toMatch(/%|HP left|[+−]/);
+    },
+  );
+  await step(
+    "at the row's end, the kill as the table has it and the damage past the target's health: for the two that kill",
+    async () => {},
+    async () => {
+      const kills = (await cells("Kill at")).map((t) => /^[\d.]+s/.exec(t)?.[0]);
+      await expect(group("Boots").locator(".compare-kill")).toHaveCount(0);
+      for (const [i, name] of [
+        [1, "Build 2"],
+        [2, "Build 3"],
+      ] as const) {
+        const end = group(name).locator(".compare-kill");
+        await expect(end).toHaveText(new RegExp(`^kill at ${kills[i]!.replace(".", "\\.")} · overkill [\\d,]+$`));
+        expect(Math.abs(num(/overkill (.*)/.exec(await end.innerText())![1]) - (totals[i] - HP))).toBeLessThanOrEqual(1);
+        // Past the figures, where the bar under it ends.
+        const [box, bar] = [
+          await end.boundingBox(),
+          await group(name)
+            .getByRole("img", { name: /^Target health bar/ })
+            .boundingBox(),
+        ];
+        expect(Math.abs(box!.x + box!.width - (bar!.x + bar!.width))).toBeLessThan(2);
+      }
+    },
+  );
+  await step(
+    "the scale under the last bar: the health alone, each build's overkill being its own; the build on screen alone, its overkill there",
+    async () => {
+      await expect(card.getByText(/^1,400 HP/)).toHaveText("1,400 HP");
+      await card.getByRole("button", { name: "3 builds" }).click();
+    },
+    async () => {
+      await expect(card.locator(".compare-head")).toHaveCount(0);
+      await expect(card.getByText(/^1,400 HP/)).toHaveText(/^1,400 HP · overkill [\d,]+$/);
+    },
   );
 });
 

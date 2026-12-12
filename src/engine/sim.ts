@@ -372,7 +372,7 @@ export class Sim {
   /** When the combo's last action is over; Infinity until then. */
   comboEnd = Infinity;
   /** When the last of the combo's attacks and casts so far is over (each of a step's, AA*3): 0 at its
-   *  start. An aura reaches the target for a while from it. */
+   *  start, and never (-Infinity) in a combo of no steps. An aura reaches the target for a while from it. */
   lastCastEnd = 0;
   /** When the last of the combo's waits so far is over (not one for a cooldown, which no step asks
    *  for): time spent beside the target, which an aura reaches through it. */
@@ -2909,6 +2909,8 @@ export class Sim {
     const timeline: SimResult["timeline"] = [];
     const initialStats = this.stats;
     this.combatStart = -(this.opt[IN_COMBAT.key] ?? 0);
+    // A combo of no steps is no time beside the target: an aura reaches it from the start of one that has any.
+    if (!steps.length) this.lastCastEnd = -Infinity;
     for (const e of this.effects) e.onStart?.(this);
     const startHp = this.target.hp;
     const initialRed = this.targetReductions();

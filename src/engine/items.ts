@@ -1433,7 +1433,8 @@ const ITEMS: Record<number, Factory> = {
  * from the combo's start and for that long after each of your attacks and casts. A wait says it
  * itself: time you choose to spend beside the target, which one for a cooldown isn't, so the aura
  * reaches it through the wait, and no longer for it. Like a burn it goes on after the combo's end, and
- * stops there where burns do (settings.finishDots, Sim.apply).
+ * stops there where burns do (settings.finishDots, Sim.apply). A combo of no steps has no start to
+ * count from: the aura deals nothing (Sim.lastCastEnd).
  */
 function aura(range: number, period: number, deal: (sim: Sim) => void): Pick<Effect, "onStart" | "onAct"> {
   let pending = false;
@@ -1452,7 +1453,7 @@ function aura(range: number, period: number, deal: (sim: Sim) => void): Pick<Eff
 }
 
 const AURA_LIMITS =
-  "It reaches a target within its range (the distance option) from the combo's start, for 3s after each of your attacks and casts (the aura option), and through a wait: in the game, for as long as an enemy is in range.";
+  "It reaches a target within its range (the distance option) from the combo's start, for 3s after each of your attacks and casts (the aura option), and through a wait; not at all in a combo of no steps. In the game, for as long as an enemy is in range.";
 
 function immolate(item: ItemData, calcName: string): Effect {
   return effect(item, {

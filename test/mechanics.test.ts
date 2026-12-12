@@ -2055,7 +2055,7 @@ test("Bloodletter's Curse: two of Azir's soldiers striking together apply it twi
   assert.ok(near(second("W W wait{8s} W AA AA"), 100 * (1 - 2 * shred)));
 });
 
-test("An aura (Immolate, Anguish) reaches a target within its range from the combo's start, for its option's seconds after each attack and cast, 3 by default, and through a wait; after the combo's end as a burn does", () => {
+test("An aura (Immolate, Anguish) reaches a target within its range from the combo's start, for its option's seconds after each attack and cast, 3 by default, and through a wait; after the combo's end as a burn does; not in a combo of no steps", () => {
   const run = (champion: string, combo: string, options: Record<string, number> = {}, item = "Sunfire Aegis", finishDots = true) =>
     simulate(data, { champion, level: 11, items: [item], options, combo, target: dummy, settings: { finishDots } });
   const burns = (champion: string, combo: string, options: Record<string, number> = {}, item = "Sunfire Aegis", label = "Immolate", finishDots = true) =>
@@ -2065,6 +2065,15 @@ test("An aura (Immolate, Anguish) reaches a target within its range from the com
   const seconds = (n: number) => Array.from({ length: n }, (_, k) => k + 1);
   // Immolate, a second apart from the combo's start, for 3s after an attack: a combo over in a moment has those.
   assert.deepEqual(burns("Garen", "AA"), [1, 2, 3]);
+  // A combo of no steps is no time beside the target: nothing from Sunfire Aegis, Hollow Radiance or
+  // Bami's Cinder, however long the option says. An active alone is a cast: 3s after it.
+  for (const item of ["Sunfire Aegis", "Hollow Radiance", "Bami's Cinder"]) {
+    assert.equal(run("Garen", "", {}, item).totalDamage, 0, item);
+    assert.equal(run("Garen", "", { "aura.seconds": 30 }, item).totalDamage, 0, item);
+    assert.deepEqual(burns("Garen", "AA", {}, item), [1, 2, 3], item);
+  }
+  const bolt = simulate(data, { champion: "Garen", level: 11, items: ["Sunfire Aegis", "Hextech Gunblade"], combo: "item:Hextech_Gunblade", target: dummy });
+  assert.equal(bolt.events.filter((e) => e.label === "Immolate").length, 3);
   // A wait is time beside the target, as long as it says: all through it and no longer, alone or after
   // an attack, whose 3s a shorter one doesn't cut; then 3s after the next attack.
   assert.deepEqual(burns("Garen", "wait{10s}"), seconds(10));

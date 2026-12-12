@@ -1,5 +1,6 @@
 // The builds compared, in the Result card: a health bar each in the tabs' order, the one on screen's
-// tinted, a click anywhere on another's row opening it; then a table of their items and keystones,
+// tinted, a click anywhere on another's row opening it, over each its total, duration, DPS and gold,
+// and at the row's end its kill and overkill; then a table of their items and keystones,
 // totals, time to kill, gold and damage by source, each against the first build, its top rows until
 // it's shown all, its columns as wide each and a click on one opening its build. What the builds
 // share (the champion, the target…) is the screen's, so they're all against one target. Folded (the
@@ -40,6 +41,9 @@ function Delta({ v, base, digits = 0, unit = "", room }: { v?: number; base?: nu
     </span>
   );
 }
+
+/** The damage past the target's health, as its bar's axis has it where there's one bar. */
+const overkill = (r: SimResult) => Math.max(0, r.totalDamage - r.target.startHp);
 
 interface Column {
   id: number;
@@ -135,7 +139,7 @@ export function Compared({
   );
   const figures: [string, (r: SimResult) => number | undefined, number, string][] = [
     ["Total damage", (r) => r.totalDamage, 0, ""],
-    ["Of its health", (r) => r.percentOfHp * 100, 1, "%"],
+    ["Of target health", (r) => r.percentOfHp * 100, 1, "%"],
     ["Kill at", (r) => (r.killed ? r.killTime : undefined), 2, "s"],
     ["Duration", (r) => r.duration, 2, "s"],
     ["DPS", (r) => r.dps, 0, ""],
@@ -200,10 +204,13 @@ export function Compared({
               </button>
               {c.result && (
                 <span className="small secondary num">
-                  {fmt(c.result.totalDamage)}
-                  {i > 0 && <Delta v={c.result.totalDamage} base={first?.totalDamage} />} · {(c.result.percentOfHp * 100).toFixed(1)}% ·{" "}
-                  {c.result.killed ? <span className="kill">kill at {c.result.killTime!.toFixed(2)}s</span> : `${fmt(c.result.target.endHp)} HP left`} ·{" "}
-                  {fmt(c.result.dps)} DPS · {fmt(c.result.gold)}g
+                  {fmt(c.result.totalDamage)} · {c.result.duration.toFixed(2)}s · {fmt(c.result.dps)} DPS · {fmt(c.result.gold)}g
+                </span>
+              )}
+              {c.result?.killed && (
+                <span className="small secondary compare-kill">
+                  <span className="kill">kill at {c.result.killTime!.toFixed(2)}s</span>
+                  {overkill(c.result) >= 0.5 && ` · overkill ${fmt(overkill(c.result))}`}
                 </span>
               )}
             </div>
@@ -217,6 +224,7 @@ export function Compared({
                 champion={c.result.champion.id}
                 executes={c.result.executeLines}
                 axis={i === columns.length - 1}
+                overkill={false}
               />
             ) : (
               <div className="notice warn small">{c.error ?? "Doesn't simulate."}</div>

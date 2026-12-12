@@ -230,6 +230,7 @@ export function HpBar({
   champion,
   executes = [],
   axis = true,
+  overkill: named = true,
 }: {
   sources: SourceTotal[];
   events: DamageInstance[];
@@ -241,6 +242,8 @@ export function HpBar({
   executes?: ExecuteLine[];
   /** 0 and the health under it; without, bars over each other on one scale have it once. */
   axis?: boolean;
+  /** The damage past the target's health, after the axis's health; without, where each of the bars on one scale has its own named beside it. */
+  overkill?: boolean;
 }) {
   const tt = useTooltip();
   const clipId = useId().replace(/[^\w-]/g, "");
@@ -444,7 +447,7 @@ export function HpBar({
               0
             </text>
             <text x={W} y={H + 16} fontSize={12} fill="var(--text-muted)" textAnchor="end">
-              {fmt(maxHp)} HP{overkill > 0 ? ` · overkill ${fmt(overkill)}` : ""}
+              {fmt(maxHp)} HP{named && overkill > 0 ? ` · overkill ${fmt(overkill)}` : ""}
             </text>
           </>
         )}
