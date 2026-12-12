@@ -441,7 +441,7 @@ long the pet is on the target (`Q{10s}`). Document the default.
   Arcanist) though it isn't a hit of the ultimate's slot, where the wiki says so: Yunara's Arc of
   Ruin, Karma's Soulflare and Renewal, Udyr's Awakened lightning and storm. An R's own hits are
   ultimate damage without it, unless the R is `notUltimate`. `ultimateHaste: true` on a variant
-  whose cooldown takes ultimate haste in place of basic ability haste (Arc of Ruin).
+  whose cooldown takes ultimate haste in place of basic ability haste (Arc of Ruin, Untouchable Shadow).
 * `buff` may be an array (several buffs per cast).
 * `followUpCrits: true`: the cast sets off a hit that can crit outside its components (a hook's;
   Viego R's second strike), so crit marks (`R!`, the web's crit buttons) apply to it.

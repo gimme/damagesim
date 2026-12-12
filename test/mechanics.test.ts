@@ -944,7 +944,7 @@ test("Malignance: the target walks out of Hatefog unless it's held there, and th
   assert.deepEqual(ticks("Annie", "R{10s}", { pyromania: 0, "malignance.stay": 0 }), []);
 });
 
-test("Yunara's Arc of Ruin is ultimate damage, and ultimate haste shortens its cooldown (wiki)", () => {
+test("Yunara's Arc of Ruin is ultimate damage, and ultimate haste shortens its cooldown and Untouchable Shadow's (wiki)", () => {
   const yunara = (combo: string, extra: Partial<Scenario> = {}) => simulate(data, { champion: "Yunara", level: 16, combo, target: dummy, ...extra });
   const fog = (combo: string) => yunara(combo, { items: ["Malignance"] }).events.filter((e) => e.label === "Hatefog").length;
   // Malignance's Hatefog: under Arc of Ruin's target, not Arc of Judgment's.
@@ -964,6 +964,9 @@ test("Yunara's Arc of Ruin is ultimate damage, and ultimate haste shortens its c
   };
   near2(again("R W W"), 10 / 1.35);
   near2(again("W W"), 10 / 1.15);
+  // Untouchable Shadow's too, not Kanmei's Steps'.
+  near2(again("R E E"), 9 / 1.35);
+  near2(again("E E"), 9 / 1.15);
 });
 
 test("Ultimate damage of other slots: Karma's Mantra abilities, Udyr's Awakened lightning and storm; not Udyr's R itself (wiki)", () => {

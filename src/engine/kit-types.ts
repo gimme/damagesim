@@ -281,9 +281,9 @@ export interface VariantSpec {
   /** Script name of the spell providing calc./dv. for this variant (e.g. another form's spell). */
   spell?: string;
   /**
-   * Ultimate haste is its cooldown's, not basic ability haste (Yunara's Arc of Ruin, wiki). Its damage
-   * is ultimate damage where its components say so (ComponentSpec.ultimate); its cast isn't the
-   * ultimate's (Experimental Hexplate).
+   * Ultimate haste is its cooldown's, not basic ability haste (Yunara's Arc of Ruin and Untouchable
+   * Shadow, wiki). Its damage is ultimate damage where its components say so (ComponentSpec.ultimate);
+   * its cast isn't the ultimate's (Experimental Hexplate).
    */
   ultimateHaste?: boolean;
   components: ComponentSpec[];
