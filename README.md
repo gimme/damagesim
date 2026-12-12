@@ -154,12 +154,11 @@ TOTAL 1040 damage (48 physical, 807 magic, 185 true) = 63.6% of target HP over 1
 Add `--json` to any command for machine-readable output, `--events` to list every damage instance, and
 `--scenario <file.json>` to load a full scenario. Run `damagesim --help` for every option.
 
-`rank-items` and `optimize` value an item with its active cast, even when the combo has no step for
-it: they try the step before each of the combo's steps and after the last, keep the one that adds the
-most, and name it
-(`casting Lightning Bolt first`, `active` in the JSON). Put `item:<name>` in the combo yourself to
-choose where it's cast instead, or pass `--no-actives` to count an active only where the combo has
-its step. `simulate` and `compare` run the combo exactly as given.
+`rank-items` and `optimize` count an item's active only where the combo has its step
+(`item:<name>`). With `--actives` they value an item with its active cast even when the combo has no
+step for it: they try the step before each of the combo's steps and after the last, keep the one that
+adds the most, and name it (`casting Lightning Bolt first`, `active` in the JSON). `simulate` and
+`compare` run the combo exactly as given.
 
 ### Scenario format
 

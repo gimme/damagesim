@@ -37,8 +37,8 @@ Commands
   rank-items   Value of adding each item to a build.   damagesim rank-items -c Zed -l 11 -i "Youmuu's Ghostblade" --combo "W E Q AA R"
                --size <n>: of sets of n items instead, or of as many as each add.  damagesim rank-items -c Ahri -l 11 -i "Luden's Echo" --size 3
   optimize     Best N items from a pool.               damagesim optimize -c Syndra -l 16 --slots 3 --combo "Q E W R"
-               rank-items and optimize cast an item's active (Hextech Gunblade's, a Hydra's) though the combo has no
-               item:<name> step for it: where it adds the most, which they name. --no-actives: only the combo's own steps.
+               rank-items and optimize count an item's active (Hextech Gunblade's, a Hydra's) where the combo has its
+               item:<name> step. --actives: cast though it has none, where it adds the most, which they name.
   combo-order  Best ordering of the given combo steps. damagesim combo-order -c Ahri -l 11 --combo "E Q W R"
   sweep        Damage vs. target armor or MR.          damagesim sweep -c Ahri --combo "E Q W" --stat mr
   champion     Abilities, formulas and kit details.    damagesim champion Ahri -l 11
@@ -63,7 +63,7 @@ Other options
   --slots <n> --pool <a,b,c> --top <n>                                (optimize)
   --size <n> --pool <a,b,c> --top <n>  --metric damage|damagePerGold|dps  (rank-items)
   --components                          every component too, one item at a time, without --pool  (rank-items)
-  --no-actives                          an item's active only where the combo has its step       (rank-items/optimize)
+  --actives                             an item's active cast though the combo has no step for it (rank-items/optimize)
   --stat armor|mr --from 0 --to 300 --step 10                         (sweep)
 `;
 
@@ -92,7 +92,7 @@ const { values: o, positionals } = parseArgs({
     size: { type: "string" },
     pool: { type: "string" },
     components: { type: "boolean" },
-    "no-actives": { type: "boolean" },
+    actives: { type: "boolean" },
     top: { type: "string" },
     stat: { type: "string" },
     from: { type: "string" },
@@ -244,8 +244,8 @@ async function main() {
   await loadAllKits();
   const out = (v: unknown, human: () => void) => (o.json ? console.log(JSON.stringify(v, null, 2)) : human());
   const metric = (o.metric as Metric) ?? "damage";
-  // An item ranked has its active cast though the combo has no step for it, unless told not to.
-  const actives = !o["no-actives"];
+  // An item ranked has its active only where the combo has its step, unless told to cast it anyway.
+  const actives = !!o.actives;
 
   switch (cmd) {
     case "simulate":
