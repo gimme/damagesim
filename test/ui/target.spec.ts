@@ -330,7 +330,7 @@ test("champion and custom numbers", async ({ ui }) => {
 test("settings", async ({ ui }) => {
   const { step } = ui;
   const settings = ui.card("Settings");
-  const box = settings.getByRole("checkbox", { name: "Stop burns and bleeds 3s after the combo" });
+  const box = settings.getByRole("checkbox", { name: "Stop burns and bleeds when the combo ends" });
   let total = 0;
   await step(
     "load Ignite in the combo: burns and bleeds finish, nothing to switch on; the Duration's setting first",
@@ -343,7 +343,7 @@ test("settings", async ({ ui }) => {
     },
   );
   await step(
-    "check it: only what lands in the combo and the 3 seconds after",
+    "check it: Ignite, cast last, burns for nothing once the combo has ended",
     () => box.click(),
     async () => {
       await expect(box).toBeChecked();
@@ -351,9 +351,29 @@ test("settings", async ({ ui }) => {
       expect(await ui.total()).toBeLessThan(total);
     },
   );
+  const combo = ui.card("Combo");
+  const seconds = async () => num(await ui.card("Result").locator(".stat-tile .value").nth(1).innerText());
+  let stopped = 0;
+  let duration = 0;
+  await step(
+    "a wait as the last step, 2 seconds: the combo ends later, so two of Ignite's ticks land in it, and the Duration counts it",
+    async () => {
+      stopped = await ui.total();
+      duration = await seconds();
+      await combo.getByRole("button", { name: "Edit as text" }).click();
+      await combo.getByRole("textbox", { name: "Combo shorthand" }).fill("E Q W R AA R ignite wait{2s}");
+      await combo.getByRole("textbox", { name: "Combo shorthand" }).press("Enter");
+    },
+    async () => {
+      const waited = await ui.total();
+      expect(waited).toBeGreaterThan(stopped);
+      expect(waited).toBeLessThan(total);
+      expect(await seconds()).toBeCloseTo(duration + 2, 2);
+    },
+  );
   await step(
     "uncheck it by its label: as before",
-    () => settings.getByText("Stop burns and bleeds 3s after the combo").click(),
+    () => settings.getByText("Stop burns and bleeds when the combo ends").click(),
     async () => {
       await expect(box).not.toBeChecked();
       expect(await ui.total()).toBe(total);

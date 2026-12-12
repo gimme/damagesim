@@ -76,7 +76,9 @@ export interface TargetSpec {
 }
 
 export interface SimSettings {
-  /** Keep simulating damage-over-time effects after the last step (default true). */
+  /** Damage-over-time effects, burns and bleeds, go on after the combo's end, its last action's
+   *  (default true). Off, a tick after it deals nothing; a `wait` as the last step puts the end later. A
+   *  hit on its way lands either way. */
   finishDots?: boolean;
   /** Executes kill the target below their health line (default true); off, they deal nothing and
    *  the results mark no lines. */
@@ -1204,6 +1206,8 @@ export class Sim {
   }
 
   private apply(req: DamageRequest) {
+    // Burns and bleeds that stop with the combo (settings.finishDots off): a tick after its end deals nothing.
+    if (!this.settings.finishDots && req.flags?.dot && this.time > this.comboEnd + 1e-9) return;
     const st = this.stats;
     const execute = !!req.flags?.execute;
     if (execute) {
@@ -2956,8 +2960,9 @@ export class Sim {
     this.processUntil(comboEnd);
     this.comboEnd = comboEnd;
     keyCasts.push(this.keyCasts());
-    // Delayed hits (projectiles, detonations) always land; DoTs continue only with finishDots.
-    this.processUntil(comboEnd + (this.settings.finishDots ? 30 : 3));
+    // What's still to come lands: delayed hits (projectiles, detonations), and the DoTs' ticks, which
+    // without finishDots deal nothing from here on (apply).
+    this.processUntil(comboEnd + 30);
     let dotDamage = 0;
     let comboDamage = 0;
     let total = 0;

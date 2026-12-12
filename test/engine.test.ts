@@ -738,6 +738,42 @@ test("rank items: what an item adds per second, by more damage and by the same s
   assert.ok(arrows.dpsGain > arrows.gain / arrows.duration + 30);
 });
 
+test("settings.finishDots off: burns and bleeds stop with the combo, a wait as its last step putting its end later; a hit on its way lands whenever", () => {
+  const ahri = { champion: "Ahri", level: 11, items: ["Luden's Echo", "Sorcerer's Shoes"], target: { preset: "squishy" as const } };
+  const run = (combo: string, finishDots = false) => simulate(data, { ...ahri, combo, settings: { finishDots } });
+  const ticks = (r: { events: { time: number; flags: { dot: boolean } }[] }) => r.events.filter((e) => e.flags.dot);
+  // Ignite, cast last: five ticks a second apart where burns finish, none of them once the combo has ended.
+  const whole = run("E Q W R AA R ignite", true);
+  assert.equal(ticks(whole).length, 5);
+  const stopped = run("E Q W R AA R ignite");
+  assert.equal(ticks(stopped).length, 0);
+  near(stopped.totalDamage, whole.totalDamage - whole.dotDamage, 1e-6);
+  // The combo's last hit lands after its last cast all the same.
+  assert.ok(stopped.events.at(-1)!.time > stopped.comboTime + 0.5);
+  // A wait as the last step puts the combo's end later: the ticks in it count, the one at its very end too.
+  for (const [wait, n] of [
+    ["wait", 1],
+    ["wait{2s}", 2],
+    ["wait{2.4s}", 2],
+    ["wait{8s}", 5],
+  ] as const) {
+    const r = run(`E Q W R AA R ignite ${wait}`);
+    assert.equal(ticks(r).length, n, wait);
+    assert.ok(
+      ticks(r).every((e) => e.time <= r.comboTime + 1e-9),
+      wait,
+    );
+  }
+  near(run("E Q W R AA R ignite wait{2s}").comboTime, stopped.comboTime + 2, 1e-9);
+  // Cast first, it burns through the combo.
+  assert.ok(ticks(run("ignite E Q W R AA R")).length >= 1);
+  // Brand's last Pyroclasm bounce lands seconds after his last cast, burns stopped or not; his Blaze stops with the combo.
+  const brand = simulate(data, { ...ahri, champion: "Brand", combo: "E Q W R", settings: { finishDots: false } });
+  const bounce = brand.events.filter((e) => e.label === "Pyroclasm (bounce)").at(-1)!;
+  assert.ok(bounce.time > brand.comboTime + 3);
+  assert.ok(ticks(brand).length > 0 && ticks(brand).every((e) => e.time <= brand.comboTime + 1e-9));
+});
+
 test("settings.castDuration: the duration, which DPS is over, ends with the combo's last action, what lands after it adding damage and no time; off, with the last damage", () => {
   const ahri = { champion: "Ahri", level: 11, items: ["Luden's Echo", "Sorcerer's Shoes"], combo: "E Q W R AA R", target: { preset: "squishy" as const } };
   const toDamage = { ...ahri, settings: { castDuration: false } };

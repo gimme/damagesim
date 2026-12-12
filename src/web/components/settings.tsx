@@ -21,7 +21,7 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
         </label>
         {/* Burns and bleeds finish unless it's checked: the setting, finishDots, is that they do */}
         <label className="row small" style={{ justifyContent: "space-between" }}>
-          Stop burns and bleeds 3s after the combo
+          Stop burns and bleeds when the combo ends
           <input type="checkbox" checked={!st.finishDots} onChange={(e) => upd({ finishDots: !e.target.checked })} />
         </label>
         <label className="row small" style={{ justifyContent: "space-between" }}>

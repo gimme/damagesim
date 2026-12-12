@@ -24,7 +24,7 @@ export const SCENARIO_HELP = `Scenario JSON (all fields except champion and comb
     //   bonus, and a bonus is added to its base.
   },
   "settings": {
-    "finishDots": true,               // keep simulating burns/bleeds after the last step (else they stop 3s after it)
+    "finishDots": true,               // burns/bleeds go on after the last step (else they stop with it: a wait as the last step puts that later)
     "executes": true,                 // executes kill below their health line (else they deal nothing)
     "waitForCooldowns": true,         // repeated abilities wait for their cooldown
     "castDuration": true              // the duration, which dps is over, ends with the last action (else with the last damage)
