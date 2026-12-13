@@ -14,22 +14,10 @@ export const setKey = (s: ItemSet) =>
     .map((x) => x.id)
     .sort((a, b) => a - b)
     .join();
-const listed = (xs: (string | number)[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs.join(""));
 /** "A, B and C". */
-export const setList = (s: ItemSet) => listed(s.items.map((x) => x.item));
-
-/** How a set's items are to be bought, for its card: in the row's order, each ranked there at the
- *  level it's bought at (ItemSet.items). "Bought in this order, at levels 9, 11, 13, 16 and 18". */
-export const buyOrder = (s: ItemSet) => {
-  const levels = s.items.map((x) => x.level);
-  return `Bought in this order, at ${new Set(levels).size > 1 ? `levels ${listed(levels)}` : `level ${levels[0]}`}`;
-};
-
-const PLACES = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th"];
-/** When an item of a set is bought, for the item's card: "Bought 2nd, at level 11". Nothing for an item that isn't the set's. */
-export const boughtAt = (s: ItemSet, id: number) => {
-  const k = s.items.findIndex((x) => x.id === id);
-  return k < 0 ? null : `Bought ${PLACES[k]}, at level ${s.items[k].level}`;
+export const setList = (s: ItemSet) => {
+  const names = s.items.map((x) => x.item);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join("");
 };
 
 /** How many items to rank: 1, the next one or one in place of a slot's, or the best sets of more, as

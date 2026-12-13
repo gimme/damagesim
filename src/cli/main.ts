@@ -36,8 +36,6 @@ Commands
   compare      Compare item builds.  damagesim compare -c Jinx -l 13 --combo "AA*8" --build "Kraken Slayer,Infinity Edge" --build "Yun Tal Wildarrows,Infinity Edge"
   rank-items   Value of adding each item to a build.   damagesim rank-items -c Zed -l 11 -i "Youmuu's Ghostblade" --combo "W E Q AA R"
                --size <n>: of sets of n items instead, or of as many as each add.  damagesim rank-items -c Ahri -l 11 -i "Luden's Echo" --size 3
-               A set's items come in the order to buy them, the last at your level and each before it at the level
-               it's bought at by typical income (lvl), where it's ranked against the others left.
   optimize     Best N items from a pool.               damagesim optimize -c Syndra -l 16 --slots 3 --combo "Q E W R"
                rank-items and optimize count an item's active (Hextech Gunblade's, a Hydra's) where the combo has its
                item:<name> step. --actives: cast though it has none, where it adds the most, which they name.
@@ -300,7 +298,7 @@ async function main() {
           if (!sets.length) console.log(`No item adds any ${unit}.`);
           sets.forEach((x, i) =>
             console.log(
-              `${pad(i + 1 + ".", 4)}${x.items.map((it) => it.item + (it.level < x.items.at(-1)!.level ? ` (lvl ${it.level})` : "")).join(" + ")}  ${gainOf(x, dps)}${partsOf(x)}${castsOf(x.actives, stepCount(sc))}`,
+              `${pad(i + 1 + ".", 4)}${x.items.map((it) => it.item).join(" + ")}  ${gainOf(x, dps)}${partsOf(x)}${castsOf(x.actives, stepCount(sc))}`,
             ),
           );
         });

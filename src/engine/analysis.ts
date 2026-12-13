@@ -10,7 +10,7 @@ import type { DamageInstance } from "./effects.ts";
 import { parseCombo, formatCombo, type ComboStep } from "./combo.ts";
 import { groupRivals, itemGroups } from "./items.ts";
 import type { ItemData } from "./data-types.ts";
-import { levelForGold } from "./presets.ts";
+import { levelForLegendary } from "./presets.ts";
 
 export type Metric = "damage" | "burst" | "percentHp" | "damagePerGold" | "killTime" | "dps";
 /** What an item's gain is of: the combo's damage, or its damage per second (SimResult.dps). */
@@ -676,8 +676,8 @@ export function optimizeItems(
 
 /** A set of items bought together, as rankItems' rows: what it gains for the gold it costs, and from what. */
 export interface ItemSet extends GainParts {
-  /** The items bought, in the order to buy them: each the one that adds the most damage per gold to those before it, at the level it's bought at (level: see searchItemSets). */
-  items: { item: string; id: number; level: number }[];
+  /** The items bought, in the order to buy them: each the one that adds the most damage per gold to those before it, at the level it's bought at (see searchItemSets). */
+  items: { item: string; id: number }[];
   /** The build's items they're built from, which they replace (Boots, for a pair of boots). */
   replaces?: { item: string; id: number }[];
   /** Their actives the set is ranked with, which the combo has no steps for: the steps, and where they go. */
@@ -776,16 +776,17 @@ const LIST_SWAPS = 5;
  *
  * A set's items come in the order to buy them: a greedy pass over its own items, the one that adds the
  * most damage per gold alone first, then the one that adds the most per gold to it, and so on, each
- * at the level it's bought at (buyLevels), which its item names (level). The build isn't at the
- * scenario's level until the set is whole, and what adds the most there, on a target with its last
- * items, isn't what does on the way: after Essence Reaver, Gangplank's chained keg gains the most per
- * gold from Lord Dominik's Regards at level 18 and from Voltaic Cyclosword at 11, where the second of
- * five items is bought. The items left to choose from are ranked at one level, that of the gold spent
- * with one more of them at their mean price, and the scenario is at that level as its page has it
- * there (atLevel). A build at the scenario's level is mostly one the search simulated (0 to some 40
- * more in all, where every item is bought there); those at earlier levels are 20 to 270 simulations
- * more for 2 to 6 items from nothing at level 18, 2% to 7% of the search's, the sets sharing most of
- * the builds on their way.
+ * at the level it's bought at: the level the typical build has as many legendaries at as the build
+ * then has with one more (levelForLegendary: the first at 9, then 11, 14, 16 and 18), whatever the
+ * scenario's level, which is where the set is ranked whole. What adds the most there, on a target
+ * with its last items, isn't what does on the way: after Essence Reaver, Gangplank's chained keg
+ * gains the most per gold from Lord Dominik's Regards at level 18 and from Voltaic Cyclosword at 11,
+ * where the second item is bought. A pair of boots takes no legendary's level, nor does any item
+ * that isn't one: it's ranked with the items left at each level, bought at the one where it adds the
+ * most per gold of them, and the next item is ranked at that level still. The scenario is at a level
+ * as its page has it there (atLevel). A build at the scenario's own level is one the search
+ * simulated, mostly; those at the other levels are simulated once for all the sets on whose way they
+ * are, up to some 290 simulations more for 2 to 6 items, at most 7% of the search's.
  *
  * What it misses: a set none of whose smaller sets was kept and that differs from the best ones by
  * more than one item, as items that add little alone but much together; and one with an idle
@@ -950,14 +951,10 @@ export function* searchItemSets(
     const [n, idling] = size === 1 ? [candidates.length, 0] : [pool.length, idle.length];
     return (opts.size - size) * ((beam + 3) * n + 2 * idling) + Math.round(0.5 * opts.size * n) + listSwaps(n);
   };
-  // And what the buy order takes after all of those, which every guess counts: nothing where a set of
-  // items at the candidates' mean price has its first bought at the scenario's level, as they all are
-  // then; else about a build at an earlier level for each item but the last of `limit` sets, the sets
-  // returned sharing most of the builds on their way (see the order's numbers above).
-  const level = baseRes.champion.level;
-  const owned = root.build.reduce((sum, b) => sum + b.gold.total, 0);
-  const price = candidates.reduce((sum, it) => sum + it.gold.total, 0) / Math.max(1, candidates.length);
-  const orderAhead = buyLevels(level, owned, opts.size * price)(price) < level ? (opts.size - 1) * limit : 0;
+  // And what the buy order takes after all of those, which every guess counts: about a build at
+  // another level for each item but the last of `limit` sets, the sets returned sharing most of the
+  // builds on their way (see the order's numbers above).
+  const orderAhead = (opts.size - 1) * limit;
   let kept = [root];
   let found: Node[] = [];
   for (let size = 1; size <= opts.size; size++) {
@@ -1031,64 +1028,55 @@ export function* searchItemSets(
 
   // Each set's items in the order to buy them, a greedy pass over its own items: first the one that
   // adds the most damage per gold alone, then the one that adds the most per gold to it, and so on,
-  // each at the level it's bought at (buyLevels). A build at the scenario's own level is mostly one the
-  // search simulated, which isn't simulated again; one at an earlier level is simulated once for all
-  // the sets on whose way it is.
+  // each at the level the build's next legendary is bought at (levelForLegendary). A build at the
+  // scenario's own level is mostly one the search simulated, which isn't simulated again; one at
+  // another level is simulated once for all the sets on whose way it is.
   const chosen = best(found, limit);
+  const level = baseRes.champion.level;
   /** What each build simulated at another level than the scenario's is ranked by (value), by the level and its items. */
-  const earlier = new Map<string, number>();
+  const elsewhere = new Map<string, number>();
   let ordering = 0;
-  /** What a build is ranked by at a level, and whether that took simulating it. */
-  const totalAt = (n: Node, at: number): { total: number; fresh: boolean } => {
-    const [had, key] = at === level ? [totals, keyOf(n.build)] : [earlier, `${at}:${keyOf(n.build)}`];
-    const total = had.get(key);
-    if (total !== undefined) return { total, fresh: false };
-    const now = value(sim(n, at));
-    had.set(key, now);
-    return { total: now, fresh: true };
-  };
-  const ordered: { it: ItemData; level: number }[][] = [];
+  /** What a build is ranked by at a level, simulated once. */
+  function* totalAt(n: Node, at: number): Generator<SearchProgress, number> {
+    const [had, key] = at === level ? [totals, keyOf(n.build)] : [elsewhere, `${at}:${keyOf(n.build)}`];
+    let total = had.get(key);
+    if (total === undefined) {
+      had.set(key, (total = value(sim(n, at === level ? undefined : at))));
+      yield (last = { done: done + ++ordering, total: done + Math.max(orderAhead, ordering) });
+    }
+    return total;
+  }
+  const legendaries = (build: ItemData[]) => build.filter(isLegendary).length;
+  const ordered: ItemData[][] = [];
   for (const n of chosen) {
-    const levelAt = buyLevels(level, owned, n.gold);
     let at = root;
     const rest = [...n.added];
-    const bought: number[] = [];
     while (rest.length > 1) {
-      const nexts = rest.map((it) => buy(at, it));
-      const can = nexts.filter((x): x is Node => x != null);
-      // Bought in no other order (never, as the shop's rules go): the rest as found.
-      if (!can.length) break;
-      // One level for the items to choose from: that of the gold they cost, evenly.
-      const lvl = levelAt(can.reduce((sum, x) => sum + x.gold, 0) / can.length);
-      const totalOf = function* (x: Node): Generator<SearchProgress, number> {
-        const { total, fresh } = totalAt(x, lvl);
-        if (fresh) yield (last = { done: done + ++ordering, total: done + Math.max(orderAhead, ordering) });
-        return total;
-      };
-      const atTotal = yield* totalOf(at);
+      // The next legendary's level: a pair of boots bought takes none, and the next item is ranked at the same one.
+      const lvl = levelForLegendary(legendaries(at.build) + 1);
+      const atTotal = yield* totalAt(at, lvl);
       let pick: { k: number; next: Node; perGold: number } | null = null;
       for (let k = 0; k < rest.length; k++) {
-        const next = nexts[k];
+        const next = buy(at, rest[k]);
         if (!next) continue;
-        const perGold = ((yield* totalOf(next)) - atTotal) / (next.gold - at.gold);
+        const perGold = ((yield* totalAt(next, lvl)) - atTotal) / (next.gold - at.gold);
         if (!pick || perGold > pick.perGold) pick = { k, next, perGold };
       }
-      at = pick!.next;
-      rest.splice(pick!.k, 1);
-      bought.push(lvl);
+      // Bought in no other order (never, as the shop's rules go): the rest as found.
+      if (!pick) break;
+      at = pick.next;
+      rest.splice(pick.k, 1);
     }
-    // The last, with the set whole, at the scenario's level.
-    ordered.push([...at.added, ...rest].map((it, k) => ({ it, level: bought[k] ?? level })));
+    ordered.push([...at.added, ...rest]);
   }
 
   const baseTally = tally(baseRes);
   const sets = chosen.map((n, i): ItemSet => {
     const gain = n.r!.totalDamage - baseRes.totalDamage;
-    const order = ordered[i].map((x) => x.it);
     return {
-      items: ordered[i].map(({ it, level }) => ({ item: it.name, id: it.id, level })),
+      items: ordered[i].map((it) => ({ item: it.name, id: it.id })),
       ...(n.replaced.length ? { replaces: n.replaced.map((it) => ({ item: it.name, id: it.id })) } : {}),
-      ...(activesOf(order).length ? { actives: activesOf(order) } : {}),
+      ...(activesOf(ordered[i]).length ? { actives: activesOf(ordered[i]) } : {}),
       gold: n.gold,
       totalDamage: round(n.r!.totalDamage),
       gain: round(gain),
@@ -1111,19 +1099,6 @@ export function* searchItemSets(
 function atLevel(sc: Scenario, level: number): Scenario {
   const { ranks: _, ...rest } = sc;
   return { ...rest, level };
-}
-
-/**
- * The level a set is at with `gold` of it spent, for a build worth `owned` at level `level`, the set
- * costing `cost`: the level a build worth as much is typically reached at (levelForGold), the typical
- * build's clock, which the target presets' builds keep too. The set is whole at the scenario's level:
- * where that's later than the clock has it, each level is later by as much (two items from nothing at
- * level 18 are bought at 16 and 18); where it's sooner, none is past it (five at level 11: at 8, 10,
- * and at 11 the rest).
- */
-function buyLevels(level: number, owned: number, cost: number): (gold: number) => number {
-  const late = Math.max(0, level - levelForGold(owned + cost));
-  return (gold) => Math.max(1, Math.round(Math.min(level, levelForGold(owned + gold) + late)));
 }
 
 /** The `n` best by damage and the `n` best per gold (or by one of them), by damage. */

@@ -43,11 +43,11 @@ passives or actives, the rest stats only), as are all live runes and Ignite. See
 - **Item value ranking.** See which item adds the most damage to your build, or the most DPS, either
   per gold or in total, for your next slot or in place of an item you already own. It can also rank
   sets of several items bought together. A set's items come in the order to buy them, each chosen at
-  the level you'd typically buy it at on the way to the level you've set, rather than all at that
-  level. An item's active, such as Hextech Gunblade's or a Hydra's, counts where your combo has a step
-  for it. With the *Actives cast in Item value* setting on, the item is ranked with the active cast
-  where in your combo it adds the most, and brings that step to the combo when you buy it from the
-  ranking. Click an item's icon in the ranking to leave it out.
+  the level it's typically bought at: your first item at level 9, then at 11, 14, 16 and 18. An item's
+  active, such as Hextech Gunblade's or a Hydra's, counts where your combo has a step for it. With the
+  *Actives cast in Item value* setting on, the item is ranked with the active cast where in your combo
+  it adds the most, and brings that step to the combo when you buy it from the ranking. Click an
+  item's icon in the ranking to leave it out.
 - **Build comparison.** Keep several builds side by side as tabs and compare their damage, time to kill
   and gold.
 - **Shareable links.** The page's address encodes the whole setup, so you can bookmark or share a
