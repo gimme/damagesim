@@ -610,8 +610,7 @@ const RUNES: Record<number, Factory> = {
       description: "+8% damage to champions above 60% health.",
       beforeDamage(sim, inst) {
         if (inst.flags.unamplified) return;
-        // By the health a hit was worked out at, where that was before it lands (Scorch).
-        if (Math.max(0, inst.healthAt ?? sim.target.hp) / sim.target.maxHp > rune.values.EnemyHealthPercentageThreshold)
+        if (Math.max(0, sim.target.hp) / sim.target.maxHp > rune.values.EnemyHealthPercentageThreshold)
           inst.amps.push({ id: `rune:${rune.id}`, source: rune.name, value: rune.values.BonusPercentDamage, kind: "dealt" });
       },
     }),
@@ -750,9 +749,6 @@ const RUNES: Record<number, Factory> = {
       afterDamage(sim, inst) {
         if (!inst.flags.ability || inst.flags.proc || !sim.isReady(`rune:${rune.id}`)) return;
         sim.startCooldown(`rune:${rune.id}`, rune.values.BurnlockoutDuration);
-        // Worked out as it's applied: in the practice tool (16.24) Cut Down amplifies it by the
-        // target's health then, though the hit that applied it took the target under its threshold.
-        const healthAt = sim.target.hp;
         sim.schedule(rune.values.DotDuration, () =>
           sim.deal({
             source: `rune:${rune.id}`,
@@ -761,7 +757,6 @@ const RUNES: Record<number, Factory> = {
             type: "magic",
             amount: calc(sim, rune, "DamageCalc"),
             flags: { kind: "rune", proc: true },
-            healthAt,
           }),
         );
       },

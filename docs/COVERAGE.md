@@ -248,7 +248,7 @@ not relevant to damage dealt to a single champion).
 | Hearthbound Axe | 1200 | — | 20 ad, 20% attackSpeed |
 | Heartsteel | 3000 | yes | After being near a champion for a few seconds, the next attack deals 70 + 6% max health physical damage (30s per target). |
 | Hexdrinker | 1300 | — | 25 ad, 25 mr |
-| Hexoptics C44 | 2800 | yes | Basic damage (attacks, Kraken Slayer…) and items' on-hit damage deal up to 10% more based on distance (max at 500 range). |
+| Hexoptics C44 | 2800 | yes | Basic damage (attacks, Kraken Slayer…) deals up to 10% more based on distance (max at 500 range). |
 | Hextech Alternator | 1100 | yes | Damaging a champion deals bonus magic damage (40s cooldown). |
 | Hextech Gunblade | 3000 | yes | Active: magic damage and a 25% slow. |
 | Hextech Rocketbelt | 2650 | yes | Active: dash and fire missiles for magic damage. |

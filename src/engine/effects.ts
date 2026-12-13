@@ -101,8 +101,6 @@ export interface DamageInstance {
   note?: string;
   /** Damage dealt by a kit mark/detonation (does not re-trigger marks). */
   fromMark?: string;
-  /** The target's health when the hit was worked out, where that was before it lands (DamageRequest.healthAt). */
-  healthAt?: number;
 }
 
 /** A pending hit to be dealt (before amps/mitigation). */
@@ -130,12 +128,6 @@ export interface DamageRequest {
    * it lands (Gangplank's Parrrley): see Sim.countsRanged.
    */
   ranged?: boolean;
-  /**
-   * The target's health when the hit was worked out, where that was before it lands: what amplifies by
-   * the target's health goes by it (Scorch, worked out as it's applied, takes Cut Down by the health
-   * then, in the practice tool).
-   */
-  healthAt?: number;
   /**
    * A hit that replaces an attack's own damage (Garen Q): of `amount`, what the normal attack would
    * have dealt, recorded as that attack's hit (`amount` of it, named `label`, a crit if `crit`) and
