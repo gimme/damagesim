@@ -55,7 +55,10 @@ Combo shorthand: "Q W E R P AA AA*3 3AA AA! AA? Q! Q? Q:variant AA:variant Q{out
   shot is AA:4th (a crit, missing-health damage, then the reload), and each R step one shot of
   Curtain Call, the 4th R:4th ("R R R R:4th"): nothing counts his shots. Xerath's R is a missile a
   step too ("R R R"), each that hits raising the next ones' damage. Graves's AA{2} hits with 2 of
-  its 4 pellets.
+  its 4 pellets. Shaco's AA:behind and E:behind strike from behind (Backstab).
+  W:placed, Q:placed: what was placed before the combo, a step for each and nothing cast (Shaco's
+  boxes, Heimerdinger's turrets, their beams charged). An ability that upgrades the next one is a
+  step of its own: "R Q" for Heimerdinger's Apex Turret, as for Karma's Mantra.
   energize: makes you Energized, so the next attack (or Voltaic's Galvanize) fires your Energized
   items; the game's Energize charges, mostly from moving, aren't simulated.
   unseen: you've been out of the enemies' sight, so the next attack has Umbral Glaive's bonus true

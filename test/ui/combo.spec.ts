@@ -596,14 +596,31 @@ test("variants, numbers and refits", async ({ ui }) => {
     },
   );
   await step(
-    "Heimerdinger, R R:turret typed: of his R's casts the Apex Turret alone has seconds, the turret's on the target",
+    "Heimerdinger, R Q W typed: R has no number; the Q after it is the Apex Turret, by its icon and its seconds on the target, and W counts its rockets",
     async () => {
       await pickChampion(ui, "heimerdinger");
-      await type("R R:turret");
+      await type("R Q W");
     },
     async () => {
-      await expect(number("R seconds")).toHaveCount(1);
-      await expect(chips.nth(1).getByRole("spinbutton", { name: "R seconds" })).toHaveAttribute("placeholder", /^4/);
+      await expect(number("R seconds")).toHaveCount(0);
+      await expect(chips.nth(1).getByRole("spinbutton", { name: "Q seconds" })).toHaveAttribute("placeholder", /^4\.3/);
+      await expect(chips.nth(1).locator("img")).toHaveAttribute("src", /heimerdinger_q2/);
+      await expect(chips.nth(2).getByRole("spinbutton", { name: "W rockets" })).toHaveAttribute("placeholder", "5");
+      await expect(chips.nth(2).getByRole("spinbutton", { name: "W rockets" })).toHaveAttribute("max", "5");
+    },
+  );
+  await step(
+    "R Q Q typed, the second Q's variant picked: a turret already placed; the Q after R stays the Apex Turret",
+    async () => {
+      await type("R Q Q");
+      await variant.nth(1).click();
+      await expect(menu.getByRole("option")).toHaveText(["Q", "Q: already placed"]);
+      await menu.getByRole("option", { name: "Q: already placed" }).click();
+    },
+    async () => {
+      expect(await steps()).toEqual(["R", "Q", "Q:placed"]);
+      const icons = await attrs(chips.locator("img"), "src");
+      expect(icons.map((src) => /heimerdinger_q2/.test(src!))).toEqual([false, true, false]);
     },
   );
   await step(
@@ -856,7 +873,7 @@ test("how many times the target does it is its step's number, not a parameter", 
   );
 });
 
-test("an attack's step has its champion's variant and number: Jhin's 4th shot, Graves's pellets", async ({ ui }) => {
+test("an attack's step has its champion's variant and number: Jhin's 4th shot, Graves's pellets, Shaco's from behind", async ({ ui }) => {
   const { step } = ui;
   const { card, chips, steps, type } = parts(ui);
   const variant = card.locator(".step-variant > button");
@@ -936,6 +953,44 @@ test("an attack's step has its champion's variant and number: Jhin's 4th shot, G
     async () => {
       expect((await steps())[0]).toBe("AA");
       await expect(pellets).toHaveCount(0);
+    },
+  );
+  await step(
+    "Shaco, Q AA E typed: striking from behind is the attack's variant and the shiv's, no parameter of his",
+    async () => {
+      await pickChampion(ui, "shaco");
+      await type("Q AA E");
+    },
+    async () => {
+      await expect(variant).toHaveCount(2);
+      await expect(variant.nth(0)).toHaveAttribute("aria-label", "AA variant: AA");
+      await expect(variant.nth(1)).toHaveAttribute("aria-label", "E variant: E");
+      await expect(ui.card("Champion").getByText("Attacking from behind")).toHaveCount(0);
+      plain = await ui.total();
+    },
+  );
+  await step(
+    "the attack from behind: Backstab, and Deceive's crit",
+    async () => {
+      await variant.nth(0).click();
+      await expect(menu.getByRole("option")).toHaveText(["AA", "AA: from behind"]);
+      await menu.getByRole("option", { name: "AA: from behind" }).click();
+    },
+    async () => {
+      expect(await steps()).toEqual(["Q", "AA:behind", "E"]);
+      expect(await ui.total()).toBeGreaterThan(plain);
+      plain = await ui.total();
+    },
+  );
+  await step(
+    "the shiv from behind too",
+    async () => {
+      await variant.nth(1).click();
+      await menu.getByRole("option", { name: "E: from behind" }).click();
+    },
+    async () => {
+      expect(await steps()).toEqual(["Q", "AA:behind", "E:behind"]);
+      expect(await ui.total()).toBeGreaterThan(plain);
     },
   );
 });

@@ -202,7 +202,9 @@ target's items count, because the target never acts.
 | `AA!`, `Q!`             | Every hit of the step that can crit does                             |
 | `AA?`, `Q?`             | No hit of the step crits                                             |
 | `Q:variant`             | Cast a named variant of the ability                                  |
-| `AA:4th`                | A named variant of the attack, where the champion has one (Jhin's 4th shot; his R's is `R:4th`; Gangplank's attack on a Powder Keg is `AA:barrel`) |
+| `AA:4th`                | A named variant of the attack, where the champion has one (Jhin's 4th shot; his R's is `R:4th`; Gangplank's attack on a Powder Keg is `AA:barrel`; Shaco's from behind is `AA:behind`) |
+| `W:placed`              | What was placed before the combo, a step for each and nothing cast (Shaco's boxes, Heimerdinger's turrets with their beams charged: `Q:placed`) |
+| `R Q`                   | An ability that upgrades the next one is a step of its own (Karma's Mantra, Heimerdinger's UPGRADE!!!) |
 | `R R R`                 | One shot a step, for an ultimate fired shot by shot (Jhin R, Xerath R) |
 | `Q{out:1,back:0}`       | Set how many times each part of the ability hits                     |
 | `E{0.5s}`               | How long a channel, toggle or charge lasts, or the target stays in a zone or aura |

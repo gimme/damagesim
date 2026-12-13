@@ -501,9 +501,49 @@ test("What a pet or a tether is on the target for is the step's seconds too, and
   assert.equal(hits("Heimerdinger", "Q{2s}", "Turret shot"), 3);
   assert.equal(hits("Heimerdinger", "Q wait{6s} E", "Turret beam"), 0);
   assert.equal(hits("Heimerdinger", "Q{10s} wait{6s} E", "Turret beam"), 1);
-  // Of his R's casts the Apex Turret alone takes seconds.
+  // UPGRADE!!! takes none by itself; the Apex Turret it makes of the next Q does, for its 8s at most.
   assert.equal(setting("Heimerdinger", { slot: "R" }), null);
-  assert.equal(setting("Heimerdinger", { slot: "R", variant: "turret" })?.kind, "stays");
+  assert.equal(setting("Heimerdinger", { slot: "Q", variant: "upgraded" })?.kind, "stays");
+  assert.equal(hits("Heimerdinger", "R Q", "Apex Turret shot"), 5);
+  assert.equal(hits("Heimerdinger", "R Q{8s}", "Apex Turret shot"), 8);
+  // Shaco's clone attacks at his attack speed until it dies there, exploding and dropping its boxes
+  // then, the fear with them; R{0.5s} as it appears, and R:alive not at all.
+  const shaco = new Sim(data, { champion: "Shaco", level: 11, combo: [] });
+  const as = shaco.evalExpr("as", { slot: "R" });
+  const clone = (combo: string) => {
+    const r = run("Shaco", combo);
+    const at = (label: string) => r.events.filter((e) => e.label === label).map((e) => e.time);
+    return { attacks: at("Clone attack"), explosion: at("Clone explosion"), boxes: at("Mini Jack in the Box") };
+  };
+  const [dies, long, atOnce, alive] = [clone("R"), clone("R{10s}"), clone("R{0.5s}"), clone("R:alive")];
+  assert.equal(setting("Shaco", { slot: "R" })?.kind, "stays");
+  assert.equal(dies.attacks.length, Math.floor(4 * as));
+  near2(dies.attacks[1] - dies.attacks[0], 1 / as);
+  assert.ok(dies.explosion[0] >= dies.attacks.at(-1)! && dies.explosion[0] < dies.attacks.at(-1)! + 0.011);
+  assert.equal(dies.boxes.length, 6);
+  assert.ok(dies.boxes.every((t) => t > dies.explosion[0]));
+  assert.ok(long.attacks.length > dies.attacks.length && long.attacks.every((t) => t <= long.explosion[0]));
+  near2(long.explosion[0], shaco.evalExpr("castTime", { slot: "R" }) + 10);
+  assert.equal(long.boxes.length, 6);
+  assert.deepEqual([atOnce.attacks.length, atOnce.boxes.length], [0, 6]);
+  near2(atOnce.explosion[0], shaco.evalExpr("castTime", { slot: "R" }) + 0.5);
+  assert.equal(setting("Shaco", { slot: "R" })?.min, 0.5);
+  assert.deepEqual([alive.attacks.length, alive.explosion.length, alive.boxes.length], [dies.attacks.length, 0, 0]);
+  assert.equal(
+    clone(`R{${shaco.evalExpr("R.dv.CloneLifetime", { slot: "R" }) + 5}s}`).attacks.length,
+    Math.floor(shaco.evalExpr("R.dv.CloneLifetime", { slot: "R" }) * as),
+  );
+  {
+    const sim = new Sim(data, { champion: "Shaco", level: 11, combo: "R", target: dummy });
+    const cc: number[] = [];
+    const applyCC = sim.applyCC.bind(sim);
+    sim.applyCC = (kind, duration, ...rest) => {
+      if (kind === "immobilize") cc.push(sim.time);
+      applyCC(kind, duration, ...rest);
+    };
+    sim.run(parseCombo("R"));
+    assert.deepEqual(cc, dies.explosion);
+  }
   // Wolf's bites, Voidlings' and plants' attacks, the Maiden's and her walkers'.
   assert.equal(hits("Kindred", "W", "Wolf's Frenzy"), 4);
   assert.ok(hits("Kindred", "W{7s}", "Wolf's Frenzy") > 6);
@@ -1675,6 +1715,210 @@ test("What the player does with one cast is a variant of its step, not a paramet
       keys,
     );
   assert.equal(getKit(data.champions.Nocturne).options, undefined);
+});
+
+test("Shaco strikes from behind where the step says so: AA:behind and E:behind, not a parameter; Deceive's attack is then a crit", () => {
+  const run = (combo: string, o: Partial<Scenario> = {}) => simulate(data, { champion: "Shaco", level: 11, combo, target: dummy, ...o });
+  const sim = new Sim(data, { champion: "Shaco", level: 11, combo: [] });
+  const value = (expr: string, slot: "P" | "Q" | "E" = "P") => sim.evalExpr(expr, { slot });
+  const labels = (combo: string, o?: Partial<Scenario>) => run(combo, o).events.map((e) => e.label);
+  const raw = (combo: string, label: string, o?: Partial<Scenario>) => run(combo, o).events.find((e) => e.label === label)!.raw;
+  assert.equal(getKit(data.champions.Shaco).options, undefined);
+  // From the front unless the step says: Backstab's bonus on the attack, and on the shiv.
+  assert.deepEqual(labels("AA E"), ["Attack", "Two-Shiv Poison"]);
+  assert.deepEqual(labels("AA:behind E:behind"), ["Attack", "Backstab", "Two-Shiv Poison", "Two-Shiv Poison (backstab)"]);
+  near2(raw("AA:behind", "Backstab"), value("P.calc.BasicAttackDamage"));
+  near2(raw("E:behind", "Two-Shiv Poison (backstab)"), value("P.calc.ShivDamage"));
+  near2(raw("E:behind", "Two-Shiv Poison (backstab)", { target: { ...dummy, hpPercent: 20 } }), value("P.calc.ShivDamageExecute"));
+  // It's the attack's damage: it crits with it, and a repeat of the attack's on-hit effects doesn't deal it again.
+  near2(raw("AA:behind!", "Backstab"), value("P.calc.BasicAttackDamage * critDamage"));
+  const phantom = run("AA:behind", { items: ["Guinsoo's Rageblade"], options: { "guinsoo.stacks": 6 } }).events.map((e) => e.label);
+  assert.deepEqual([phantom.filter((l) => l === "Wrath").length, phantom.filter((l) => l === "Backstab").length], [2, 1]);
+  // Deceive's bonus is on the next attack either way; from behind all of it crits for
+  // Q.calc.QCritDamageMod, the attack, Deceive's bonus and Backstab's, or in full where a crit was rolled.
+  assert.deepEqual(labels("Q AA AA:behind"), ["Attack", "Deceive", "Attack", "Backstab"]);
+  const mod = value("Q.calc.QCritDamageMod", "Q");
+  assert.ok(mod > 1 && mod < value("critDamage"));
+  const behind = run("Q AA:behind").events;
+  assert.deepEqual(
+    behind.map((e) => [e.label, e.flags.crit]),
+    [
+      ["Attack (crit)", true],
+      ["Deceive", true],
+      ["Backstab", true],
+    ],
+  );
+  near2(behind[0].raw, value("ad") * mod);
+  near2(behind[1].raw, value("Q.calc.TotalDamage", "Q") * mod);
+  near2(behind[2].raw, value("P.calc.BasicAttackDamage") * mod);
+  near2(raw("Q AA:behind!", "Deceive"), value("Q.calc.TotalDamage * critDamage", "Q"));
+  near2(raw("Q AA:behind?", "Deceive"), value("Q.calc.TotalDamage", "Q") * mod);
+  // A champion switch keeps the variants the new one has.
+  const fit = (combo: string, id: string) => formatCombo(fitCombo(parseCombo(combo), getKit(data.champions[id])));
+  assert.equal(fit("Q AA:behind E:behind", "Shaco"), "Q AA:behind E:behind");
+  assert.equal(fit("Q AA:behind E:behind W:placed", "Ahri"), "Q AA E W");
+});
+
+test("What was placed before the combo is a step and no cast: Shaco's boxes and Heimerdinger's turrets, as many as there are steps", () => {
+  const run = (champion: string, combo: string, o: Partial<Scenario> = {}) => simulate(data, { champion, level: 11, combo, target: dummy, ...o });
+  const count = (r: ReturnType<typeof simulate>, label: string) => r.events.filter((e) => e.label === label).length;
+  // Three boxes fire together from the start: no cast time, no cooldown between them, no arming.
+  const boxes = run("Shaco", "W:placed W:placed W:placed");
+  assert.equal(count(boxes, "Jack In The Box"), 18);
+  assert.deepEqual(
+    boxes.timeline.map((t) => [t.step, t.start, t.end]),
+    [
+      ["W:placed", 0, 0],
+      ["W:placed", 0, 0],
+      ["W:placed", 0, 0],
+    ],
+  );
+  assert.deepEqual(
+    boxes.events.slice(0, 3).map((e) => e.time),
+    [0, 0, 0],
+  );
+  assert.deepEqual(
+    boxes.notes.filter((n) => n.startsWith("Waited")),
+    [],
+  );
+  assert.deepEqual(boxes.warnings, []);
+  // Each for its own seconds, and a box cast now beside them: after its cast time and its arming, its cooldown its own.
+  assert.equal(count(run("Shaco", "W:placed{1s} W:placed{5s}"), "Jack In The Box"), 3 + 10);
+  const cast = run("Shaco", "W W:placed W:placed");
+  near2(cast.timeline[1].start, cast.timeline[0].end);
+  near2(bySource(cast, "W").filter((e) => e.castId === cast.events.find((x) => x.sourceLabel === "Jack In The Box")!.castId)[0].time, 0.25 + 2);
+  assert.deepEqual(
+    cast.notes.filter((n) => n.startsWith("Waited")),
+    [],
+  );
+  // No item or rune takes it for a cast (Spellblade), and it doesn't end a stealth (Umbral Glaive's Nightstalker).
+  const blade = (combo: string) => count(run("Shaco", combo, { items: ["Lich Bane"] }), "Spellblade");
+  assert.deepEqual([blade("W:placed AA"), blade("W AA")], [0, 1]);
+  const glaive = `item:${findItem(data, "Umbral Glaive").id}`;
+  const stalker = (combo: string) => bySource(run("Shaco", combo, { items: ["Umbral Glaive"] }), glaive).length;
+  assert.deepEqual([stalker("Q W:placed wait{1s} AA"), stalker("Q wait{0.5s} E wait{1s} AA")], [1, 0]);
+  // Heimerdinger's turrets standing already: they shoot at once, take no Turret Kit (the three he has
+  // are there for those he places), and their beams are charged.
+  const turrets = run("Heimerdinger", "Q:placed Q:placed Q:placed Q Q Q");
+  assert.equal(turrets.timeline[2].end, 0);
+  assert.ok(turrets.timeline[5].start < 3, "Q's own cooldown between the casts, no Turret Kit's");
+  const beams = turrets.events.filter((e) => e.label === "Turret beam");
+  assert.deepEqual(
+    beams.map((e) => [e.time, e.sourceLabel]),
+    Array(3).fill([0.25, "H-28 G Evolution Turret (already placed)"]),
+  );
+  assert.equal(turrets.events.find((e) => e.label === "Turret shot")!.time, 0);
+  assert.equal(count(run("Heimerdinger", "Q"), "Turret beam"), 0);
+});
+
+test("Heimerdinger's UPGRADE!!! is a step that upgrades the next Q, W or E, cast under its own name, its damage ultimate damage", () => {
+  const run = (combo: string, o: Partial<Scenario> = {}) => simulate(data, { champion: "Heimerdinger", level: 11, combo, target: dummy, ...o });
+  const sources = (combo: string) => [...new Set(run(combo).events.map((e) => e.sourceLabel))];
+  // By itself it deals nothing; the ability after it is the upgraded one, and the one after that isn't.
+  assert.deepEqual(run("R").events, []);
+  assert.deepEqual(sources("R Q{0s} Q{0s}"), ["H-28Q Apex Turret", "H-28 G Evolution Turret"]);
+  assert.deepEqual(sources("R W W"), ["Hextech Rocket Swarm", "Hextech Micro-Rockets"]);
+  assert.deepEqual(sources("R E"), ["CH-3X Lightning Grenade"]);
+  assert.deepEqual(
+    run("R W E").timeline.map((t) => t.step),
+    ["R", "W:upgraded", "E"],
+  );
+  // Its cooldown starts with the upgraded cast, and that cast is the one Spellblade takes (wiki).
+  const again = run("R wait{5s} E R").timeline;
+  near2(again[3].start - again[2].start, new Sim(data, { champion: "Heimerdinger", level: 11, combo: [] }).evalExpr("R.cooldown", { slot: "R" }));
+  const blade = (combo: string) => run(combo, { items: ["Lich Bane"] }).events.filter((e) => e.label === "Spellblade").length;
+  assert.deepEqual([blade("R AA"), blade("R E AA")], [0, 1]);
+  // The Apex Turret takes no Turret Kit: after his three turrets it's placed at once, a fourth turret isn't.
+  const wait = (combo: string) => run(combo).notes.filter((n) => /^Waited 1\d\./.test(n)).length;
+  assert.deepEqual([wait("Q Q Q R Q"), wait("Q Q Q Q")], [0, 1]);
+  // Ultimate damage (wiki: Malignance and Axiom Arcanist name the three): the upgraded abilities', not the others'.
+  const ult = (combo: string) => {
+    const r = run(combo, { level: 13, items: ["Malignance"], runes: ["Axiom Arcanist"] });
+    const amped = new Set(r.events.filter((e) => e.amps.some((a) => a.source === "Axiom Arcanist")).map((e) => e.label));
+    return { fog: r.events.some((e) => e.label === "Hatefog"), amped: [...amped] };
+  };
+  assert.deepEqual(ult("Q W E"), { fog: false, amped: [] });
+  assert.deepEqual(ult("R Q"), { fog: true, amped: ["Apex Turret shot", "Apex Turret beam"] });
+  assert.deepEqual(ult("R W"), { fog: true, amped: ["Rocket Swarm", "Rocket Swarm (2nd-5th)", "Rocket Swarm (6th+)"] });
+  assert.deepEqual(ult("R E"), { fog: true, amped: ["Lightning Grenade"] });
+});
+
+test("Heimerdinger's rockets are counted, all by default, and his turrets' beams fire at full charge: by time, rockets, a grenade, the Apex Turret's attacks", () => {
+  const run = (combo: string, o: Partial<Scenario> = {}) => simulate(data, { champion: "Heimerdinger", level: 11, combo, target: dummy, ...o });
+  const labels = (combo: string, source: string) =>
+    run(combo)
+      .events.filter((e) => e.sourceLabel === source)
+      .map((e) => e.label);
+  const setting = (variant?: string) => new Sim(data, { champion: "Heimerdinger", level: 11, combo: [] }).castSetting({ slot: "W", variant });
+  // The rockets that hit: the first in full, the rest reduced; of Rocket Swarm's 20, those past the fifth halved.
+  assert.deepEqual(setting(), { kind: "count", value: 5, min: 1, max: 5, unit: "rockets" });
+  assert.deepEqual(setting("upgraded"), { kind: "count", value: 20, min: 1, max: 20, unit: "rockets" });
+  const rockets = (combo: string) => labels(combo, "Hextech Micro-Rockets");
+  assert.deepEqual(rockets("W{1}"), ["Micro-Rocket"]);
+  assert.deepEqual(rockets("W{3}"), ["Micro-Rocket", "Micro-Rocket (extra)", "Micro-Rocket (extra)"]);
+  assert.equal(rockets("W").length, 5);
+  const swarm = (combo: string) => {
+    const hits = labels(combo, "Hextech Rocket Swarm");
+    return ["Rocket Swarm", "Rocket Swarm (2nd-5th)", "Rocket Swarm (6th+)"].map((l) => hits.filter((x) => x === l).length);
+  };
+  assert.deepEqual(
+    [swarm("R W"), swarm("R W{7}"), swarm("R W{2}")],
+    [
+      [1, 4, 15],
+      [1, 4, 2],
+      [1, 1, 0],
+    ],
+  );
+  // A beam: a grenade's full charge, five rockets' 20% each, and not four's.
+  const beams = (combo: string, o?: Partial<Scenario>) => run(combo, o).events.filter((e) => e.label === "Turret beam" || e.label === "Apex Turret beam");
+  assert.deepEqual([beams("Q E").length, beams("Q W").length, beams("Q W{4}").length, beams("Q Q E W").length], [1, 1, 0, 4]);
+  // Rocket Swarm's rockets charge nothing; the Lightning Grenade does.
+  assert.deepEqual([beams("Q R W").length, beams("Q R E").length], [0, 1]);
+  // By itself a turret is charged in Q.calc.BeamCooldown seconds: the last fifth of it comes with time.
+  const sim = new Sim(data, { champion: "Heimerdinger", level: 11, combo: [] });
+  const full = sim.evalExpr("Q.calc.BeamCooldown", { slot: "Q" });
+  assert.equal(full, 90);
+  assert.equal(beams("Q{30s}").length, 0);
+  const [late] = beams("Q{30s} W{4}");
+  const lastRocket = run("Q{30s} W{4}")
+    .events.filter((e) => e.label === "Micro-Rocket (extra)")
+    .at(-1)!.time;
+  near2(late.time, 0.25 + 0.2 * full + 0.25);
+  assert.ok(late.time > lastRocket + 15);
+  // Ability haste charges it sooner.
+  assert.ok(beams("Q{30s} W{4}", { items: ["Cosmic Drive"] })[0].time < late.time - 1);
+  // The Apex Turret: 12.5% a second and 20% an attack, so one beam in its default stay and two in its 8s; a grenade charges it too.
+  assert.deepEqual([beams("R Q").length, beams("R Q{8s}").length, beams("R Q E").length], [1, 2, 2]);
+  assert.ok(beams("R Q").every((e) => e.label === "Apex Turret beam" && e.sourceLabel === "H-28Q Apex Turret"));
+  // A turret the target has left fires no beam at it.
+  assert.deepEqual([beams("Q wait{6s} E").length, beams("Q{10s} wait{6s} E").length], [0, 1]);
+});
+
+test("Smolder's Achooo! counts the explosions that catch the target: its own by default, each 75% of the one before", () => {
+  const run = (combo: string, stacks = 125) => simulate(data, { champion: "Smolder", level: 11, options: { stacks }, combo, target: dummy });
+  const sim = new Sim(data, { champion: "Smolder", level: 11, combo: [] });
+  assert.deepEqual(sim.castSetting({ slot: "W" }), { kind: "count", value: 1, min: 1, max: 5, unit: "explosions" });
+  const parts = (combo: string, stacks?: number) => {
+    const events = run(combo, stacks).events;
+    return ["Achooo!", "Achooo! (explosion)", "Achooo! (Dragon Practice)"].map((l) => events.filter((e) => e.label === l).map((e) => e.raw));
+  };
+  const penalty = sim.evalExpr("W.dv.ExplosionDamageMultihitPenalty", { slot: "W" });
+  const [explosion, practice] = [sim.evalExpr("W.calc.ExplosionDamage", { slot: "W" }), sim.evalExpr("P.calc.Passive_WDamageIncrease", { slot: "P" })];
+  assert.deepEqual(parts("W{1}"), parts("W"));
+  const [glob, explosions, bonus] = parts("W{3}");
+  assert.equal(glob.length, 1);
+  assert.equal(explosions.length, 3);
+  explosions.forEach((x, k) => near2(x, explosion * penalty ** k));
+  bonus.forEach((x, k) => near2(x, practice * penalty ** k));
+  assert.equal(bonus.length, 3);
+  // Without stacks the explosions have no Dragon Practice damage; five champions at most.
+  assert.deepEqual(
+    parts("W{2}", 0).map((x) => x.length),
+    [1, 2, 0],
+  );
+  assert.deepEqual(run("W{9}").warnings, ["Achooo! takes 1 to 5 explosions, so W{9} takes 5"]);
+  // They land together, with the glob.
+  assert.equal(new Set(run("W{3}").events.map((e) => e.time)).size, 1);
 });
 
 test("What kit buffs add to an attack is decided at launch: a cast while it flies empowers the next one (Vayne Q, Kog'Maw W)", () => {

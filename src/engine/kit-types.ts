@@ -46,6 +46,12 @@ export interface ComponentSpec {
   /** Seconds after the cast completes before the first hit is fired (or lands, without travel). */
   delay?: Expr;
   /**
+   * Fired as the cast's seconds end (variableDuration), `delay` after them: what it leaves when it's
+   * over (Shaco's clone exploding as it dies, the boxes it drops). The seconds neither count its hits
+   * nor cut them short.
+   */
+  atEnd?: boolean;
+  /**
    * Seconds a fired hit is in flight before it lands, after `delay`: `true` to the target at its
    * missile's speed (reach / missileSpeed, from the data). A cast ended early still lands the hits
    * fired before it ends (Yuumi R's waves).
@@ -349,10 +355,19 @@ export interface VariantSpec {
   castTime?: Expr;
   /** Not the ability's variableDistance (another form's spell: Takedown). */
   variableDistance?: boolean;
-  /** Its own variableDuration, where not the ability's (Heimerdinger's Apex Turret, of his R's casts). */
+  /** Its own variableDuration, where not the ability's: a cast that leaves a pet or a zone, of an ability whose others don't. */
   variableDuration?: boolean | "target";
   /** Its cast is the last of the ability's recasts, however many came before (Jhin's 4th shot): the cooldown starts. */
   endsRecasts?: boolean;
+  /**
+   * What it leaves was put there before the combo (a box of Shaco's, armed and hidden; a turret of
+   * Heimerdinger's, its beam charged): the step is the target meeting it, not a cast. It takes no
+   * cast time, cooldown or charge and locks nothing out, no item or rune takes it for a cast (the
+   * kit's own hooks get it), and it doesn't end a stealth. As many steps, as many of them.
+   */
+  placed?: boolean;
+  /** It takes none of the ability's charges and waits for none (Heimerdinger's Apex Turret, placed without a Turret Kit). */
+  noCharge?: boolean;
   note?: string;
 }
 

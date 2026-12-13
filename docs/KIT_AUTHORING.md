@@ -20,8 +20,9 @@ auto-generated one (`src/engine/autokit.ts`) that is only a rough guess.
    ("if the target is isolated", "sweet spot", "if the Ball passes through the enemy") is a `variant`,
    which the Combo card offers on the step, and so is what the player does with one cast (Olaf
    picking up his axe or not, `Q:nopickup`; Nocturne off his trail, `Q:offtrail`; Qiyana's W to the
-   element she has, `W:same`); a number of times for one cast is the step's count (`variableCount`),
-   and a state the champion is in, an option.
+   element she has, `W:same`), and where one hit strikes from (Shaco from behind, `AA:behind` and
+   `E:behind`); a number of times for one cast is the step's count (`variableCount`), and a state the
+   champion is in, an option.
 4. **Write down assumptions** in `notes` (kit-level or ability-level). Users and AI agents read them.
 5. **Check your work**: `node scripts/check-kits.ts <Id> --verbose` must pass, and a simulated combo
    must match the rendered tooltip numbers (see "Workflow").
@@ -126,6 +127,7 @@ part that way when its hits are all one part of their source.
 | `type` | `physical`, `magic`, `true`, or `adaptive` |
 | `amount` | raw damage of **one** hit |
 | `hits`, `interval`, `delay` | number of hits in a default cast, seconds between hits, seconds after the cast time (a wait the wiki documents: arming, a heft, a detonation) |
+| `atEnd` | fired as the cast's seconds end (`variableDuration`), `delay` after them: what it leaves when it's over (Shaco's clone exploding as it dies, the boxes it drops). The seconds neither count its hits nor cut them short, and can be none |
 | `travel` | seconds a hit flies after it's fired: `true` to the target at its missile's speed (`reach / missileSpeed`, from the data), or an expression (`'reach / 2200'`) |
 | `maxHits` | the most hits a longer duration or a step's count fires (default `hits`) |
 | `aoe`, `dot`, `pet` | damage tags (affect items/runes: Deathfire Touch duration, Aery, etc.) |
@@ -176,11 +178,11 @@ of a zone it walks out of (1s of Shyvana's scorched field, of Make It Rain), lon
 holds it there (the field of Mel's orb as it passes over the target it roots, Morgana's pool under
 one she rooted), all of an aura that goes with the champion for a few seconds, 5s of one that lasts
 15 (Nasus R, Renekton R). Say which in the notes, with the step that sets it (`E{2s}`). A pet's time
-on the target is the same (Heimerdinger's turret, Tibbers, Zyra's plants), not an option. Hits with
+on the target is the same (Heimerdinger's turret, Tibbers, Zyra's plants, Shaco's clone), not an
+option; what it does as that time ends is `atEnd` (the clone dies there: its explosion). Hits with
 defaults of different lengths would make the default typed back another cast: give a cast's
 repeating hits the same seconds by default (Tibbers's aura and his attacks, the Maiden and her
-walkers). A variant sets its own `variableDuration` where the ability's other casts take none
-(Heimerdinger's Apex Turret).
+walkers). A variant sets its own `variableDuration` where the ability's other casts take none.
 
 What ends with the seconds reads them, the step's or the default, as `seconds`: a slow or a ground
 that lasts while the target is in the zone (`cc: [{ kind: 'slow', duration: 'seconds' }]`), a shred
@@ -293,6 +295,9 @@ Combo card offers on the step, and make it what it is in a hook that reads `atk.
 whose casts are told apart the same way has an ordinary variant (`R:4th`, each R step one shot of
 Curtain Call; Corki's `R:big`); one that is always the last of its recasts sets `endsRecasts`.
 
+Where it goes by something the simulation hasn't, the same: which way the target faces (Shaco's
+`AA:behind`, whose hook adds Backstab's damage to the attack and makes Deceive's a crit).
+
 **An attack on something else than the target** (Gangplank's `AA:barrel`, on a Powder Keg): an attack
 variant with `offTarget: true`. It keeps an attack's timing and crit, but deals the target nothing by
 itself and applies no on-hit or on-attack effects of items, runes or buffs; the kit's `onAttack` hook
@@ -357,6 +362,21 @@ ability whose HUD icon isn't its spell's first, a grayed-out one until it can be
 `'YunaraQ#1'`, Samira's R `'SamiraR#7'` (the S grade); the results, the keys and the Champion card show it. Give a
 form the player can start in an option (Jayce's `cannon`, Elise's `spider`, Gnar's `mega`).
 
+**An ability that upgrades the next one** (Karma's Mantra, Heimerdinger's UPGRADE!!!): the R is a
+step of its own that applies a buff and deals nothing (`noTarget`), and the abilities it upgrades have
+a variant with `when: 'buff.id'`, its `name` and `icon`, whose numbers are the R's (`R.calc.X`); a
+hook removes the buff as that variant is cast (`cast.variant`). The combo is "R Q", not a variant of
+R's. Mark their damage `ultimate` where the wiki says it counts as the ultimate's. A variant that
+takes none of the ability's charges sets `noCharge` (the Apex Turret needs no Turret Kit).
+
+**What was placed before the combo** (Shaco's boxes, Heimerdinger's turrets): a variant called
+`placed` with `placed: true`. Its step is the target meeting it, not a cast: it takes no cast time,
+cooldown, charge or lockout, no item or rune takes it for a cast (the kit's own `onCast` gets it,
+with `cast.variant`), and a stealth goes on. A step for each one there, each with its own seconds:
+`W:placed W:placed W` is two boxes sprung together and a third cast now. Give it the components of a
+cast without what placing takes (the box's arming), and in a hook what it has for having stood there
+(a turret's beam, charged).
+
 **Stacking champion stats** (Nasus Q stacks, Veigar AP, Senna, Smolder, Cho'Gath R, Sion, Kindred,
 Thresh, Swain): declare an option and use it:
 ```ts
@@ -417,7 +437,9 @@ other on-hit effects apply, but Guinsoo's and Lethal Tempo don't stack.
 
 **Pets**: `pet: true` components with `hits`/`interval` for the typical uptime in a trade and
 `maxHits` for the longest, on an ability with `variableDuration: 'target'`: the step's seconds are how
-long the pet is on the target (`Q{10s}`). Document the default.
+long the pet is on the target (`Q{10s}`). Document the default. One that attacks as the champion does
+takes its interval from the champion's attack speed (`interval: '1 / as'`, Shaco's clone), and what
+it does as it dies is `atEnd`; a variant leaves that out where it survives (`R:alive`).
 
 ### More building blocks
 
