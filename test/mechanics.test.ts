@@ -2337,9 +2337,15 @@ test("Gangplank: Parrrley is a ranged hit, and so is the explosion of the keg it
   assert.deepEqual(firmament("Q:chain"), melee);
   assert.deepEqual(firmament("AA:barrel"), melee);
   assert.deepEqual(seen(gangplank("Q:barrel", ["Voltaic Cyclosword"])), [474, 499]);
-  // On the champion itself the shot has Voltaic's ranged lethality, as seen. (Its total there isn't the practice tool's: 315, 301 here.)
-  const shot = gangplank("Q", ["Voltaic Cyclosword"]).events.find((e) => e.label === "Parrrley")!;
+  // On the champion itself: Firmament by its ranged share of full health, before the shot, which has the ranged lethality.
+  // The dummy shows 315 then 339 at 2000 health, and 451 at 5000.
+  const straight = (hp: number) => gangplank("Q", ["Voltaic Cyclosword"], { target: gangplankDummy(hp) });
+  const [first, shot] = straight(2000).events;
+  assert.deepEqual([first.label, shot.label], ["Firmament", "Parrrley"]);
+  near2(first.raw, (2000 * voltaic.PercentCurrentHPRanged) / 100);
   near2(shot.effectiveResist!, 65 - 10 - voltaic.LethalityBonusModRanged);
+  assert.deepEqual(seen(straight(2000)), [315, 339]);
+  assert.equal(seen(straight(5000))[0], 451);
   // Blade of the Ruined King by its ranged value, of the health the shot left; an attack's by the melee one, worked out before its own damage.
   const blade = data.items[3153].dataValues;
   const edge = (combo: string) => gangplank(combo, ["Blade of the Ruined King"]).events.find((x) => x.label === "Mist's Edge")!;
