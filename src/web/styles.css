@@ -176,8 +176,9 @@ a {
 }
 
 /* The builds in the top bar (tabs.tsx): tabs in one outline, as a segmented control, the one on
-   screen pressed, each with its ×, + at the end; dragged to another place, they make way. On a phone,
-   a line of their own; where they don't fit, more. A tap doesn't flash them. */
+   screen pressed, each with its × small at its end, the rest of the tab the build's to open, + at the
+   end; dragged to another place, they make way. On a phone, a line of their own; where they don't
+   fit, more. A tap doesn't flash them. */
 .build-tab-bar {
   display: flex;
   align-items: center;
@@ -201,6 +202,7 @@ a {
 }
 /* A line under each, so lines of them wrapped are apart */
 .build-tab {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -224,11 +226,11 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 .build-tab button[aria-pressed] {
-  padding: 4px 2px 4px 10px;
+  padding: 4px 10px;
 }
-/* A build alone has no ×: its name padded alike on both sides */
-.build-tab button[aria-pressed]:last-child {
-  padding-right: 10px;
+/* Its × is over its end: room for it, and as much between it and the name as after it */
+.build-tab button[aria-pressed]:not(:last-child) {
+  padding-right: 26px;
 }
 @media (hover: hover) {
   .build-tab:hover,
@@ -250,24 +252,48 @@ a {
   border-radius: 7px;
   box-shadow: var(--shadow);
 }
+/* A short name's tab is as wide as "Build 1"'s: enough of it to press, and to drag it by */
 .build-tab .name {
+  min-width: 3.5em;
   max-width: 140px;
   overflow: hidden;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .build-tab input[type="text"] {
   width: auto;
-  margin: 2px 0 2px 4px;
+  margin: 2px 4px;
   padding: 1px 5px;
   font-size: 12px;
 }
-.build-tab-close {
-  padding: 4px 8px 4px 5px !important;
-  color: var(--text-muted) !important;
+.build-tab input[type="text"]:not(:last-child) {
+  margin-right: 24px;
 }
-.build-tab-close:hover {
-  color: var(--text-primary) !important;
+/* No larger than it looks, shaded under the pointer: a press beside it, over or under it opens the build */
+.build-tab .build-tab-close {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  padding: 0;
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+.build-tab .build-tab-close:hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: var(--text-primary);
+}
+/* Under a finger, which is less exact, it's pressed from a little around it too */
+@media (pointer: coarse) {
+  .build-tab .build-tab-close::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
 }
 /* Last, while the tabs are laid out by order too */
 .build-tab-add {

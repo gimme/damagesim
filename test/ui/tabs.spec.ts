@@ -1,6 +1,7 @@
 // A champion's builds as tabs in the top bar: + opens a copy of the one on screen at the end, a click
 // switches, its items and runes its own and the rest shared, the combo too unless each build has its
-// own; a tab renamed, dragged to another place, closed by its × or Delete, all in the address (each
+// own; a tab renamed, dragged to another place, closed by its × (a small key, a press beside it the
+// tab's) or Delete, a short name's tab no slimmer than another's, all in the address (each
 // build's code in its order, then what they share) through a reload, and Back undoing a close, Reset
 // and another champion. The Result card compares them: a bar each, a click on its row opening its
 // build, the table under them until it's all shown, against the first build, a click in a column
@@ -746,5 +747,48 @@ test("+ at the end, and Delete from tab to tab", async ({ ui }) => {
       await ui.settle();
       expect(await tabs(ui)).toEqual(["Build 1 *"]);
     },
+  );
+});
+
+test("a tab's ×: a small key at its end, a press beside it opening the build; a short name's tab no slimmer than another's", async ({ ui }) => {
+  const { page, step } = ui;
+  const close = bar(ui).getByRole("button", { name: "Close A" });
+  await step(
+    "three builds, the second named A, the third on screen: A's tab as wide as Build 1's, its × a small part of it",
+    () => ui.open(pageAddressOf({}, [{}, { name: "A" }, {}], 2)),
+    async () => {
+      const [one, a, x] = [
+        (await bar(ui).locator(".build-tab").nth(0).boundingBox())!,
+        (await bar(ui).locator(".build-tab").nth(1).boundingBox())!,
+        (await close.boundingBox())!,
+      ];
+      expect(a.width).toBeGreaterThan(one.width * 0.9);
+      expect(x.width * x.height).toBeLessThan((a.width * a.height) / 6);
+    },
+  );
+  await step(
+    "a press just left of A's ×, right of it, over it and under it: A opened each time, none closed",
+    async () => {
+      const x = (await close.boundingBox())!;
+      const beside = [
+        [-2, x.height / 2],
+        [x.width + 2, x.height / 2],
+        [x.width / 2, -2],
+        [x.width / 2, x.height + 2],
+      ];
+      for (const [dx, dy] of beside) {
+        await page.mouse.click(x.x + dx, x.y + dy);
+        await ui.settle();
+        expect(await tabs(ui)).toEqual(["Build 1", "A *", "Build 3"]);
+        await tab(ui, "Build 3").click();
+        await ui.settle();
+      }
+    },
+    async () => expect(await tabs(ui)).toEqual(["Build 1", "A", "Build 3 *"]),
+  );
+  await step(
+    "a press on the ×: A closed",
+    () => close.click(),
+    async () => expect(await tabs(ui)).toEqual(["Build 1", "Build 3 *"]),
   );
 });

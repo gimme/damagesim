@@ -2,7 +2,8 @@
 // build its own (see tabs.ts), all in the page's address. + opens a copy of it in a new tab at
 // the end, to change and to compare with it; a tab is dragged to another place, renamed by a
 // double-click and closed by its × or, focused, by Delete, the focus then on the tab in its place.
-// A build alone has its tab too, to name it.
+// The × is a small key over the tab's end, the rest of the tab the build's to open: a press meant
+// for the tab isn't one on it. A build alone has its tab too, to name it.
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { DATA } from "../data.ts";
@@ -88,6 +89,12 @@ const Plus = () => (
   </svg>
 );
 
+const Cross = () => (
+  <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden>
+    <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+  </svg>
+);
+
 /** A build's name, typed in place of its tab's: Enter or a click elsewhere keeps it, Escape doesn't. */
 function NameField({ name, onDone }: { name: string; onDone: (name: string) => void }) {
   return (
@@ -157,7 +164,7 @@ export function BuildTabs({ tabs }: { tabs: Tabs }) {
             )}
             {tabs.many && (
               <button className="build-tab-close" aria-label={`Close ${b.name}`} title={`Close ${b.name} (Back brings it back)`} onClick={() => tabs.close(i)}>
-                ×
+                <Cross />
               </button>
             )}
           </span>
