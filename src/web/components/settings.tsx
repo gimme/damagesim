@@ -14,7 +14,7 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
         <label
           className="row small"
           style={{ justifyContent: "space-between" }}
-          title="When checked, the “Duration” counts to the combo's last cast; damage that lands after it (e.g., a burn's remaining ticks) is still counted, without adding time. When unchecked, it counts to the last damage landing."
+          title="When checked, the “duration” ends at the combo's last action, and damage that lands after it (e.g., a burn's remaining ticks) is counted without adding time. When unchecked, the “duration” runs until the last damage lands."
         >
           “Duration” counts to the last cast
           <input type="checkbox" checked={st.castDuration} onChange={(e) => upd({ castDuration: e.target.checked })} />
