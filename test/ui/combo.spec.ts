@@ -610,12 +610,12 @@ test("variants, numbers and refits", async ({ ui }) => {
     },
   );
   await step(
-    "R Q Q typed, the second Q's variant picked: a turret already placed; the Q after R stays the Apex Turret",
+    "R Q Q typed, the second Q's variant picked: a turret placed before; the Q after R stays the Apex Turret",
     async () => {
       await type("R Q Q");
       await variant.nth(1).click();
-      await expect(menu.getByRole("option")).toHaveText(["Q", "Q: already placed"]);
-      await menu.getByRole("option", { name: "Q: already placed" }).click();
+      await expect(menu.getByRole("option")).toHaveText(["Q", "Q: placed"]);
+      await menu.getByRole("option", { name: "Q: placed" }).click();
     },
     async () => {
       expect(await steps()).toEqual(["R", "Q", "Q:placed"]);

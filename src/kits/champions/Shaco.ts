@@ -117,7 +117,7 @@ const kit: ChampionKit = {
       components: [box("dv.ArmTime")],
       variants: {
         placed: {
-          label: "already placed",
+          label: "placed",
           placed: true,
           note: "A box placed before the combo, armed and hidden: sprung at once, with nothing cast. A step for each box.",
           components: [box(0)],
@@ -161,7 +161,7 @@ const kit: ChampionKit = {
         { id: "boxes", label: "Mini Jack in the Box", type: "magic", amount: "calc.STDamage", hits: 6, interval: 0.5 / 3, delay: 0.1, pet: true, atEnd: true },
       ],
       variants: {
-        alive: { label: "clone survives", note: "The clone isn't killed near the target: its attacks alone, no explosion or boxes.", components: [clone] },
+        alive: { label: "alive", note: "The clone isn't killed near the target: its attacks alone, no explosion or boxes.", components: [clone] },
       },
     },
   },

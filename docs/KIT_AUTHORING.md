@@ -120,7 +120,10 @@ by that name with the part in parentheses (`Super Scorcher Breath (burn)`, `Supe
 (execute)`, `Hemorrhage (bleed)`), and a hit with a name of its own in the game by that name (Gold
 Card, Tailwind, Eternal Hunger). Never a bare word like Execute, Bleed or Burn, a shortened source
 name (Orb for Orb of Deception) or `Blaze burn` for `Blaze (burn)`: the HP bar's hover card names a
-part that way when its hits are all one part of their source.
+part that way when its hits are all one part of their source. A part to tell from its source's other
+hits wherever they land (a turret's beam among its shots) shows under a source of its own, named the
+same way: a hook's `sourceLabel`, or a component's `source`, `H-28Q Apex Turret (beam)`. It has the
+cast's icon, and its own row and block in the results.
 
 | Field | Use |
 |---|---|

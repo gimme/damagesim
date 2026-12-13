@@ -51,10 +51,10 @@ const kit: ChampionKit = {
     },
     W: {
       notes: [
-        "The glob explodes on each champion it hits, and an explosion damages those around it: the step's count is how many explosions catch the target (W{3}), 1 by default, its own, and one more for each other champion hit beside it. Each deals dv.ExplosionDamageMultihitPenalty of the one before (taken to lower its Dragon Practice damage alike).",
+        "The glob explodes on each champion it hits, and an explosion damages those around it: the step's count is the hits whose explosions catch the target (W{3}), 1 by default, the target's own, and one more for each other champion hit beside it. Each explosion deals dv.ExplosionDamageMultihitPenalty of the one before (taken to lower its Dragon Practice damage alike).",
       ],
-      // The explosions that catch the target: its own, and those of the other champions hit near it.
-      variableCount: { unit: "explosions", default: 1, min: 1, max: 5 },
+      // The hits whose explosions catch the target: its own, and those on the other champions near it.
+      variableCount: { unit: "hits", default: 1, min: 1, max: 5 },
       cc: [{ kind: "slow", duration: "dv.SlowDuration" }],
       components: [
         { id: "sneeze", label: "Achooo!", type: "physical", amount: "calc.InitialDamage", travel: true },

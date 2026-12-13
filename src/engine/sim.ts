@@ -1379,7 +1379,10 @@ export class Sim {
     if (!inst.flags.aura) this.lastCombatTime = this.time;
     const records = this.recorded(inst, req);
     for (const r of records) {
-      const icon = this.castIcons.get(r.source)?.get(r.sourceLabel);
+      // A part of a cast shown under a name of its own, the cast's with the part in parentheses
+      // (Heimerdinger's "H-28Q Apex Turret (beam)"), has the cast's icon.
+      const icons = this.castIcons.get(r.source);
+      const icon = icons?.get(r.sourceLabel) ?? icons?.get(r.sourceLabel.replace(/ \([^()]*\)$/, ""));
       if (icon) r.icon = icon;
     }
     this.events.push(...records);

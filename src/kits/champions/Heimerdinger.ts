@@ -6,8 +6,9 @@ import type { Sim } from "../../engine/sim.ts";
 // it upgrades the next Q, W or E, cast as its `upgraded` variant while the buff lasts ("R Q"), whose
 // numbers are R's (R.calc.…). The upgraded abilities' damage is ultimate damage (wiki: Malignance and
 // Axiom Arcanist list them); their cooldowns are their basic abilities'.
-// Hook: each turret's beam charge. It fills by itself, by Micro-Rockets and Electron Storm Grenade
-// hitting, and for the Apex Turret by its own attacks; at 100% the turret fires its beam.
+// Hook: each turret's beam charge. It fills by itself, by rockets and a grenade hitting, and for the
+// Apex Turret by its own attacks; at 100% the turret fires its beam, which shows under a name of its
+// own, "<the turret's ability> (beam)", so that it can be told from the turret's shots.
 
 const TURRET_AS = 1.75; // wiki: H-28G turret attack speed (not in the data)
 const APEX_AS = 1.05; // wiki: H-28Q Apex turret attack speed
@@ -36,9 +37,9 @@ const shots = (delay: number): ComponentSpec => ({
 
 interface Turret {
   apex: boolean;
-  /** The cast that placed it, whose hits its shots are, and the name they show under. */
+  /** The cast that placed it, whose hits its shots are, and the name its beams show under. */
   castId: number;
-  label: string;
+  beam: string;
   /** While the target is in its range. */
   from: number;
   until: number;
@@ -66,8 +67,8 @@ function charge(sim: Sim, t: Turret, add: number) {
     sim.schedule(BEAM_WINDUP, () =>
       sim.deal({
         source: "Q",
-        sourceLabel: t.label,
-        label: t.apex ? "Apex Turret beam" : "Turret beam",
+        sourceLabel: t.beam,
+        label: t.beam,
         type: "magic",
         amount: sim.evalExpr(t.apex ? "R.calc.QUltDamageBeam" : "Q.calc.DamageBeam", { slot: "Q" }),
         flags: { kind: "ability", slot: "Q", ability: true, aoe: true, pet: true, ...(t.apex ? { ultimate: true } : {}) },
@@ -85,9 +86,9 @@ const kit: ChampionKit = {
   notes: [
     'Each Q places one turret that shoots the target (1.75 attacks/s) for 5s by default, or the step\'s seconds, how long the target stays in its range (Q{10s}). Up to 3 turrets ("Q Q Q").',
     "Q:placed is a turret placed before the combo: nothing is cast (no cast time, Turret Kit or Spellblade), it shoots at once and its beam is charged, so it fires it first. A step for each turret there: Q:placed Q:placed Q:placed.",
-    "Turret beams: a turret fires its beam at 100% charge. A new turret has none; it fills by itself in Q.calc.BeamCooldown s (90, less with ability haste), by 20% per Micro-Rocket that hits (all 5 = one beam) and at once when Electron Storm Grenade or Lightning Grenade hits. The Apex Turret gains 12.5% a second and 20% per attack of its own. Rocket Swarm is assumed not to charge turrets (its tooltip doesn't say it does).",
+    "Turret beams: a turret fires its beam at 100% charge. A new turret has none; it fills by itself in Q.calc.BeamCooldown s (90, less with ability haste), by 20% per Micro-Rocket that hits (all 5 = one beam) and at once when Electron Storm Grenade hits. The Apex Turret gains 12.5% a second and 20% per attack of its own. The upgraded abilities are taken to charge turrets as the basic ones do (an older ability description says so; the wiki's pages don't): Lightning Grenade at once, Rocket Swarm 20% a rocket up to one full charge a cast. A beam shows under its turret's name with (beam).",
     "Micro-Rockets and Rocket Swarm: every rocket hits by default (point blank); the step's count is how many do (W{3}: the first at full damage, the rest reduced).",
-    'UPGRADE!!! is its own step and upgrades the next Q, W or E: "R Q" places the Apex Turret (taken to need no Turret Kit), "R W" fires Hextech Rocket Swarm (4 waves of 5 rockets: first full, next 4 reduced, the rest halved), "R E" throws the Lightning Grenade (a champion is damaged once). Their damage is ultimate damage; R\'s cooldown starts with the upgraded cast.',
+    'UPGRADE!!! is its own step and upgrades the next Q, W or E: "R Q" places the Apex Turret (no Turret Kit needed), "R W" fires Hextech Rocket Swarm (4 waves of 5 rockets: first full, next 4 reduced, the rest halved), "R E" throws the Lightning Grenade (a champion is damaged once). Their damage is ultimate damage; R\'s cooldown starts with the upgraded cast.',
   ],
   abilities: {
     Q: {
@@ -97,7 +98,7 @@ const kit: ChampionKit = {
       components: [shots(0.5)],
       variants: {
         placed: {
-          label: "already placed",
+          label: "placed",
           placed: true,
           note: "A turret placed before the combo: nothing is cast, it shoots at once and fires its charged beam first. A step for each turret.",
           components: [shots(0)],
@@ -107,8 +108,8 @@ const kit: ChampionKit = {
           name: "H-28Q Apex Turret",
           icon: "HeimerdingerQUlt",
           when: `buff.${UPGRADE}`,
-          // It doesn't count towards his turrets (tooltip), and is taken to need no Turret Kit: the
-          // wiki lists no cost for it (the upgraded abilities cost no mana).
+          // It doesn't count towards his turrets (tooltip) nor take a Turret Kit (the wiki's patch
+          // history, V3.13: "nor consume a charge").
           noCharge: true,
           note: "H-28Q Apex Turret: shoots the target for 5 of its 8s by default, or the step's seconds (Q{8s} after R); its beam charges by time and by its attacks.",
           components: [
@@ -231,7 +232,7 @@ const kit: ChampionKit = {
       const turret: Turret = {
         apex,
         castId: cast.castId,
-        label: cast.label,
+        beam: `${apex ? cast.label : sim.spellFor("Q").name} (beam)`,
         from,
         until: from + (cast.seconds ?? 0),
         charge: cast.variant === "placed" ? 1 : 0,
@@ -250,8 +251,17 @@ const kit: ChampionKit = {
         if (turret) charge(sim, turret, SHOT_CHARGE);
         return;
       }
-      // Only Micro-Rockets' tooltip charges turrets per rocket; Rocket Swarm's doesn't mention it.
-      const add = inst.label.startsWith("Micro-Rocket") ? ROCKET_CHARGE : inst.flags.slot === "E" ? 1 : 0;
+      // A grenade's hit charges them in full; a rocket's by 20%, a cast's rockets by one full charge
+      // at most (the tooltip's "max": Rocket Swarm's 20 are taken to give no more than Micro-Rockets' 5).
+      let add = inst.flags.slot === "E" ? 1 : 0;
+      if (inst.flags.slot === "W") {
+        const key = `heimerW.${inst.castId}`;
+        const given = sim.counter(key);
+        if (given < 1 - 1e-9) {
+          add = ROCKET_CHARGE;
+          sim.setCounter(key, given + ROCKET_CHARGE);
+        }
+      }
       if (add) for (const t of all) charge(sim, t, add);
     },
   },
