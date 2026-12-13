@@ -55,6 +55,7 @@ function tiles(s: SimResult["stats"]): Tile[] {
   // The haste of the basic abilities and of the ultimate: one number, or the two where haste of their own sets them apart.
   const [basic, ult] = [s.abilityHaste + s.basicAbilityHaste, s.abilityHaste + s.ultimateHaste];
   const cdr = (haste: number) => `${pct(1 - 100 / (100 + haste), 0)} CDR`;
+  const cdrs = `${cdr(basic)} | ${cdr(ult)}`;
   const ofBonus = (v: number, resist: string) => (v ? ` · ${pct(v)} of bonus ${resist}` : "");
   return [
     { icon: "scalead", label: "Attack damage", value: num(s.ad), detail: split(part(s.baseAd), part(s.bonusAd)), has: true },
@@ -84,8 +85,8 @@ function tiles(s: SimResult["stats"]): Tile[] {
     {
       icon: "scaleah",
       label: "Ability haste",
-      value: basic === ult ? num(basic) : pair(num(basic), num(ult)),
-      detail: basic !== ult ? <span title={`${cdr(basic)} | ${cdr(ult)}`}>basic | ultimate</span> : basic ? cdr(basic) : undefined,
+      value: basic === ult ? num(basic) : <span title={cdrs}>{pair(num(basic), num(ult))}</span>,
+      detail: basic !== ult ? <span title={cdrs}>basic | ultimate</span> : basic ? cdr(basic) : undefined,
       has: basic > 0 || ult > 0,
     },
     {
