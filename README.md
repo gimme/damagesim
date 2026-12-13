@@ -211,7 +211,7 @@ target's items count, because the target never acts.
 | `ignite`                | Cast Ignite                                                          |
 | `item:rocketbelt`       | Use an item's active                                                 |
 | `energize`              | Become Energized, so the next attack fires your Energized items      |
-| `unseen`                | You've been out of sight, so the next attack has Umbral Glaive's bonus damage |
+| `unseen`                | You've been out of sight, so the next attack has Umbral Glaive's bonus damage; a second of your abilities' stealth does the same by itself |
 | `wait`, `wait{1.5s}`    | Wait one second, or the given time                                   |
 
 Unmarked crits deal their expected value.

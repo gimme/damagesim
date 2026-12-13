@@ -91,6 +91,62 @@ test("Umbral Glaive's Nightstalker: on no attack unless unseen, the first with u
   assert.ok(Math.abs(gain("unseen AA") - gain("AA") - bonus.final!) < 1e-6);
 });
 
+test("Umbral Glaive's Nightstalker after a stealth: ready once an ability's invisibility or camouflage has lasted 1s, until 4s after it ends, an attack or a cast ending it as the wiki has each", () => {
+  const procs = (champion: string, combo: string, options: Record<string, number> = {}, items = ["Umbral Glaive"]) => {
+    const r = simulate(data, { champion, level: 11, items, options, combo, target: dummy });
+    assert.deepEqual(r.warnings, []);
+    const attacks = bySource(r, "AA").map((e) => e.castId);
+    return r.events.filter((e) => e.label === "Nightstalker").map((e) => attacks.indexOf(e.castId));
+  };
+  // Kha'Zix's Void Assault, invisible for 1.25s: not for an attack at once, which ends it; for one
+  // after a second of it, the attack's windup counted (it breaks the stealth as it ends).
+  assert.deepEqual(procs("Khazix", "R AA"), []);
+  assert.deepEqual(procs("Khazix", "R wait{1s} AA AA"), [0]);
+  assert.deepEqual(procs("Khazix", "R wait{0.9s} AA"), [0]);
+  assert.deepEqual(procs("Khazix", "R wait{0.5s} AA"), []);
+  // Ready for 4s from when the stealth ended: here as it ran out, at 1.25s.
+  assert.deepEqual(procs("Khazix", "R wait{4.5s} AA"), [0]);
+  assert.deepEqual(procs("Khazix", "R wait{6s} AA"), []);
+  // The step's readiness doesn't run out, a stealth before it or not.
+  assert.deepEqual(procs("Khazix", "R wait{5s} unseen wait{6s} AA"), [0]);
+  // A cast ends it too, as its cast time starts: before the second is up, nothing; after, it's ready.
+  assert.deepEqual(procs("Khazix", "R wait{0.5s} Q wait{1s} AA"), []);
+  assert.deepEqual(procs("Khazix", "R wait{1s} Q AA"), [0]);
+  // Not the casts the wiki says don't: Shaco's Jack in the Box in Deceive, where Two-Shiv Poison does.
+  assert.deepEqual(procs("Shaco", "Q W wait{1s} AA"), [0]);
+  assert.deepEqual(procs("Shaco", "Q wait{0.5s} E wait{1s} AA"), []);
+  // Nor Wukong's Crushing Blow in Warrior Trickster, whose attack would.
+  assert.deepEqual(procs("MonkeyKing", "W Q wait{1s} AA"), [0]);
+  // An active that breaks stealth ends it too, Ignite and Tiamat's Crescent; a step that's no cast doesn't, his passive's.
+  assert.deepEqual(procs("Khazix", "R wait{0.5s} ignite wait{0.5s} AA"), []);
+  assert.deepEqual(procs("Khazix", "R wait{0.5s} item:tiamat wait{0.5s} AA", {}, ["Umbral Glaive", "Tiamat"]), []);
+  assert.deepEqual(procs("Khazix", "R wait{0.5s} P wait{0.5s} AA"), [0]);
+  // A fade-in comes first: Twitch's Ambush camouflages him 1s after the cast, Rengar's Thrill of the
+  // Hunt after 2s, where Savagery doesn't end it.
+  assert.deepEqual(procs("Twitch", "Q wait{1.5s} AA"), []);
+  assert.deepEqual(procs("Twitch", "Q wait{2s} AA AA"), [0]);
+  assert.deepEqual(procs("Rengar", "R wait{2.5s} AA"), []);
+  assert.deepEqual(procs("Rengar", "R wait{3s} Q AA"), [0]);
+  // Akali's shroud: an attack breaks her invisibility, which is back 0.825s after its windup started
+  // at level 11, and ready again a second after that: for an attack 1.875s after the first.
+  assert.deepEqual(procs("Akali", "W wait{1s} AA wait{1.5s} AA"), [0]);
+  assert.deepEqual(procs("Akali", "W wait{1s} AA wait{1.7s} AA"), [0, 1]);
+  // Vayne's Tumble makes her invisible in Final Hour only, for the second it takes.
+  assert.deepEqual(procs("Vayne", "Q wait{1s} AA"), []);
+  assert.deepEqual(procs("Vayne", "R Q wait{1s} AA"), [0]);
+  // Teemo's option: the combo starts in Guerrilla Warfare's stealth.
+  assert.deepEqual(procs("Teemo", "AA AA"), []);
+  assert.deepEqual(procs("Teemo", "AA AA", { fromStealth: 1 }), [0]);
+  // Item value ranks Umbral Glaive with it, for a build without the item.
+  const gain = (combo: string) =>
+    rankItems(data, { champion: "Khazix", level: 11, items: [], combo, target: dummy }, { candidates: ["Umbral Glaive"], actives: false }).items[0].gain;
+  const bonus = simulate(data, { champion: "Khazix", level: 11, items: ["Umbral Glaive"], combo: "R wait{1s} AA", target: dummy }).events.find(
+    (e) => e.label === "Nightstalker",
+  )!;
+  assert.ok(bonus.final! > 0);
+  assert.ok(Math.abs(gain("R wait{1s} AA") - gain("R AA") - bonus.final!) < 1e-6);
+});
+
 test("Galvanize after an energize step: the next champion-ability damage fires the Energized items, a hit landing after the step too", () => {
   const firmament = (combo: string) => {
     const r = simulate(data, { champion: "Talon", level: 18, items: ["Voltaic Cyclosword"], options: { "energized.ready": 0 }, combo, target: dummy });

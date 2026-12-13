@@ -239,6 +239,7 @@ Q: {
   debuff: { id, label, duration, armorReduction, mrReduction, damageTakenAmp, afterHits, consume, detonate },
   cc: [{ kind: 'immobilize', duration: 'dv.StunDuration' }],   // immobilize | slow | impair
   dash: true, resetsAttack: true, recasts: 3, recastDelay: 1, noTarget: true, castTime: 0.25,
+  stealth: { duration: 'dv.StealthDuration', delay, keeps: ['W'], untilLaunch, regain },
   notes: ['…'],
 }
 ```
@@ -247,6 +248,15 @@ Q: {
   charms, knock-ups, fears, taunts, suppressions and sleeps as `immobilize`; slows as `slow`;
   silences/blinds/grounds/polymorph/disarm as `impair`. The tooltip's `<status>` tags tell you.
 * **Dashes/blinks**: `dash: true` (Sudden Impact).
+* **Stealth**: `stealth: { duration }` for a cast that makes the champion invisible or camouflaged
+  (Umbral Glaive's Nightstalker is ready after a second of it). It begins as the cast time ends, or
+  `delay` seconds after the cast's start (a fade-in: Twitch Q, Rengar R), and an attack or a cast
+  ends it, as the wiki's page says: `keeps` lists the abilities whose cast doesn't (Shaco's W and R in
+  Deceive; a spell whose cast does has `mCastingBreaksStealth` in the game's data, data/raw),
+  `untilLaunch: true` is its "breaks the stealth at the end of the attack windup" (at the
+  start otherwise), `regain` the seconds until one that's broken is back (Akali W, Senna E). A
+  duration ≤ 0 means none, so it can be conditional (Vayne Q, in Final Hour only). A stealth the combo
+  starts in is a hook's: `sim.enterStealth(-Infinity, Infinity)` (Teemo's option).
 * **Attack resets**: `resetsAttack: true` (Hail of Blades, attack timing).
 * **Cooldowns** come from the data automatically.
 
@@ -498,6 +508,6 @@ for what it does on-hit; what kit buffs add to it (`onHit`, `empowerAttacks`) is
 
 - [ ] Every damaging tooltip span is represented (default, a variant or an option) or explicitly noted as not modeled.
 - [ ] `check-kits` passes; component values at level 11 match the rendered tooltip.
-- [ ] CC, dashes, attack resets marked.
+- [ ] CC, dashes, stealth, attack resets marked.
 - [ ] Empowered attacks use `replaceBase` correctly.
 - [ ] Notes explain assumptions (hit counts, ranges, stacks, unmodeled parts).

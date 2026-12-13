@@ -48,6 +48,9 @@ const kit: ChampionKit = {
       noTarget: true,
       // Wiki: he blinks after a 0.125s delay (PseudoCastTime).
       lockout: "dv.PseudoCastTime",
+      // Wiki: invisible from the cast; an attack (as its windup ends) or Two-Shiv Poison breaks it,
+      // Jack in the Box and Hallucinate don't.
+      stealth: { duration: "dv.StealthDuration", keeps: ["W", "R"], untilLaunch: true },
       notes: [
         'Next attack while invisible deals bonus damage. From behind it critically strikes for 1 + 60% × (crit damage − 1), or full crit damage if a crit was rolled (expected value). Write "Q AA".',
         "Use Q:front when not striking from behind (bonus damage, normal crit roll).",

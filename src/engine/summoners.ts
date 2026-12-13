@@ -13,6 +13,8 @@ export function createSummonerEffect(name: "ignite", setup: SetupCtx): Effect {
     active: {
       label: "Ignite",
       cooldown: 0,
+      // The data's: its cast breaks stealth (mCastingBreaksStealth), as Smite's and Exhaust's do.
+      breaksStealth: true,
       cast(sim: Sim, castId: number) {
         const spell = sim.data.summoners.SummonerDot;
         if (!spell) {

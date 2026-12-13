@@ -7,7 +7,7 @@ import { evalCalcNode, STAT, type CalcEnv } from "./calc.ts";
 import { compile, type Resolver } from "./expr.ts";
 import { computeStats, emptyMods, hasteCooldown, itemStatsToMods, mergeMods, type BaseStatsInput, type Stats, type StatMods, GAME } from "./stats.ts";
 import { effectiveResist, resistMultiplier, type DamageType } from "./damage.ts";
-import type { AbilitySpec, BuffSpec, ChampionKit, ComponentSpec, DebuffSpec, Expr, KitOption, MarkSpec, VariantSpec } from "./kit-types.ts";
+import type { AbilitySpec, BuffSpec, ChampionKit, ComponentSpec, DebuffSpec, Expr, KitOption, MarkSpec, StealthSpec, VariantSpec } from "./kit-types.ts";
 import {
   addOnHitRepeat,
   DISTANCE,
@@ -323,6 +323,19 @@ interface ActiveDebuff {
   amp?: number;
 }
 
+/**
+ * A stealth (StealthSpec): the enemies don't see you from `from` until `until`. `from` is yet to come
+ * while it fades in, and after an attack or a cast broke one that's regained (`broken`).
+ */
+interface Stealth {
+  from: number;
+  until: number;
+  keeps: readonly Slot[];
+  untilLaunch: boolean;
+  regain?: number;
+  broken?: boolean;
+}
+
 const ULT: Slot = "R";
 
 /** Each champion's spells by the names kits give them (Sim.findSpell). */
@@ -386,6 +399,8 @@ export class Sim {
   attackLockedUntil = 0;
   /** Until when each ability can't be cast (castLockout). */
   private castLockedUntil = new Map<Slot, number>();
+  /** The stealth you're in, or will be once it has faded in or is regained (see enterStealth). */
+  private stealth: Stealth | undefined;
   combatStart = 0;
   /** When the combo's last action is over; Infinity until then. */
   comboEnd = Infinity;
@@ -1794,6 +1809,69 @@ export class Sim {
   }
 
   // ---------------------------------------------------------------------------
+  // Stealth
+
+  /**
+   * A stealth begins at `from` and lasts until `until`, unless an attack or a cast breaks it first: a
+   * cast's (AbilitySpec.stealth), or one a kit's hook says the combo starts in, begun before it
+   * (`from` -Infinity: Teemo's Guerrilla Warfare). One you were in ends for it.
+   */
+  enterStealth(from: number, until: number, o: { keeps?: readonly Slot[]; untilLaunch?: boolean; regain?: number } = {}) {
+    if (!(until > from)) return;
+    const prev = this.stealth;
+    if (prev) this.endStealth(prev);
+    const s: Stealth = (this.stealth = {
+      from,
+      until,
+      keeps: o.keeps ?? [],
+      untilLaunch: !!o.untilLaunch,
+      ...(o.regain !== undefined ? { regain: o.regain } : {}),
+    });
+    if (Number.isFinite(until)) this.scheduleAt(until, () => this.endStealth(s));
+  }
+
+  /** The stealth a cast gives, from its spec. */
+  private castStealth(spec: StealthSpec, start: number, ctx: CastCtx) {
+    const lasts = this.evalExpr(spec.duration, ctx);
+    if (!(lasts > 0)) return;
+    const from = start + (spec.delay !== undefined ? this.evalExpr(spec.delay, ctx) : (ctx.castTime ?? 0));
+    this.enterStealth(from, from + lasts, {
+      ...(spec.keeps ? { keeps: spec.keeps } : {}),
+      ...(spec.untilLaunch ? { untilLaunch: true } : {}),
+      ...(spec.regain !== undefined ? { regain: this.evalExpr(spec.regain, ctx) } : {}),
+    });
+  }
+
+  /**
+   * What breaks stealth happens now: an attack's windup starts ("attack") or ends ("launch"), an
+   * ability is cast (its slot), or an active that breaks it is. The stealth you're in ends, unless it
+   * outlasts that (StealthSpec.keeps, untilLaunch); one still fading in goes on. One that's regained
+   * is, that long after the last of them: of an attack, its windup's start, or its end with untilLaunch.
+   */
+  private breakStealth(by: Slot | "attack" | "launch" | "active") {
+    const s = this.stealth;
+    if (!s) return;
+    const hidden = this.time >= s.from - 1e-9;
+    // An attack breaks it once: as it's launched where it outlasts the windup, or began during it.
+    if (by === "attack" ? s.untilLaunch : by === "launch" ? !s.untilLaunch && !hidden : s.keeps.includes(by as Slot)) return;
+    if (!hidden && !s.broken) return;
+    const seconds = this.time - s.from;
+    const back = this.time + (s.regain ?? Infinity);
+    if (back < s.until - 1e-9) {
+      s.from = back;
+      s.broken = true;
+    } else this.stealth = undefined;
+    if (hidden) for (const e of this.effects) e.onStealthEnd?.(this, seconds);
+  }
+
+  /** The stealth `s` is over, if you're still in it: it ran out, or another took its place. */
+  private endStealth(s: Stealth) {
+    if (this.stealth !== s) return;
+    this.stealth = undefined;
+    if (this.time >= s.from - 1e-9) for (const e of this.effects) e.onStealthEnd?.(this, this.time - s.from);
+  }
+
+  // ---------------------------------------------------------------------------
   // Basic attacks
 
   /** What the buffs add to an attack launched now, in their order; an ability's hit isn't empowered. */
@@ -1832,6 +1910,8 @@ export class Sim {
    */
   launchAttack(o: Omit<AttackHit, "fromAbility" | "buffParts" | "launched" | "launch">) {
     const launch: AttackLaunch = { castId: o.castId };
+    // Whatever stealth outlasted its windup ends with it.
+    this.breakStealth("launch");
     const off = this.offTarget(o.variant);
     for (const e of this.attackEffects(false, off)) e.onLaunch?.(this, launch);
     // An attack on something else uses up none of what empowers the next one.
@@ -2611,6 +2691,8 @@ export class Sim {
       ...(ectx.seconds !== undefined ? { seconds: ectx.seconds } : {}),
       ...(ectx.count !== undefined ? { count: ectx.count } : {}),
     };
+    // A cast breaks stealth as its cast time starts (wiki); a P step is no cast.
+    if (slot !== "P") this.breakStealth(slot);
     // A P step is a passive proc, not an ability cast: only the kit's own hooks see it.
     for (const e of this.effects) if (slot !== "P" || e.source === "kit") e.onCast?.(this, cast);
 
@@ -2640,6 +2722,8 @@ export class Sim {
     // Self buff(s) apply on cast.
     const buffs = variant?.buff ?? spec.buff;
     for (const b of Array.isArray(buffs) ? buffs : buffs ? [buffs] : []) this.applyBuff(b, slot, spell, rank, recast, castTime, ectx.distance, ectx.seconds);
+    const stealth = variant?.stealth ?? spec.stealth;
+    if (stealth) this.castStealth(stealth, start, ectx);
 
     const end = start + castTime;
     const lockExpr = variant?.lockout ?? spec.lockout;
@@ -2961,6 +3045,7 @@ export class Sim {
       const windup = period * windupFraction(this.champ);
       const castId = this.newCastId();
       this.action = castId;
+      this.breakStealth("attack");
       this.freeAt = start + windup;
       this.acted();
       this.attackReadyAt = start + period;
@@ -2988,6 +3073,7 @@ export class Sim {
     this.processUntil(start);
     const castId = this.newCastId();
     this.action = castId;
+    if (active.breaksStealth) this.breakStealth("active");
     const castTime = active.castTime ?? 0;
     this.cooldownReady.set(key, start + active.cooldown);
     this.freeAt = start + castTime;

@@ -193,15 +193,24 @@ function fireEnergized(sim: Sim): DamageRequest[] {
   return [...hits.filter((r) => r.beforeAttack), ...hits.filter((r) => !r.beforeAttack)];
 }
 
-/** The items with an effect that's ready once you've been unseen (the combo's `unseen` step). */
+/** The items with an effect that's ready once you've been unseen (the combo's `unseen` step, a stealth). */
 export const UNSEEN_ITEMS = [3179];
 /** 1 from when you've been unseen until the attack that uses it. */
 const UNSEEN_KEY = "unseen";
+/** Until when that holds, where it runs out: a while after a stealth ended, the enemies seeing you again. */
+const UNSEEN_UNTIL = "unseen.until";
 
-/** You've been out of the enemies' sight (the combo's unseen step). */
-export function goUnseen(sim: Sim) {
+/**
+ * You've been out of the enemies' sight: the combo's unseen step, which doesn't say when they see you
+ * again, or a stealth that ended, from which it holds until `until`.
+ */
+export function goUnseen(sim: Sim, until = Infinity) {
   sim.setCounter(UNSEEN_KEY, 1);
+  sim.setCounter(UNSEEN_UNTIL, until);
 }
+
+/** Whether what waits on your having been unseen is ready now. */
+const isUnseen = (sim: Sim) => !!sim.counter(UNSEEN_KEY) && sim.time <= sim.counter(UNSEEN_UNTIL) + 1e-9;
 
 /** An attack's Energized hits: Firmament before its damage, the rest first of its on-hits. */
 function energizeAttack(sim: Sim, atk: AttackInfo) {
@@ -519,6 +528,7 @@ const ITEMS: Record<number, Factory> = {
       active: {
         label: "Titanic Crescent",
         cooldown: cd,
+        breaksStealth: true,
         cast(sim) {
           empoweredUntil = sim.time + 10;
           // The cooldown starts when the empowered attack is used (or the 10s window ends).
@@ -563,16 +573,21 @@ const ITEMS: Record<number, Factory> = {
       },
     });
   },
-  // Nightstalker is ready once you've been out of the enemies' sight: as the combo starts (an option,
-  // off: a fight mostly starts in sight), and after each `unseen` step. Like an Energized attack, it's
-  // the attack launched while it's ready, or an ability's that applies on-hit as it hits.
+  // Nightstalker is ready once you've been out of the enemies' sight for a second: as the combo starts
+  // (an option, off: a fight mostly starts in sight), after each `unseen` step, and after a stealth of
+  // your abilities' that lasted the second (Sim.enterStealth). The enemies see you again as a stealth
+  // ends, so what it readied lasts 4s from then; the step doesn't say when they do, and what it readied
+  // stays. Like an Energized attack, it's the attack launched while it's ready, or an ability's that
+  // applies on-hit as it hits.
   3179: (item) => {
     /** Attacks launched with it ready, until they hit. */
     const empowered = new Set<number>();
+    const unseenFor = dv(item, "OutOfVisionDuration");
+    const readyFor = dv(item, "AttackReadyDuration");
     return effect(item, {
       description: "After being unseen briefly, the next attack against a champion deals bonus true damage.",
       limitations: [
-        "Whether the enemies see you isn't simulated: an unseen step in the combo says you've been out of their sight, the option that you are as it starts.",
+        `Only your abilities' stealth is simulated as being out of the enemies' sight: ${unseenFor}s of invisibility or camouflage readies it, until ${readyFor}s after the stealth ends. Out of their sight otherwise (brush, fog of war) is an unseen step in the combo, or the option as the combo starts.`,
       ],
       options: [
         {
@@ -582,21 +597,26 @@ const ITEMS: Record<number, Factory> = {
           min: 0,
           max: 1,
           step: 1,
-          description: "The combo's first attack deals Umbral Glaive's bonus true damage. An unseen step in the combo readies it again.",
+          description:
+            "The combo's first attack deals Umbral Glaive's bonus true damage. An unseen step in the combo readies it again, and so does a second of your abilities' stealth.",
         },
       ],
       onStart(sim) {
-        sim.setCounter(UNSEEN_KEY, sim.opt["umbral.unseen"] ? 1 : 0);
+        if (sim.opt["umbral.unseen"]) goUnseen(sim);
+        else sim.setCounter(UNSEEN_KEY, 0);
+      },
+      onStealthEnd(sim, seconds) {
+        if (seconds >= unseenFor - 1e-9) goUnseen(sim, sim.time + readyFor);
       },
       onLaunch(sim, launch) {
-        if (launch.fromAbility || !sim.counter(UNSEEN_KEY)) return;
+        if (launch.fromAbility || !isUnseen(sim)) return;
         empowered.add(launch.castId);
         sim.setCounter(UNSEEN_KEY, 0);
       },
       onAttack(sim, atk) {
         if (atk.phantom) return;
         if (!empowered.delete(atk.castId)) {
-          if (!atk.fromAbility || !sim.counter(UNSEEN_KEY)) return;
+          if (!atk.fromAbility || !isUnseen(sim)) return;
           sim.setCounter(UNSEEN_KEY, 0);
         }
         atk.extra.push(hit(item, "Nightstalker", "true", calc(sim, item, "ProcDamage"), { onHit: true }));
@@ -1309,6 +1329,7 @@ const ITEMS: Record<number, Factory> = {
       active: {
         label: "Supersonic",
         cooldown: 50,
+        breaksStealth: true,
         cast(sim, castId) {
           // The dash arms Sudden Impact; it isn't an ability cast (no Spellblade, no kit hooks).
           for (const e of sim.effects)
@@ -1325,6 +1346,7 @@ const ITEMS: Record<number, Factory> = {
       active: {
         label: "Lightning Bolt",
         cooldown: 60,
+        breaksStealth: true,
         cast(sim, castId) {
           sim.deal({ ...hit(item, "Lightning Bolt", "magic", calc(sim, item, "ActiveDamage"), { ability: true, proc: false }), castId });
           sim.applyCC("slow", dv(item, "SlowDuration"), castId);
@@ -1341,6 +1363,7 @@ const ITEMS: Record<number, Factory> = {
       active: {
         label: "Intervention",
         cooldown: 90,
+        breaksStealth: true,
         cast(sim, castId) {
           sim.schedule(2.5, () =>
             sim.deal({
@@ -1532,6 +1555,9 @@ function hydraActive(item: ItemData, calcName: string, label: string, slow = fal
     active: {
       label,
       cooldown: dv(item, "Cooldown") || 10,
+      // Wiki: each of the Crescents' casts, and Breaking Shockwave's, breaks stealth (the data's
+      // mCastingBreaksStealth, as on every active here that does).
+      breaksStealth: true,
       cast(sim, castId) {
         sim.deal({ ...hit(item, label, "physical", calc(sim, item, calcName), { ability: true, proc: false, aoe: true }), castId });
         if (slow) sim.applyCC("slow", dv(item, "Duration") || 3, castId);

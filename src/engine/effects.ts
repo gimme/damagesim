@@ -364,6 +364,11 @@ export interface EffectHooks {
   /** An ability was cast (before its damage). */
   onCast?(sim: Sim, cast: CastInfo): void;
   /**
+   * A stealth ended (AbilitySpec.stealth): an attack or a cast broke it, or it ran out. The enemies
+   * see you again, after `seconds` out of their sight.
+   */
+  onStealthEnd?(sim: Sim, seconds: number): void;
+  /**
    * An attack is launched: on-attack effects (the wiki's "on-attacking": attack speed stacks, Guinsoo's,
    * Navori, Hail of Blades) trigger now, before abilities cast while a ranged
    * attack's missile flies; what it deals waits for its hit (preAttack, onAttack). Same castId as the hit.
@@ -403,6 +408,9 @@ export interface Effect extends EffectHooks {
     cooldown: number;
     /** Seconds the cast takes. */
     castTime?: number;
+    /** Its cast ends a stealth: the wiki's "cast breaks stealth", the data's mCastingBreaksStealth on
+     *  its spell (the Hydras' Crescents, Supersonic, Ignite; not Actualizer's Mana Made Real). */
+    breaksStealth?: boolean;
     cast(sim: Sim, castId: number): void;
   };
   /** User-tunable parameters (e.g. stacks). */

@@ -96,7 +96,11 @@ const kit: ChampionKit = {
     R: {
       notes: [
         "Blades return to the target when Talon breaks stealth with an attack or Noxian Diplomacy (assumed at the earliest, after their 0.8s minimum lifetime); otherwise they fly back to Talon after 2.5s (disable with R{back:0}).",
+        "He stays invisible until he next attacks or casts (Assassin's Path aside), for up to 2.5s, whenever the blades are assumed to return.",
       ],
+      // Wiki: invisible for up to 2.5s; an attack breaks it as its windup ends. Assassin's Path's
+      // cast doesn't (the data's mCastingBreaksStealth), Rake's does.
+      stealth: { duration: "dv.Duration", keeps: ["E"], untilLaunch: true },
       components: [
         { id: "out", label: "Shadow Assault (out)", type: "physical", amount: "calc.Damage", aoe: true, travel: true },
         // Wiki: they converge after 0.8s at the earliest, flying back from their range at 4000, the

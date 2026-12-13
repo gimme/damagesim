@@ -19,7 +19,11 @@ const kit: ChampionKit = {
   options: [{ key: "fromStealth", icon: "P", label: "Start from Guerrilla Warfare camouflage", default: 0, toggle: true, min: 0, max: 1 }],
   hooks: {
     onStart(sim) {
-      if (sim.opt.fromStealth) sim.applyBuff(guerrilla, "P", sim.spellFor("P"), 1);
+      if (!sim.opt.fromStealth) return;
+      sim.applyBuff(guerrilla, "P", sim.spellFor("P"), 1);
+      // In stealth since before the combo, until his first attack or cast other than Move Quick's
+      // (the data's mCastingBreaksStealth); an attack breaks it as its windup ends (wiki).
+      sim.enterStealth(-Infinity, Infinity, { keeps: ["W"], untilLaunch: true });
     },
   },
   // Toxic Shot (impact and poison) is proc damage, special-cased to trigger Dark Harvest anyway (wiki).

@@ -272,6 +272,28 @@ export interface CCSpec {
 }
 
 /**
+ * Stealth a cast gives: invisibility or camouflage, the enemies not seeing you while it lasts
+ * (camouflage at any distance: who stands near enough to see through it isn't simulated). An attack
+ * ends it, and a cast other than those it names. What waits on your having been unseen reads it
+ * (Umbral Glaive's Nightstalker), as it would the combo's `unseen` step.
+ */
+export interface StealthSpec {
+  /** Seconds it lasts once it has begun; none at 0 or less (Vayne's Tumble outside Final Hour). */
+  duration: Expr;
+  /** Seconds from the cast's start until it begins, where not the cast time: a fade-in (Twitch's
+   *  Ambush), a hop to complete (Aurora's). An attack or a cast before then doesn't end it. */
+  delay?: Expr;
+  /** The abilities whose cast doesn't end it (Shaco's Jack in the Box and Hallucinate in Deceive). */
+  keeps?: ("Q" | "W" | "E" | "R")[];
+  /** An attack ends it as its windup ends (the wiki's "breaks the stealth at the end of the attack
+   *  windup"), where otherwise as the windup starts. */
+  untilLaunch?: boolean;
+  /** Seconds after an attack or a cast ended it until it's back, while it lasts (Akali's shroud,
+   *  Senna's mist), each attack and cast starting them anew. */
+  regain?: Expr;
+}
+
+/**
  * An alternate cast. Fields it doesn't set fall back to the ability's (buff, debuff, cc, castTime…);
  * set `cc: []` / `buff: []` to clear them.
  */
@@ -305,6 +327,8 @@ export interface VariantSpec {
   components: ComponentSpec[];
   resetsAttack?: boolean;
   dash?: boolean;
+  /** Its own stealth, where not the ability's (Qiyana's grass Elemental Wrath). */
+  stealth?: StealthSpec;
   cc?: CCSpec[];
   lockout?: Expr;
   attackLockout?: Expr;
@@ -441,6 +465,8 @@ export interface AbilitySpec {
   cc?: CCSpec[];
   /** The cast dashes or blinks (Sudden Impact). */
   dash?: boolean;
+  /** The cast makes you invisible or camouflaged (see StealthSpec). */
+  stealth?: StealthSpec;
   /** Ability can be cast this many times per cooldown (Ahri R, Akali R, Riven Q…; Xerath R's missiles, by its rank). */
   recasts?: Expr;
   /** Seconds before the next recast is possible (default: the cast time). */

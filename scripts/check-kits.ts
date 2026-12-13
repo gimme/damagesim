@@ -92,6 +92,8 @@ function* expressions(kit: ChampionKit): Generator<{ where: string; slot: Slot; 
       for (const k of ["castTime", "lockout", "attackLockout", "cooldown"] as const)
         if (v[k] !== undefined) yield { where: `${slot}:${vk}.${k}`, slot, expr: v[k], spell: vs };
       for (const [s, x] of castLockouts(v.castLockout)) yield { where: `${slot}:${vk}.castLockout${s}`, slot, expr: x, spell: vs };
+      for (const k of ["duration", "delay", "regain"] as const)
+        if (v.stealth?.[k] !== undefined) yield { where: `${slot}:${vk}.stealth.${k}`, slot, expr: v.stealth[k], spell: vs };
     }
     for (const b of (Array.isArray(a.buff) ? a.buff : [a.buff]).filter(Boolean)) {
       yield { where: `${slot}.buff.duration`, slot, expr: b.duration };
@@ -114,6 +116,8 @@ function* expressions(kit: ChampionKit): Generator<{ where: string; slot: Slot; 
     for (const k of ["castTime", "lockout", "attackLockout", "cooldown", "recastWindow"] as const)
       if (a[k] !== undefined) yield { where: `${slot}.${k}`, slot, expr: a[k] };
     for (const [s, x] of castLockouts(a.castLockout)) yield { where: `${slot}.castLockout${s}`, slot, expr: x };
+    for (const k of ["duration", "delay", "regain"] as const)
+      if (a.stealth?.[k] !== undefined) yield { where: `${slot}.stealth.${k}`, slot, expr: a.stealth[k] };
   }
   for (const m of kit.marks ?? []) {
     const slot = (m.slot ?? "P") as Slot;

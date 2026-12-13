@@ -53,6 +53,8 @@ const kit: ChampionKit = {
       recasts: 2,
       recastDelay: "dv.RecastCD",
       buff: unseenThreat,
+      // Wiki: invisible for 1.25s; an attack breaks it as its windup ends.
+      stealth: { duration: "dv.StealthDuration", untilLaunch: true },
       notes: ["Stealth; grants Unseen Threat on activation. Two casts per cooldown (three when evolved)."],
       components: [],
     },

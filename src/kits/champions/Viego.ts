@@ -59,7 +59,10 @@ const kit: ChampionKit = {
     },
     E: {
       noTarget: true,
-      notes: ["Assumes Viego fights inside the Mist for its whole duration (attack speed bonus)."],
+      notes: ["Assumes Viego fights inside the Mist for its whole duration (attack speed bonus, and camouflage while he neither attacks nor casts)."],
+      // Wiki: camouflaged in the Mist; attacking or casting breaks it for 1s from the last of them
+      // (the data's RestealthTime is 0.6).
+      stealth: { duration: "dv.MistDuration", regain: 1 },
       buff: { id: "viegoE", label: "Harrowed Path", duration: "dv.MistDuration", stats: { attackSpeed: "dv.AttackSpeed" } },
     },
     R: {

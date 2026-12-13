@@ -64,6 +64,8 @@ const kit: ChampionKit = {
     Q: {
       noTarget: true,
       buff: { id: "ambush", label: "Ambush", duration: "dv.AttackSpeedDuration", stats: { attackSpeed: "dv.AttackSpeedMod" } },
+      // Wiki: camouflaged after a 1s delay; attacking, Venom Cask or Contaminate ends it.
+      stealth: { duration: "dv.StealthDuration", delay: "dv.MaxFadeTime", keeps: ["R"] },
       components: [],
     },
     W: {

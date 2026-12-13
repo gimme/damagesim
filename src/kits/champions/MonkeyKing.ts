@@ -57,6 +57,9 @@ const kit: ChampionKit = {
       noTarget: false,
       // He can cast any ability during the dash (wiki), not attack.
       attackLockout: "castTime + castRange / missileSpeed",
+      // Wiki: invisible for 1s; an attack breaks it as its windup ends. Crushing Blow's cast doesn't
+      // (the data's mCastingBreaksStealth), the attack it empowers does.
+      stealth: { duration: "dv.StealthDuration", keeps: ["Q"], untilLaunch: true },
       components: [],
       variants: {
         clone: {

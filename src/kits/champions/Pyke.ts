@@ -40,6 +40,8 @@ const kit: ChampionKit = {
     },
     W: {
       noTarget: true,
+      // Wiki: camouflaged for 5s; attacking (as the windup ends) or casting ends it.
+      stealth: { duration: "dv.CamoDuration", untilLaunch: true },
       notes: ["Camouflage and move speed; no damage."],
       components: [],
     },

@@ -38,7 +38,13 @@ const kit: ChampionKit = {
       // Wiki: hits at the end of the cast time (no missile speed in the data).
       components: [{ id: "kunai", label: "Five Point Strike", type: "magic", amount: "calc.Damage", aoe: true }],
     },
-    W: { noTarget: true, notes: ["Shroud: invisibility and energy only."] },
+    // Wiki: invisible in the shroud; attacking or casting breaks it for 1 to 0.625s, by her level,
+    // from the last of them.
+    W: {
+      noTarget: true,
+      stealth: { duration: "dv.BaseDuration", regain: "level >= 16 ? 0.625 : level >= 13 ? 0.725 : level >= 10 ? 0.825 : level >= 7 ? 0.9 : 1" },
+      notes: ["Shroud: invisibility and energy only. She is assumed to stay in it for as long as it lasts."],
+    },
     E: {
       buff: assassinsMark,
       dash: true,

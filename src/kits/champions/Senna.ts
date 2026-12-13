@@ -64,7 +64,9 @@ const kit: ChampionKit = {
       cc: [{ kind: "immobilize", duration: "dv.RootDuration", delay: "dv.DelayTime" }],
       components: [{ id: "mist", label: "Last Embrace", type: "physical", amount: "calc.Damage", travel: true }],
     },
-    E: { noTarget: true, components: [] },
+    // Wiki: camouflaged once the cast time is over; broken, she regains it after 1.75s without
+    // attacking or casting (the data's DurationBeforeRestealth is 1.5).
+    E: { noTarget: true, stealth: { duration: "dv.BuffDuration", regain: 1.75 }, components: [] },
     R: {
       // The beam fires after the 1s charge, although the wiki marks it {{Effect at cast time start}},
       // and flies to the target at its speed.

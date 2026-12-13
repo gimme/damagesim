@@ -39,6 +39,8 @@ const kit: ChampionKit = {
     },
     W: {
       noTarget: true,
+      // Wiki: invisible for 0.5s.
+      stealth: { duration: "dv.StealthDuration" },
       notes: ["Active: invisibility and a clone (no damage)."],
       components: [],
     },

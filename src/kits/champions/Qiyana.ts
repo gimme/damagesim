@@ -74,6 +74,9 @@ const kit: ChampionKit = {
         grass: {
           label: "grass",
           spell: "QiyanaQ_Grass",
+          // Wiki: invisible in the grass field for up to 3s, until she attacks, casts another ability
+          // than Terrashape or leaves it (she is assumed to stay).
+          stealth: { duration: "dv.StealthDuration", keeps: ["W"] },
           components: [{ id: "blast", label: "Edge of Ixtal (grass)", type: "physical", amount: "calc.EnchantedDamage", aoe: true, travel: true }],
         },
         vanilla: {

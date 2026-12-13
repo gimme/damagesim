@@ -40,7 +40,13 @@ const kit: ChampionKit = {
         },
       ],
     },
-    W: { noTarget: true, notes: ["Going Rogue: camouflage / revive only."] },
+    // Wiki: camouflaged for 2s in the open (as long as he likes near terrain or in brush), until he
+    // attacks or casts.
+    W: {
+      noTarget: true,
+      stealth: { duration: "dv.WallGracePeriod" },
+      notes: ["Going Rogue: camouflage / revive only. The camouflage lasts 2s, as it does away from terrain and brush."],
+    },
     E: {
       dash: true,
       // Wiki: Comeuppance can be cast at any point; Avengerang and Going Rogue not while the hook flies

@@ -51,6 +51,8 @@ const kit: ChampionKit = {
       // Wiki: no abilities during the hop; its range at movement speed + DashBonusSpeed (the wiki's
       // speed, 350, is that bonus).
       lockout: "castRange / (ms + dv.DashBonusSpeed)",
+      // Wiki: invisible once the hop is completed; an attack breaks it as its windup ends.
+      stealth: { duration: "dv.InvisDuration", delay: "castRange / (ms + dv.DashBonusSpeed)", untilLaunch: true },
       notes: ["Hop and invisibility only."],
     },
     E: {

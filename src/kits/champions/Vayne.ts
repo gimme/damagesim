@@ -6,7 +6,7 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     "Silver Bolts: basic attacks and Condemn apply a stack (wiki); the third stack deals % max health true damage (with the data's minimum) and consumes the stacks.",
-    "Final Hour's Tumble cooldown reduction and invisibility are not modeled (only the bonus AD).",
+    "Final Hour's Tumble cooldown reduction is not modeled: only its bonus AD, and the invisibility of a Tumble cast in it.",
   ],
   marks: [
     {
@@ -37,6 +37,8 @@ const kit: ChampionKit = {
       // Wiki: she dashes 300 units at 500 + her movement speed (not in the data) and can't attack until
       // it's done; Final Hour can be cast during it.
       attackLockout: "castRange / (500 + ms)",
+      // Wiki: in Final Hour a Tumble's cast makes her invisible for 1s, which attacking or casting ends.
+      stealth: { duration: "buff.vayneR ? R.dv.TumbleStealthDuration : 0" },
       notes: ['Empowers the next attack within 3s with bonus physical damage (assumed not to crit); write "Q AA".'],
       buff: {
         id: "vayneQ",

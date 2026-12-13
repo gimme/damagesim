@@ -82,6 +82,9 @@ const kit: ChampionKit = {
     },
     R: {
       noTarget: true,
+      // Wiki: he prowls for the duration, camouflaged after a 2s delay; attacking or casting abilities
+      // other than Savagery ends it.
+      stealth: { duration: "dv.StealthDuration - dv.FadeTime", delay: "dv.FadeTime", keeps: ["Q"] },
       notes: ["The next attack (the leap) deals bonus physical damage and shreds armor, then ends the ultimate."],
       buff: {
         id: "rengarRLeap",
