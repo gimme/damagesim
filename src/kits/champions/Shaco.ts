@@ -7,7 +7,7 @@ import { forceCrit } from "../../engine/effects.ts";
 // adds to its damage instance and crits with it (wiki), which a hook does: it reads the variant.
 // Boxes and the clone are pets, on the target for the step's seconds.
 
-const CLONE_TIME = 4; // the kit's own: seconds the clone attacks the target before it dies, by default
+const CLONE_TIME = 4; // the kit's own: seconds the clone attacks the target, by default
 const VANISH = 0.5; // wiki: Shaco vanishes for 0.5s as the clone is made
 
 const shiv: ComponentSpec = {
@@ -34,13 +34,14 @@ const box = (delay: ComponentSpec["delay"]): ComponentSpec => ({
 // The clone attacks as Shaco does, for R.dv.CloneAADamagePercent of his damage, from its first windup
 // after he reappears: basic damage (wiki), so no ability's for items (Liandry's, Voltaic Cyclosword's
 // Galvanize). It has copies of his items, whose on-hit effects its attacks apply for the same share,
-// with a state of their own (`clone`): as measured in the practice tool.
-const clone: ComponentSpec = {
+// with a state of their own (`clone`): as measured in the practice tool. From behind it has the same
+// share of Backstab's bonus, in the attack's damage as Shaco's is.
+const clone = (o: { behind?: boolean; hits?: ComponentSpec["hits"] } = {}): ComponentSpec => ({
   id: "clone",
   label: "Clone attack",
   type: "physical",
-  amount: "ad * dv.CloneAADamagePercent",
-  hits: `floor(${CLONE_TIME} * as)`,
+  amount: `(ad${o.behind ? " + P.calc.BasicAttackDamage" : ""}) * dv.CloneAADamagePercent`,
+  hits: o.hits ?? `floor(${CLONE_TIME} * as)`,
   maxHits: "floor(dv.CloneLifetime * as)",
   interval: "1 / as",
   delay: `${VANISH} + windup`,
@@ -51,7 +52,7 @@ const clone: ComponentSpec = {
   clone: true,
   // Each attack of its own, for what counts separate hits.
   sameCast: false,
-};
+});
 
 const kit: ChampionKit = {
   id: "Shaco",
@@ -153,22 +154,38 @@ const kit: ChampionKit = {
     },
     R: {
       notes: [
-        "The clone attacks the target at Shaco's attack speed for 60% of his attack damage, for 4s by default or the step's seconds (R{10s}, up to its 18), and then dies there: its explosion and three mini boxes (fear; 6 single-target shots ≈ 3 boxes × 1s). R{0.5s}: it dies as it appears.",
-        "R:alive when the clone isn't killed near the target: its attacks alone, no explosion or boxes.",
-        "The clone has copies of Shaco's items: its attacks apply their on-hit effects for the same 60% (no on-attack effects, none of his runes'), each with a state of its own from the cast on: stacks from none, its own Spellblade where his was ready, his Energize. Shaco's stay his. Its attacks count toward Electrocute once a hit of his own has begun it. As measured in the practice tool.",
-        "From behind the clone deals 60% of Backstab's bonus too (practice tool), which isn't modeled: it's taken to strike from the front. Its Spellblade readied again by the Two-Shiv Poison it feigns when it isn't attacking isn't either.",
+        "The clone attacks the target at Shaco's attack speed for 60% of his attack damage, for 4s by default or the step's seconds (R{10s}, up to its 18), and lives: no explosion.",
+        "R:dies when the clone is killed or runs out beside the target: its explosion and three mini boxes (fear; 6 single-target shots ≈ 3 boxes × 1s). At once by default, or after the step's seconds of its attacks (R:dies{4s}).",
+        "R:behind when the clone attacks from behind: 60% of Backstab's bonus with each attack. One that then dies there isn't a variant (R:dies attacks from the front).",
+        "The clone has copies of Shaco's items: its attacks apply their on-hit effects for the same 60% (no on-attack effects, none of his runes'), each with a state of its own from the cast on: stacks from none, its own Spellblade where his was ready, his Energize. Shaco's stay his. Its attacks count toward Electrocute once a hit of his own has begun it. As measured in the practice tool, like its Backstab.",
+        "Not modeled: the clone's Spellblade readied again by the Two-Shiv Poison it feigns when it isn't attacking.",
       ],
-      // How long the clone is on the target, until it dies: it's there once Shaco reappears.
+      // How long the clone is on the target.
       variableDuration: "target",
-      minDuration: VANISH,
-      components: [
-        clone,
-        { id: "explosion", label: "Clone explosion", type: "magic", amount: "calc.ExplosionTotalDamage", aoe: true, pet: true, atEnd: true },
-        // Dropped as it dies, firing a moment after.
-        { id: "boxes", label: "Mini Jack in the Box", type: "magic", amount: "calc.STDamage", hits: 6, interval: 0.5 / 3, delay: 0.1, pet: true, atEnd: true },
-      ],
+      components: [clone()],
       variants: {
-        alive: { label: "alive", note: "The clone isn't killed near the target: its attacks alone, no explosion or boxes.", components: [clone] },
+        behind: { label: "behind", note: "The clone attacks from behind: 60% of Backstab's bonus with each attack.", components: [clone({ behind: true })] },
+        dies: {
+          label: "dies",
+          note: "The clone is killed or runs out beside the target: its explosion and mini boxes, at once or after the step's seconds of its attacks.",
+          components: [
+            // None unless the step gives it the seconds.
+            clone({ hits: 0 }),
+            { id: "explosion", label: "Clone explosion", type: "magic", amount: "calc.ExplosionTotalDamage", aoe: true, pet: true, atEnd: true },
+            // Dropped as it dies, firing a moment after.
+            {
+              id: "boxes",
+              label: "Mini Jack in the Box",
+              type: "magic",
+              amount: "calc.STDamage",
+              hits: 6,
+              interval: 0.5 / 3,
+              delay: 0.1,
+              pet: true,
+              atEnd: true,
+            },
+          ],
+        },
       },
     },
   },

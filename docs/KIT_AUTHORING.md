@@ -183,7 +183,7 @@ holds it there (the field of Mel's orb as it passes over the target it roots, Mo
 one she rooted), all of an aura that goes with the champion for a few seconds, 5s of one that lasts
 15 (Nasus R, Renekton R). Say which in the notes, with the step that sets it (`E{2s}`). A pet's time
 on the target is the same (Heimerdinger's turret, Tibbers, Zyra's plants, Shaco's clone), not an
-option; what it does as that time ends is `atEnd` (the clone dies there: its explosion). Hits with
+option; what it does as that time ends is `atEnd` (the clone dying there: its explosion). Hits with
 defaults of different lengths would make the default typed back another cast: give a cast's
 repeating hits the same seconds by default (Tibbers's aura and his attacks, the Maiden and her
 walkers). A variant sets its own `variableDuration` where the ability's other casts take none.
@@ -443,7 +443,8 @@ other on-hit effects apply, but Guinsoo's and Lethal Tempo don't stack.
 `maxHits` for the longest, on an ability with `variableDuration: 'target'`: the step's seconds are how
 long the pet is on the target (`Q{10s}`). Document the default. One that attacks as the champion does
 takes its interval from the champion's attack speed (`interval: '1 / as'`, Shaco's clone), and what
-it does as it dies is `atEnd`; a variant leaves that out where it survives (`R:alive`). A pet's
+it does as it dies is `atEnd`, in the variant where it does (`R:dies`: at once by default, its
+attacks' `hits` 0, or after the step's seconds of them). A pet's
 attacks that apply on-hit effects are `onHit` (Daisy), with the champion's own items; a clone's, with
 copies of them, `clone` too. Its damage is `pet` where it's spell damage (Tibbers), not where the wiki
 has it as basic damage (the clone's attacks: no Liandry's from them).

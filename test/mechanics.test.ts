@@ -506,44 +506,49 @@ test("What a pet or a tether is on the target for is the step's seconds too, and
   assert.equal(setting("Heimerdinger", { slot: "Q", variant: "upgraded" })?.kind, "stays");
   assert.equal(hits("Heimerdinger", "R Q", "Apex Turret shot"), 5);
   assert.equal(hits("Heimerdinger", "R Q{8s}", "Apex Turret shot"), 8);
-  // Shaco's clone attacks at his attack speed until it dies there, exploding and dropping its boxes
-  // then, the fear with them; R{0.5s} as it appears, and R:alive not at all.
+  // Shaco's clone attacks at his attack speed for the step's seconds, and lives. R:dies is its death
+  // beside the target, at once or after the step's seconds of its attacks: its explosion and the
+  // boxes it drops, the fear with them.
   const shaco = new Sim(data, { champion: "Shaco", level: 11, combo: [] });
   const as = shaco.evalExpr("as", { slot: "R" });
+  const cast = shaco.evalExpr("castTime", { slot: "R" });
   const clone = (combo: string) => {
     const r = run("Shaco", combo);
     const at = (label: string) => r.events.filter((e) => e.label === label).map((e) => e.time);
     return { attacks: at("Clone attack"), explosion: at("Clone explosion"), boxes: at("Mini Jack in the Box") };
   };
-  const [dies, long, atOnce, alive] = [clone("R"), clone("R{10s}"), clone("R{0.5s}"), clone("R:alive")];
+  const [alive, long, dies, late] = [clone("R"), clone("R{10s}"), clone("R:dies"), clone("R:dies{10s}")];
   assert.equal(setting("Shaco", { slot: "R" })?.kind, "stays");
-  assert.equal(dies.attacks.length, Math.floor(4 * as));
-  near2(dies.attacks[1] - dies.attacks[0], 1 / as);
-  assert.ok(dies.explosion[0] >= dies.attacks.at(-1)! && dies.explosion[0] < dies.attacks.at(-1)! + 0.011);
-  assert.equal(dies.boxes.length, 6);
-  assert.ok(dies.boxes.every((t) => t > dies.explosion[0]));
-  assert.ok(long.attacks.length > dies.attacks.length && long.attacks.every((t) => t <= long.explosion[0]));
-  near2(long.explosion[0], shaco.evalExpr("castTime", { slot: "R" }) + 10);
-  assert.equal(long.boxes.length, 6);
-  assert.deepEqual([atOnce.attacks.length, atOnce.boxes.length], [0, 6]);
-  near2(atOnce.explosion[0], shaco.evalExpr("castTime", { slot: "R" }) + 0.5);
-  assert.equal(setting("Shaco", { slot: "R" })?.min, 0.5);
-  assert.deepEqual([alive.attacks.length, alive.explosion.length, alive.boxes.length], [dies.attacks.length, 0, 0]);
+  assert.equal(alive.attacks.length, Math.floor(4 * as));
+  near2(alive.attacks[1] - alive.attacks[0], 1 / as);
+  assert.ok(long.attacks.length > alive.attacks.length);
+  assert.deepEqual([alive.explosion.length, alive.boxes.length, long.explosion.length, long.boxes.length], [0, 0, 0, 0]);
   assert.equal(
     clone(`R{${shaco.evalExpr("R.dv.CloneLifetime", { slot: "R" }) + 5}s}`).attacks.length,
     Math.floor(shaco.evalExpr("R.dv.CloneLifetime", { slot: "R" }) * as),
   );
-  {
-    const sim = new Sim(data, { champion: "Shaco", level: 11, combo: "R", target: dummy });
+  assert.deepEqual(
+    [setting("Shaco", { slot: "R", variant: "dies" })?.value, setting("Shaco", { slot: "R", variant: "dies" })?.max],
+    [0, setting("Shaco", { slot: "R" })?.max],
+  );
+  assert.deepEqual([dies.attacks.length, dies.boxes.length], [0, 6]);
+  near2(dies.explosion[0], cast);
+  assert.ok(dies.boxes.every((t) => t > dies.explosion[0]));
+  assert.deepEqual(late.attacks, long.attacks);
+  near2(late.explosion[0], cast + 10);
+  assert.ok(late.boxes.length === 6 && late.boxes.every((t) => t > late.explosion[0]));
+  const fears = (combo: string) => {
+    const sim = new Sim(data, { champion: "Shaco", level: 11, combo, target: dummy });
     const cc: number[] = [];
     const applyCC = sim.applyCC.bind(sim);
     sim.applyCC = (kind, duration, ...rest) => {
       if (kind === "immobilize") cc.push(sim.time);
       applyCC(kind, duration, ...rest);
     };
-    sim.run(parseCombo("R"));
-    assert.deepEqual(cc, dies.explosion);
-  }
+    sim.run(parseCombo(combo));
+    return cc;
+  };
+  assert.deepEqual([fears("R"), fears("R:dies"), fears("R:dies{10s}")], [[], dies.explosion, late.explosion]);
   // Wolf's bites, Voidlings' and plants' attacks, the Maiden's and her walkers'.
   assert.equal(hits("Kindred", "W", "Wolf's Frenzy"), 4);
   assert.ok(hits("Kindred", "W{7s}", "Wolf's Frenzy") > 6);
@@ -1786,24 +1791,30 @@ test("Shaco's clone applies the on-hit effects of its own copies of his items, f
     r.events.filter((e) => e.label === "Clone attack").map((a) => Math.round(r.events.filter((e) => e.hitId === a.hitId).reduce((s, e) => s + e.raw, 0)));
   const of = (r: ReturnType<typeof simulate>, label: string) => r.events.filter((e) => e.label === label);
   const sim = new Sim(data, { champion: "Shaco", level: 11, combo: [] });
-  // By itself, 54: 60% of his attack damage.
-  assert.deepEqual(clone(run("R:alive{1s}")), [54]);
+  // By itself, 54: 60% of his attack damage. From behind 71, with 60% of Backstab's bonus.
+  assert.deepEqual(clone(run("R{1s}")), [54]);
+  assert.deepEqual(clone(run("R:behind{1s}")), [71]);
+  near2(run("R:behind{1s}").events[0].raw, sim.evalExpr("(ad + P.calc.BasicAttackDamage) * R.dv.CloneAADamagePercent", { slot: "R" }));
+  assert.deepEqual(
+    run("R:behind").events.map((e) => e.label),
+    run("R").events.map((e) => e.label),
+  );
   // Wit's End's 45 on-hit, 27 from the clone: its share of an effect that doesn't go by attack damage too.
-  assert.equal(Math.round(of(run("R:alive{1s}", { items: ["Wit's End"] }), "Fray")[0].raw), 27);
+  assert.equal(Math.round(of(run("R{1s}", { items: ["Wit's End"] }), "Fray")[0].raw), 27);
   // Sheen: the clone's first attack 107, with a Spellblade of its own (60% of his base AD), while
   // Shaco's attack has his; the clone's isn't readied again.
-  const sheen = run("R:alive{2s} AA", { items: ["Sheen"] });
+  const sheen = run("R{2s} AA", { items: ["Sheen"] });
   assert.deepEqual(clone(sheen), [107, 54]);
   const [his, its] = of(sheen, "Spellblade");
   near2(his.raw, sim.evalExpr("baseAd", { slot: "P" }));
   near2(its.raw, his.raw * sim.evalExpr("R.dv.CloneAADamagePercent", { slot: "R" }));
   assert.equal(his.hitId, bySource(sheen, "AA")[0].hitId);
   // Its Spellblade is the one Shaco has as the clone is made: none while his is on cooldown.
-  assert.equal(of(run("E AA R:alive{2s}", { items: ["Sheen"] }), "Spellblade").length, 1);
+  assert.equal(of(run("E AA R{2s}", { items: ["Sheen"] }), "Spellblade").length, 1);
   // Kraken Slayer: the clone's third attack 180, by a count of its own from none, whatever Shaco's is.
   const kraken = (combo: string) => run(combo, { items: ["Kraken Slayer"] });
-  assert.deepEqual(clone(kraken("R:alive{3.5s}")), [81, 81, 180, 81]);
-  const both = kraken("AA AA R:alive{3.5s} AA");
+  assert.deepEqual(clone(kraken("R{3.5s}")), [81, 81, 180, 81]);
+  const both = kraken("AA AA R{3.5s} AA");
   assert.deepEqual(clone(both), [81, 81, 180, 81]);
   assert.deepEqual(
     of(both, "Bring It Down").map((e) => e.hitId === bySource(both, "AA")[2].hitId),
@@ -1811,19 +1822,13 @@ test("Shaco's clone applies the on-hit effects of its own copies of his items, f
   );
   // Voltaic Cyclosword: the clone is made with Shaco's Energize, and its first attack fires it by itself.
   const firmament = (combo: string, options?: Record<string, number>) => of(run(combo, { items: ["Voltaic Cyclosword"], options }), "Firmament").length;
-  assert.deepEqual(
-    [firmament("R:alive{2s}"), firmament("R:alive{2s} AA"), firmament("AA R:alive{2s}"), firmament("R:alive{2s}", { "energized.ready": 0 })],
-    [1, 2, 1, 0],
-  );
+  assert.deepEqual([firmament("R{2s}"), firmament("R{2s} AA"), firmament("AA R{2s}"), firmament("R{2s}", { "energized.ready": 0 })], [1, 2, 1, 0]);
   // Electrocute: the clone's attacks count toward its three once a hit of Shaco's own has begun them, each for one.
   const strikes = (combo: string) => of(run(combo, { runes: ["Electrocute"] }), "Strike").length;
-  assert.deepEqual([strikes("R:alive{4s}"), strikes("AA R:alive{3s}"), strikes("AA")], [0, 1, 0]);
+  assert.deepEqual([strikes("R{4s}"), strikes("AA R{3s}"), strikes("AA")], [0, 1, 0]);
   // No on-attack effects (Guinsoo's stacks), and none of his runes' on-hit effects (Grasp of the Undying).
-  assert.equal(
-    of(run("R:alive{12s}", { items: ["Guinsoo's Rageblade"] }), "Wrath").length,
-    clone(run("R:alive{12s}", { items: ["Guinsoo's Rageblade"] })).length,
-  );
-  assert.equal(of(run("R:alive{4s}", { runes: ["Grasp of the Undying"], options: { "grasp.charged": 1 } }), "Grasp of the Undying").length, 0);
+  assert.equal(of(run("R{12s}", { items: ["Guinsoo's Rageblade"] }), "Wrath").length, clone(run("R{12s}", { items: ["Guinsoo's Rageblade"] })).length);
+  assert.equal(of(run("R{4s}", { runes: ["Grasp of the Undying"], options: { "grasp.charged": 1 } }), "Grasp of the Undying").length, 0);
 });
 
 test("What was placed before the combo is a step and no cast: Shaco's boxes and Heimerdinger's turrets, as many as there are steps", () => {
