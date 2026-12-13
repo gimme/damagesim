@@ -28,6 +28,14 @@ export function ItemsPanel({ state, set, gold, sim, buildName }: { state: UIStat
     set((s) => withItems(s, buyItem(s.items, picking ?? 0, id)));
     setPicking(null);
   };
+  // The shop's search has the focus as it opens. Open already, a slot clicked or Enter on one makes
+  // the shop that slot's, with its search and categories as they were, and the focus goes to the
+  // search again from the slot.
+  const search = useRef<HTMLInputElement>(null);
+  const shopFor = (i: number) => {
+    setPicking(i);
+    search.current?.focus();
+  };
   // Items are dragged between the slots, and out of them to sell, as in Item value's; the picker
   // stays with what it was opened for.
   const slots = useItemSlots(items, (fn) => set((s) => withItems(s, fn(s.items))), {
@@ -140,10 +148,10 @@ export function ItemsPanel({ state, set, gold, sim, buildName }: { state: UIStat
                   {...slots.slot(i, {
                     className: picking === i ? "picking" : "",
                     ...(id ? hover.bind(<ItemTip id={id} sim={sim} />) : {}),
-                    onClick: () => setPicking((p) => (p === i ? null : i)),
+                    onClick: () => (picking === i ? setPicking(null) : shopFor(i)),
                     onKeyDown: (e: KeyboardEvent) => {
                       if (e.target !== e.currentTarget) return;
-                      if (e.key === "Enter") setPicking(i);
+                      if (e.key === "Enter") shopFor(i);
                       else if (boots && !id && (e.key === "Delete" || e.key === "Backspace")) {
                         e.preventDefault();
                         removeSlot();
@@ -184,6 +192,7 @@ export function ItemsPanel({ state, set, gold, sim, buildName }: { state: UIStat
           <ItemPicker
             onPick={pick}
             onClose={() => setPicking(null)}
+            searchRef={search}
             sim={sim}
             bootsOnly={bootsSlot && picking === BOOTS_SLOT}
             offers={(id) => offered(DATA, id, state.settings.questBoots)}

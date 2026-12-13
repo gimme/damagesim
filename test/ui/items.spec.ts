@@ -199,6 +199,32 @@ test("shop and categories", async ({ ui }) => {
     },
   );
   await step(
+    "click slot 6, the shop open: it's slot 6's, the search as it was and focused",
+    () => slots.nth(5).click(),
+    async () => {
+      await expect(shop).toBeVisible();
+      expect(await attrs(slots, "aria-expanded")).toEqual(["false", "false", "false", "false", "false", "true"]);
+      await expect(search).toHaveValue("qqq");
+      await expect(search).toBeFocused();
+    },
+  );
+  await step(
+    "Enter on slot 5: slot 5's again, the search focused",
+    () => slots.nth(4).press("Enter"),
+    async () => {
+      expect(await attrs(slots, "aria-expanded")).toEqual(["false", "false", "false", "false", "true", "false"]);
+      await expect(search).toBeFocused();
+    },
+  );
+  await step(
+    "Enter on slot 5 once more: still its, the search focused",
+    () => slots.nth(4).press("Enter"),
+    async () => {
+      await expect(shop).toBeVisible();
+      await expect(search).toBeFocused();
+    },
+  );
+  await step(
     "Escape closes the shop",
     () => search.press("Escape"),
     () => expect(shop).toHaveCount(0),

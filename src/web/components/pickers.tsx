@@ -1,6 +1,6 @@
 // The champion search and the item shop.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { DATA } from "../data.ts";
 import { ChampIcon, ItemIcon } from "./icons.tsx";
 import { ItemTip, useHoverCard } from "./hover.tsx";
@@ -151,7 +151,8 @@ export const SHOP_ITEMS: ItemData[] = Object.values(DATA.items)
 /**
  * The shop: every item, the completed ones first. `bootsOnly`: for the boots slot, which lists boots
  * alone, without categories; `offers`: which of the items it sells, as the tier 3 boots setting has
- * it; `build`: the items an item's price leaves out, those it's built from.
+ * it; `build`: the items an item's price leaves out, those it's built from; `searchRef`: its search
+ * field, which has the focus as it opens, for what gives it the focus again.
  */
 export function ItemPicker({
   onPick,
@@ -160,6 +161,7 @@ export function ItemPicker({
   bootsOnly,
   offers,
   build,
+  searchRef,
 }: {
   onPick: (id: number) => void;
   onClose: () => void;
@@ -167,6 +169,7 @@ export function ItemPicker({
   bootsOnly?: boolean;
   offers: (id: number) => boolean;
   build?: (number | null)[];
+  searchRef?: Ref<HTMLInputElement>;
 }) {
   const hover = useHoverCard();
   const [q, setQ] = useState("");
@@ -194,6 +197,7 @@ export function ItemPicker({
     <div className="item-picker" ref={ref} onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <div className="row">
         <input
+          ref={searchRef}
           type="search"
           autoFocus
           placeholder="Search items"
