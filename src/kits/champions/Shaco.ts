@@ -56,7 +56,7 @@ const kit: ChampionKit = {
   ],
   attack: {
     variants: {
-      behind: { label: "from behind", note: "Backstab: bonus damage that crits with the attack. Out of Deceive, the attack critically strikes." },
+      behind: { label: "behind", note: "Backstab: bonus damage that crits with the attack. Out of Deceive, the attack critically strikes." },
     },
   },
   hooks: {
@@ -130,7 +130,7 @@ const kit: ChampionKit = {
       components: [shiv],
       variants: {
         behind: {
-          label: "from behind",
+          label: "behind",
           note: "Backstab: the shiv deals bonus magic damage.",
           components: [
             shiv,

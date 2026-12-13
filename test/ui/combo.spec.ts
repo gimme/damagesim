@@ -973,8 +973,8 @@ test("an attack's step has its champion's variant and number: Jhin's 4th shot, G
     "the attack from behind: Backstab, and Deceive's crit",
     async () => {
       await variant.nth(0).click();
-      await expect(menu.getByRole("option")).toHaveText(["AA", "AA: from behind"]);
-      await menu.getByRole("option", { name: "AA: from behind" }).click();
+      await expect(menu.getByRole("option")).toHaveText(["AA", "AA: behind"]);
+      await menu.getByRole("option", { name: "AA: behind" }).click();
     },
     async () => {
       expect(await steps()).toEqual(["Q", "AA:behind", "E"]);
@@ -986,7 +986,7 @@ test("an attack's step has its champion's variant and number: Jhin's 4th shot, G
     "the shiv from behind too",
     async () => {
       await variant.nth(1).click();
-      await menu.getByRole("option", { name: "E: from behind" }).click();
+      await menu.getByRole("option", { name: "E: behind" }).click();
     },
     async () => {
       expect(await steps()).toEqual(["Q", "AA:behind", "E:behind"]);
