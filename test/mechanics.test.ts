@@ -2406,5 +2406,9 @@ test("Gangplank: Spellblade is used up on the keg and dealt with its explosion a
   assert.ok(crit.events.find((e) => e.label === "Powder Keg")!.targetHpAfter! < 1700 * 0.6);
   assert.equal(Math.round(crit.totalDamage), 991);
   assert.equal(Math.round(gangplank("Q:chain?", ["Bastionbreaker", "Essence Reaver", "Voltaic Cyclosword"]).totalDamage), 990);
-  // Not reproduced: the same two with a crit through a chain, 1077 and 1448 on the dummy (1049 and 1424 here).
+  // The same two with a crit through a chain, and Essence Reaver alone, whose Spellblade grows with crit chance.
+  assert.equal(Math.round(gangplank("Q:chain!", ["Essence Reaver", "Voltaic Cyclosword"]).totalDamage), 1049);
+  assert.equal(Math.round(gangplank("Q:chain!", ["Bastionbreaker", "Essence Reaver", "Voltaic Cyclosword"]).totalDamage), 1424);
+  assert.equal(Math.round(gangplank("Q:chain!", ["Essence Reaver"]).totalDamage), 675);
+  assert.equal(Math.round(gangplank("Q:chain!", ["Essence Reaver", "Voltaic Cyclosword"], { options: { "energized.ready": 0 } }).totalDamage), 815);
 });
