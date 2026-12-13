@@ -1112,8 +1112,8 @@ test("Unseen: a key once the build has Umbral Glaive, adding the step that gives
     },
   );
   await step(
-    "the parameters: Umbral Glaive: start unseen, a checkbox, off",
+    "the parameters: Start unseen, a checkbox, off",
     () => ui.page.locator("summary", { hasText: "parameters" }).click(),
-    () => expect(ui.page.getByRole("checkbox", { name: "Umbral Glaive: start unseen" })).not.toBeChecked(),
+    () => expect(ui.page.getByRole("checkbox", { name: "Start unseen", exact: true })).not.toBeChecked(),
   );
 });

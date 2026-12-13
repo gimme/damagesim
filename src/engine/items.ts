@@ -606,7 +606,7 @@ const ITEMS: Record<number, Factory> = {
       options: [
         {
           key: "umbral.unseen",
-          label: "Umbral Glaive: start unseen",
+          label: "Start unseen",
           default: 0,
           min: 0,
           max: 1,
