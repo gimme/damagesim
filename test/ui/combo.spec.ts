@@ -999,11 +999,11 @@ test("an attack's step has its champion's variant and number: Jhin's 4th shot, G
       await type("R R");
       plain = await ui.total();
       await variant.nth(1).click();
-      await expect(menu.getByRole("option")).toHaveText(["R", "R: behind", "R: dies"]);
-      await menu.getByRole("option", { name: "R: dies" }).click();
+      await expect(menu.getByRole("option")).toHaveText(["R", "R: behind", "R: death"]);
+      await menu.getByRole("option", { name: "R: death" }).click();
     },
     async () => {
-      expect(await steps()).toEqual(["R", "R:dies"]);
+      expect(await steps()).toEqual(["R", "R:death"]);
       await expect(chips.getByRole("spinbutton", { name: "R seconds" })).toHaveCount(2);
       await expect(chips.nth(1).getByRole("spinbutton", { name: "R seconds" })).toHaveAttribute("placeholder", "0.94");
       expect(await ui.total()).toBeGreaterThan(plain);

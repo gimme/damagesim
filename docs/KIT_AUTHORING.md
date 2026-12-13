@@ -378,8 +378,7 @@ cooldown, charge or lockout, no item or rune takes it for a cast (the kit's own 
 with `cast.variant`), and a stealth goes on. A step for each one there, each with its own seconds:
 `W:placed W:placed W` is two boxes sprung together and a third cast now. Give it the components of a
 cast without what placing takes (the box's arming), and in a hook what it has for having stood there
-(a turret's beam, charged). `placed` can be an expression, for what an earlier cast of the combo put
-there: the step is no cast while it holds, and `wait` seconds pass before it happens.
+(a turret's beam, charged). `wait` seconds pass before it happens, where it waits on something.
 
 **Stacking champion stats** (Nasus Q stacks, Veigar AP, Senna, Smolder, Cho'Gath R, Sion, Kindred,
 Thresh, Swain): declare an option and use it:
@@ -443,11 +442,10 @@ other on-hit effects apply, but Guinsoo's and Lethal Tempo don't stack.
 `maxHits` for the longest, on an ability with `variableDuration: 'target'`: the step's seconds are how
 long the pet is on the target (`Q{10s}`). Document the default. One that attacks as the champion does
 takes its interval from the champion's attack speed (`interval: '1 / as'`, Shaco's clone). What a
-pet does as it dies, where that's the combo's to say, is a variant that is a step of its own (Shaco's
-`R:dies`: the explosion and the boxes, with their own seconds): `placed` while the pet is out
-(`placed: 'buff.shacoClone'`, a buff the cast that made it gives), so that it's no second cast, with
-`wait` until the pet's time on the target ends ("R AA AA R:dies"); with none out it's the ability
-cast and the pet dying at once. A pet's
+pet does as it dies, where that's the combo's to say, is a variant that is a step of its own and no
+cast (Shaco's `R:death`: the explosion and the boxes, with their own seconds): `placed`, with `wait`
+until the pet's time on the target ends, kept by a hook ("R AA AA R:death"); with no pet before it,
+at once. A pet's
 attacks that apply on-hit effects are `onHit` (Daisy), with the champion's own items; a clone's, with
 copies of them, `clone` too. Its damage is `pet` where it's spell damage (Tibbers), not where the wiki
 has it as basic damage (the clone's attacks: no Liandry's from them).

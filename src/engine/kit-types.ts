@@ -367,11 +367,10 @@ export interface VariantSpec {
    * What it leaves was put there before the combo (a box of Shaco's, armed and hidden; a turret of
    * Heimerdinger's, its beam charged): the step is the target meeting it, not a cast. It takes no
    * cast time, cooldown or charge and locks nothing out, no item or rune takes it for a cast (the
-   * kit's own hooks get it), and it doesn't end a stealth. As many steps, as many of them.
-   * An expression: no cast while it holds, what it stands for having been put there by an earlier
-   * cast (the death of Shaco's clone while one is out, `buff.shacoClone`), and a cast otherwise.
+   * kit's own hooks get it), and it doesn't end a stealth. As many steps, as many of them. So too an
+   * event that is no cast of the champion's (the death of Shaco's clone, `R:death`).
    */
-  placed?: boolean | Expr;
+  placed?: boolean;
   /**
    * Seconds from a `placed` step until what it stands for happens, where not at once (the death of
    * Shaco's clone, as its time on the target ends): its hits, and the seconds a step sets for them,

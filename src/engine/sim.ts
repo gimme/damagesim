@@ -2324,16 +2324,10 @@ export class Sim {
 
   private castTimeOf(spec: AbilitySpec, variant: VariantSpec | undefined, ctx: CastCtx): number {
     // What was placed before isn't cast now.
-    if (this.isPlaced(variant, ctx)) return 0;
+    if (variant?.placed) return 0;
     const ctExpr = variant?.castTime ?? spec.castTime;
     // Its `castTime` is the spell's.
     return Math.max(0, ctExpr !== undefined ? this.evalExpr(ctExpr, { ...ctx, castTime: undefined }) : (ctx.spell.castTime ?? 0));
-  }
-
-  /** Whether a variant's step is no cast now, what it leaves having been put there before (VariantSpec.placed). */
-  private isPlaced(variant: VariantSpec | undefined, ctx: { slot: Slot; spell?: SpellData; rank?: number }): boolean {
-    const p = variant?.placed;
-    return typeof p === "boolean" || p === undefined ? !!p : !!this.evalExpr(p, { slot: ctx.slot, spell: ctx.spell, rank: ctx.rank });
   }
 
   /** Seconds the slot's last cast was held to charge (expressions' `charge`). */
@@ -2634,9 +2628,10 @@ export class Sim {
       start = castFree();
       this.processUntil(start);
     }
-    // Not a cast but the target meeting what was placed before (VariantSpec.placed), as things are
-    // now: no cooldown or charge, and only the kit's own hooks take it for a cast, as they do a P step.
-    const placed = this.isPlaced(variant, { slot, spell, rank });
+    // Not a cast but the target meeting what was placed before, or an event that is none
+    // (VariantSpec.placed): no cooldown or charge, and only the kit's own hooks take it for a cast, as
+    // they do a P step.
+    const placed = !!variant?.placed;
     const isCast = slot !== "P" && !placed;
     // A recast chain that outlived its window ends: the ability goes on its full cooldown from the first cast.
     if (isCast && spec.recastWindow !== undefined && (this.recastCount.get(slot) ?? 0) > 0) {

@@ -100,7 +100,7 @@ export function describeChampion(sim: Sim) {
         // Cast by itself in its form or state (VariantSpec.when), under its own name.
         ...(v.when !== undefined ? { inState: true } : {}),
         // Not a cast: what was placed before the combo (VariantSpec.placed).
-        ...(v.placed === true ? { placed: true } : {}),
+        ...(v.placed ? { placed: true } : {}),
         ...(v.name ? { name: v.name } : {}),
         note: v.note,
         components: v.components.map((c) => componentInfo(sim, slot, c, v.spell ?? spec.spell)),

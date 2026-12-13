@@ -525,19 +525,32 @@ test("What a pet or a tether is on the target for is the step's seconds too, and
     clone(`R{${shaco.evalExpr("R.dv.CloneLifetime", { slot: "R" }) + 5}s}`).attacks.length,
     Math.floor(shaco.evalExpr("R.dv.CloneLifetime", { slot: "R" }) * as),
   );
-  // R:dies is the clone's death beside the target, a step of its own: its explosion and the boxes it
-  // drops, which fire for the step's seconds, and no attack of the clone's. By itself it casts
-  // Hallucinate and the clone dies at once.
-  assert.deepEqual(setting("Shaco", { slot: "R", variant: "dies" }), { kind: "stays", value: 0.94, min: 0, max: 4.94, unit: "s" });
-  const dies = clone("R:dies");
-  assert.deepEqual([dies.attacks.length, dies.boxes.length, clone("R:dies{3s}").boxes.length, clone("R:dies{9s}").boxes.length], [0, 6, 18, 30]);
-  near2(dies.explosion[0], cast);
-  assert.ok(dies.boxes.every((t) => t > dies.explosion[0]));
-  near2(dies.r.timeline[0].end, cast);
-  // After an R it's that clone's death, as its seconds on the target end, and no cast: wherever the
-  // step comes in them, with Shaco kept from nothing, no cooldown waited for, nothing for Spellblade.
+  // R:death is the clone's death beside the target, a step of its own and no cast: its explosion and
+  // the boxes it drops, which fire for the step's seconds, and no attack of the clone's. By itself
+  // it comes at once: no cast time, no cooldown for it or for the R after it, nothing for Spellblade.
+  assert.deepEqual(setting("Shaco", { slot: "R", variant: "death" }), { kind: "stays", value: 0.94, min: 0, max: 4.94, unit: "s" });
+  const death = clone("R:death");
+  assert.deepEqual([death.attacks.length, death.boxes.length, clone("R:death{3s}").boxes.length, clone("R:death{9s}").boxes.length], [0, 6, 18, 30]);
+  assert.deepEqual([death.explosion[0], death.r.timeline[0].end], [0, 0]);
+  assert.ok(death.boxes.every((t) => t > 0));
+  const twice = clone("R:death R:death R");
+  assert.deepEqual(
+    [twice.explosion, twice.r.timeline.map((t) => t.start)],
+    [
+      [0, 0],
+      [0, 0, 0],
+    ],
+  );
+  assert.deepEqual(
+    twice.r.notes.filter((n) => n.startsWith("Waited")),
+    [],
+  );
+  const blades = (combo: string) => clone(combo, { items: ["Sheen"] }).r.events.filter((e) => e.label === "Spellblade" && e.raw > 60).length;
+  assert.deepEqual([blades("E AA wait{2s} R:death AA"), blades("E AA wait{2s} W AA")], [1, 2]);
+  // After an R it's that clone's death, as its seconds on the target end: wherever the step comes in
+  // them, with Shaco kept from nothing.
   const until = cast + setting("Shaco", { slot: "R" })!.value;
-  for (const combo of ["R R:dies", "R AA R:dies AA", "R AA AA R:dies"]) {
+  for (const combo of ["R R:death", "R AA R:death AA", "R AA AA R:death", "R:behind R:death"]) {
     const c = clone(combo);
     assert.deepEqual(c.attacks, alive.attacks, combo);
     near2(c.explosion[0], until);
@@ -548,20 +561,15 @@ test("What a pet or a tether is on the target for is the step's seconds too, and
       combo,
     );
   }
-  const between = clone("R AA R:dies AA").r.timeline;
-  assert.deepEqual([between[2].step, between[2].end - between[2].start], ["R:dies", 0]);
-  assert.deepEqual(clone("R AA R:dies AA").own, clone("R AA AA").own);
-  near2(clone("R{10s} R:dies{2s}").explosion[0], cast + 10);
-  assert.equal(clone("R{10s} R:dies{2s}").boxes.length, 12);
-  const blades = (combo: string) => clone(combo, { items: ["Sheen"] }).r.events.filter((e) => e.label === "Spellblade" && e.raw > 60).length;
-  assert.deepEqual([blades("R AA wait{2s} R:dies AA"), blades("E AA wait{2s} R:dies AA")], [1, 2]);
-  // Its seconds over, it dies as the step comes; and it dies once: another R:dies is a cast of its own.
-  const after = clone("R{2s} wait{3s} R:dies");
+  const between = clone("R AA R:death AA").r.timeline;
+  assert.deepEqual([between[2].step, between[2].end - between[2].start], ["R:death", 0]);
+  assert.deepEqual(clone("R AA R:death AA").own, clone("R AA AA").own);
+  near2(clone("R{10s} R:death{2s}").explosion[0], cast + 10);
+  assert.equal(clone("R{10s} R:death{2s}").boxes.length, 12);
+  // Its seconds over, it dies as the step comes.
+  const after = clone("R{2s} wait{3s} R:death");
   near2(after.explosion[0], after.r.timeline[2].start);
   assert.ok(after.explosion[0] > cast + 2 + 0.5);
-  const twice = clone("R R:dies R:dies");
-  assert.equal(twice.explosion.length, 2);
-  assert.ok(twice.r.notes.some((n) => /^Waited \d+\.\d+s for R/.test(n)));
   // The boxes fear as they're dropped, with the explosion.
   const fears = (combo: string) => {
     const sim = new Sim(data, { champion: "Shaco", level: 11, combo, target: dummy });
@@ -574,7 +582,7 @@ test("What a pet or a tether is on the target for is the step's seconds too, and
     sim.run(parseCombo(combo));
     return cc;
   };
-  assert.deepEqual([fears("R"), fears("R:dies"), fears("R R:dies")], [[], dies.explosion, [until]]);
+  assert.deepEqual([fears("R"), fears("R:death"), fears("R R:death")], [[], [0], [until]]);
   // Wolf's bites, Voidlings' and plants' attacks, the Maiden's and her walkers'.
   assert.equal(hits("Kindred", "W", "Wolf's Frenzy"), 4);
   assert.ok(hits("Kindred", "W{7s}", "Wolf's Frenzy") > 6);
