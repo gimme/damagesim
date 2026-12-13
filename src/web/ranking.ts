@@ -7,6 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchProgress } from "../engine/analysis.ts";
 import { DATA } from "./data.ts";
 import type { FromWorker, RankJob, RankResult, ToWorker } from "./ranking-runner.ts";
+// The worker's script: a file of its own, which each build of the site names anew.
+import workerUrl from "./ranking.worker.ts?worker&url";
 
 export type { ItemRanking, RankJob, RankResult, SetRanking } from "./ranking-runner.ts";
 
@@ -21,18 +23,53 @@ let opened = 0;
 
 function connect(): Worker {
   if (worker) return worker;
-  worker = new Worker(new URL("./ranking.worker.ts", import.meta.url), { type: "module" });
+  const started = (worker = new Worker(workerUrl, { type: "module" }));
   // The game data first: the worker has none of its own.
-  worker.postMessage(DATA);
-  worker.onmessage = (e: MessageEvent<FromWorker>) => lanes.get(e.data.lane)?.receive(e.data);
-  // A worker that fails to load fails every lane's job; the next job starts another.
-  worker.onerror = (e) => {
+  started.postMessage(DATA);
+  started.onmessage = (e: MessageEvent<FromWorker>) => lanes.get(e.data.lane)?.receive(e.data);
+  // A worker that fails, with an error of its own or its script not loaded (an error without a
+  // message), fails every lane's job, those sent since too; the next job starts another.
+  started.onerror = async (e) => {
     e.preventDefault();
-    worker?.terminate();
+    started.terminate();
+    const error = e.message || (await unloaded());
     worker = null;
-    for (const [lane, l] of lanes) l.receive({ lane, id: l.id(), error: e.message || "The ranking worker failed to start." });
+    for (const [lane, l] of lanes) l.receive({ lane, id: l.id(), error });
   };
-  return worker;
+  return started;
+}
+
+/**
+ * What to say of a worker whose script didn't load. Where the site no longer has the script, the
+ * site has been built since the page was: a page the browser brings back from its cache (its tabs
+ * restored as it starts, a closed tab reopened, Back) is the old build's, its script with it, and
+ * asks the site for the worker's script alone, which the new build has under another name. The page
+ * then reloads, as the site has it now and with the builds in its address, and nothing is said.
+ */
+async function unloaded(): Promise<string> {
+  let status: number | null = null;
+  try {
+    status = (await fetch(workerUrl, { method: "HEAD", cache: "no-store" })).status;
+  } catch {
+    // The site isn't reached.
+  }
+  if (status === 404 && firstReload()) {
+    location.reload();
+    return new Promise(() => {});
+  }
+  return `Item value couldn't load. ${status == null ? "Check your connection, then reload" : "Reload"} the page.`;
+}
+
+/** Whether the page hasn't reloaded for this worker's script before, in this tab: a reload that brings the same page back isn't followed by another. */
+function firstReload(): boolean {
+  try {
+    if (sessionStorage.getItem("damagesim.reloaded") === workerUrl) return false;
+    sessionStorage.setItem("damagesim.reloaded", workerUrl);
+    return true;
+  } catch {
+    // Nowhere to remember it: no reload, which could be one of many.
+    return false;
+  }
 }
 
 export interface RankHandlers<J extends RankJob> {

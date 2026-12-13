@@ -168,16 +168,18 @@ export interface UI {
   drag(from: Locator, to: Locator | { x: number; y: number }, held?: () => Promise<void>): Promise<void>;
 }
 
-export const test = base.extend<{ ui: UI; itemValue: boolean }>({
+export const test = base.extend<{ ui: UI; itemValue: boolean; consoleHas: RegExp[] }>({
   // Whether each step waits for Item value to rank the build as it then is: ~120 simulations, a
   // quarter of a second after each change. Only what checks the ranking needs it.
   itemValue: [false, { option: true }],
-  ui: async ({ page, context, baseURL, itemValue }, use) => {
+  // What the test has the browser say on the console (a request it fails); anything else is still the UI's.
+  consoleHas: [[], { option: true }],
+  ui: async ({ page, context, baseURL, itemValue, consoleHas }, use) => {
     // What reaches the console, by the step it came in.
     const messages: string[] = [];
     let at = "load";
     page.on("console", (m) => {
-      if (!GREETINGS.some((g) => g.test(m.text()))) messages.push(`${at}: ${m.type()}: ${m.text()}`);
+      if (![...GREETINGS, ...consoleHas].some((g) => g.test(m.text()))) messages.push(`${at}: ${m.type()}: ${m.text()}`);
     });
     page.on("pageerror", (e) => messages.push(`${at}: pageerror: ${e.message}`));
     const app = new URL(baseURL!).origin;
