@@ -1008,3 +1008,41 @@ test("Energize: a key once the build has an Energized item, adding the step that
     () => expect(ui.page.getByRole("checkbox", { name: "Energized at start" })).not.toBeChecked(),
   );
 });
+
+test("Unseen: a key once the build has Umbral Glaive, adding the step that gives the next attack its bonus damage; unseen at the start a parameter", async ({
+  ui,
+}) => {
+  const { step } = ui;
+  const { chips, key, steps } = parts(ui);
+  let total = 0;
+  await step(
+    "Jinx with no Umbral Glaive: no Unseen key",
+    () => ui.open({ champion: "Jinx", items: [3031, null, null, null, null, null], combo: "AA AA" }),
+    () => expect(key("Unseen")).toHaveCount(0),
+  );
+  await step(
+    "with Umbral Glaive: the key, with what it does",
+    () => ui.open({ champion: "Jinx", items: [3179, null, null, null, null, null], combo: "AA AA" }),
+    async () => {
+      await expect(key("Unseen")).toHaveAttribute("title", "Unseen: you've been out of sight, so the next attack has Umbral Glaive's bonus damage");
+      total = await ui.total();
+    },
+  );
+  await step(
+    "the key adds unseen at the end, for no attack; dragged to the front, the first attack has the bonus damage",
+    async () => {
+      await key("Unseen").click();
+      expect(await ui.total()).toBe(total);
+      await ui.drag(chips.nth(2), chips.nth(0));
+    },
+    async () => {
+      expect(await steps()).toEqual(["unseen", "AA", "AA"]);
+      expect(await ui.total()).toBeGreaterThan(total);
+    },
+  );
+  await step(
+    "the parameters: Umbral Glaive: start unseen, a checkbox, off",
+    () => ui.page.locator("summary", { hasText: "parameters" }).click(),
+    () => expect(ui.page.getByRole("checkbox", { name: "Umbral Glaive: start unseen" })).not.toBeChecked(),
+  );
+});

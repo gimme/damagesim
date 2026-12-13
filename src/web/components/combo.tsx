@@ -20,7 +20,7 @@ import {
   type CritMode,
 } from "../../engine/combo.ts";
 import { findItem } from "../../engine/gamedata.ts";
-import { ENERGIZED_ITEMS } from "../../engine/items.ts";
+import { ENERGIZED_ITEMS, UNSEEN_ITEMS } from "../../engine/items.ts";
 import { getKit } from "../../kits/index.ts";
 import type { Slot } from "../../engine/effects.ts";
 
@@ -292,6 +292,8 @@ export function ComboBuilder({
   const actives = (sim?.effects ?? []).filter((e) => e.active && e.source === "item");
   // Energize steps show the build's first Energized item, and are offered with one.
   const energizer = sim?.items.find((i) => ENERGIZED_ITEMS.includes(i.id));
+  // Unseen steps likewise, with the item whose effect waits on having been unseen (Umbral Glaive).
+  const stalker = sim?.items.find((i) => UNSEEN_ITEMS.includes(i.id));
   const hasP = hasPassiveStep(kit);
   // Crits aren't a setting: the buttons mark the steps that can crit (AA!, Q?), and show how they're
   // marked, none pressed when they differ; with no such step there are no buttons. New steps follow.
@@ -343,6 +345,7 @@ export function ComboBuilder({
     if (st.type === "attack") return icon("AA", "Basic attack", "xs");
     if (st.type === "summoner") return icon("summoner:ignite", "Ignite", "xs");
     if (st.type === "energize") return energizer && icon(`item:${energizer.id}`, "Energize", "xs");
+    if (st.type === "unseen") return stalker && icon(`item:${stalker.id}`, "Unseen", "xs");
     const it = stepItem(st);
     return it && icon(`item:${it.id}`, it.name, "xs");
   };
@@ -390,6 +393,17 @@ export function ComboBuilder({
             title: "Energize: the next attack (or Voltaic's Galvanize) fires your Energized items",
             icon: icon(`item:${energizer.id}`, "Energize", "sm"),
             text: "Energize",
+          },
+        ]
+      : []),
+    ...(stalker
+      ? [
+          {
+            key: "unseen",
+            step: { type: "unseen" } as ComboStep,
+            title: `Unseen: you've been out of sight, so the next attack has ${stalker.name}'s bonus damage`,
+            icon: icon(`item:${stalker.id}`, "Unseen", "sm"),
+            text: "Unseen",
           },
         ]
       : []),

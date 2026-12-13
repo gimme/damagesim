@@ -41,6 +41,8 @@ export type ComboStep =
   | { type: "summoner"; spell: "ignite" }
   /** You're Energized: the next attack (or Voltaic's Galvanize) fires your Energized items. */
   | { type: "energize" }
+  /** You've been out of the enemies' sight: the next attack has what waits on that (Umbral Glaive's Nightstalker). */
+  | { type: "unseen" }
   | {
       type: "wait";
       /** Default 1. */
@@ -82,6 +84,7 @@ const SLOTS = new Set(["P", "Q", "W", "E", "R"]);
  *   Q!  Q?             a cast whose hits that can crit all crit, or none do
  *   ignite             Ignite
  *   energize           you're Energized: the next attack fires your Energized items
+ *   unseen             you've been out of sight: the next attack has Umbral Glaive's bonus damage
  *   item:3152  item:rocketbelt   item active by id or name
  *   wait  wait{1.5s}   wait 1 second, or that many
  */
@@ -118,6 +121,10 @@ export function parseCombo(src: string): ComboStep[] {
     }
     if (/^energi[sz]ed?$/i.test(tok)) {
       steps.push({ type: "energize" });
+      continue;
+    }
+    if (/^unseen$/i.test(tok)) {
+      steps.push({ type: "unseen" });
       continue;
     }
     if ((m = /^item:(.+)$/i.exec(tok))) {
@@ -185,6 +192,8 @@ export function formatCombo(steps: ComboStep[]): string {
           return "ignite";
         case "energize":
           return "energize";
+        case "unseen":
+          return "unseen";
         case "wait":
           return s.seconds === undefined ? "wait" : `wait{${s.seconds}s}`;
       }

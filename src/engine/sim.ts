@@ -35,7 +35,7 @@ import {
   type CritMode,
 } from "./combo.ts";
 import { getKit } from "../kits/index.ts";
-import { createItemEffect, energize, ENERGIZED_ITEMS, groupRivals, itemGroups } from "./items.ts";
+import { createItemEffect, energize, ENERGIZED_ITEMS, goUnseen, groupRivals, itemGroups, UNSEEN_ITEMS } from "./items.ts";
 import { bonusSkillPoints, createRuneEffects } from "./runes.ts";
 import { runePageProblems } from "./rune-page.ts";
 import { createSummonerEffect } from "./summoners.ts";
@@ -2437,6 +2437,7 @@ export class Sim {
       return this.abilityRank(step.slot) <= 0 ? `${step.slot} is not learned at level ${this.level} (rank 0)` : null;
     }
     if (step.type === "energize") return this.items.some((i) => ENERGIZED_ITEMS.includes(i.id)) ? null : "energize: no Energized item in the build";
+    if (step.type === "unseen") return this.items.some((i) => UNSEEN_ITEMS.includes(i.id)) ? null : "unseen: no Umbral Glaive in the build";
     if (step.type !== "item") return null;
     let item: ItemData;
     try {
@@ -3057,6 +3058,14 @@ export class Sim {
           this.processUntil(at);
           energize(this);
           timeline.push({ step: "energize", start: at, end: at });
+          break;
+        }
+        case "unseen": {
+          // As the next action could start: an attack launched before it has nothing of it.
+          const at = Math.max(this.time, this.freeAt);
+          this.processUntil(at);
+          goUnseen(this);
+          timeline.push({ step: "unseen", start: at, end: at });
           break;
         }
         case "item": {

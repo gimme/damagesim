@@ -37,10 +37,11 @@ Combo steps (array form):
   { "type": "attack", "count": 3, "crit": true }       // "variant": "4th", "number": 2: see AA:4th and AA{2} below
   { "type": "summoner", "spell": "ignite" }
   { "type": "energize" }                                // you're Energized: the next attack fires your Energized items
+  { "type": "unseen" }                                  // you've been out of sight: the next attack has Umbral Glaive's bonus damage
   { "type": "item", "item": "Hextech Rocketbelt" }
   { "type": "wait", "seconds": 1.5 }
 
-Combo shorthand: "Q W E R P AA AA*3 3AA AA! AA? Q! Q? Q:variant AA:variant Q{out:1,back:0} E{0.5s} R{3} AA{2} ignite energize item:rocketbelt wait wait{1.5s}"
+Combo shorthand: "Q W E R P AA AA*3 3AA AA! AA? Q! Q? Q:variant AA:variant Q{out:1,back:0} E{0.5s} R{3} AA{2} ignite energize unseen item:rocketbelt wait wait{1.5s}"
   (crits deal their expected value; ! crits every hit of the step that can crit, ? none, follow-up attacks included)
   E{0.5s}: how long a cast lasts where the player chooses it: a channel ended early (Smolder E,
   Katarina R), a toggle left on (Karthus E), or a charge held (Sion Q{1s}, Varus Q{0s}); or how long
@@ -57,6 +58,8 @@ Combo shorthand: "Q W E R P AA AA*3 3AA AA! AA? Q! Q? Q:variant AA:variant Q{out
   its 4 pellets.
   energize: makes you Energized, so the next attack (or Voltaic's Galvanize) fires your Energized
   items; the game's Energize charges, mostly from moving, aren't simulated.
+  unseen: you've been out of the enemies' sight, so the next attack has Umbral Glaive's bonus true
+  damage; whether they see you isn't simulated (umbral.unseen, 0/1, default 0: unseen as the combo starts).
   A number past what the cast allows runs as the nearest it does, with a warning.
 
 Common options: self.hpPercent (your HP in %, for Last Stand etc.), gameTime (minutes; Gathering Storm,

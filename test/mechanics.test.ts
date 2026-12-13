@@ -60,6 +60,37 @@ test("Energized: the first attack is (or with energized.ready off, none), and th
   assert.equal(formatCombo(parseCombo("AA energized Q")), "AA energize Q");
 });
 
+test("Umbral Glaive's Nightstalker: on no attack unless unseen, the first with umbral.unseen, and the next after each unseen step; in Item value's ranking too, by the combo's step", () => {
+  const procs = (combo: string, options: Record<string, number> = {}) => {
+    const r = simulate(data, { champion: "Jinx", level: 11, items: ["Umbral Glaive"], options, combo, target: dummy });
+    const attacks = bySource(r, "AA").map((e) => e.castId);
+    return r.events.filter((e) => e.label === "Nightstalker").map((e) => attacks.indexOf(e.castId));
+  };
+  assert.deepEqual(procs("AA*3"), []);
+  assert.deepEqual(procs("AA*3", { "umbral.unseen": 1 }), [0]);
+  assert.deepEqual(procs("AA unseen AA AA unseen unseen AA"), [1, 3]);
+  // An attack launched before the step has nothing of it: a ranged one in flight as it's taken.
+  assert.deepEqual(procs("AA unseen"), []);
+  // Without the item the step does nothing, with a warning.
+  const none = simulate(data, { champion: "Jinx", level: 11, items: ["Kraken Slayer"], combo: "unseen AA", target: dummy });
+  assert.ok(none.warnings.some((w) => w.includes("no Umbral Glaive")));
+  assert.equal(formatCombo(parseCombo("AA Unseen Q")), "AA unseen Q");
+  // The item ranked for a build without it has the step's attack: its gain is more by the bonus damage.
+  const gain = (combo: string) => {
+    const r = rankItems(
+      data,
+      { champion: "Jinx", level: 11, items: ["Kraken Slayer"], combo, target: dummy },
+      { candidates: ["Umbral Glaive"], actives: false },
+    );
+    return r.items[0].gain;
+  };
+  const bonus = simulate(data, { champion: "Jinx", level: 11, items: ["Kraken Slayer", "Umbral Glaive"], combo: "unseen AA", target: dummy }).events.find(
+    (e) => e.label === "Nightstalker",
+  )!;
+  assert.ok(bonus.final! > 0);
+  assert.ok(Math.abs(gain("unseen AA") - gain("AA") - bonus.final!) < 1e-6);
+});
+
 test("Galvanize after an energize step: the next champion-ability damage fires the Energized items, a hit landing after the step too", () => {
   const firmament = (combo: string) => {
     const r = simulate(data, { champion: "Talon", level: 18, items: ["Voltaic Cyclosword"], options: { "energized.ready": 0 }, combo, target: dummy });

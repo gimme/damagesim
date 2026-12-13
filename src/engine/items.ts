@@ -193,6 +193,16 @@ function fireEnergized(sim: Sim): DamageRequest[] {
   return [...hits.filter((r) => r.beforeAttack), ...hits.filter((r) => !r.beforeAttack)];
 }
 
+/** The items with an effect that's ready once you've been unseen (the combo's `unseen` step). */
+export const UNSEEN_ITEMS = [3179];
+/** 1 from when you've been unseen until the attack that uses it. */
+const UNSEEN_KEY = "unseen";
+
+/** You've been out of the enemies' sight (the combo's unseen step). */
+export function goUnseen(sim: Sim) {
+  sim.setCounter(UNSEEN_KEY, 1);
+}
+
 /** An attack's Energized hits: Firmament before its damage, the rest first of its on-hits. */
 function energizeAttack(sim: Sim, atk: AttackInfo) {
   for (const r of fireEnergized(sim)) atk.extra.push(r.beforeAttack ? r : { ...r, firstOnHit: true });
@@ -553,14 +563,42 @@ const ITEMS: Record<number, Factory> = {
       },
     });
   },
+  // Nightstalker is ready once you've been out of the enemies' sight: as the combo starts (an option,
+  // off: a fight mostly starts in sight), and after each `unseen` step. Like an Energized attack, it's
+  // the attack launched while it's ready, or an ability's that applies on-hit as it hits.
   3179: (item) => {
-    let used = false;
+    /** Attacks launched with it ready, until they hit. */
+    const empowered = new Set<number>();
     return effect(item, {
       description: "After being unseen briefly, the next attack against a champion deals bonus true damage.",
-      options: [{ key: "umbral.unseen", label: "Umbral Glaive: start unseen", default: 0, min: 0, max: 1, step: 1 }],
+      limitations: [
+        "Whether the enemies see you isn't simulated: an unseen step in the combo says you've been out of their sight, the option that you are as it starts.",
+      ],
+      options: [
+        {
+          key: "umbral.unseen",
+          label: "Umbral Glaive: start unseen",
+          default: 0,
+          min: 0,
+          max: 1,
+          step: 1,
+          description: "The combo's first attack deals Umbral Glaive's bonus true damage. An unseen step in the combo readies it again.",
+        },
+      ],
+      onStart(sim) {
+        sim.setCounter(UNSEEN_KEY, sim.opt["umbral.unseen"] ? 1 : 0);
+      },
+      onLaunch(sim, launch) {
+        if (launch.fromAbility || !sim.counter(UNSEEN_KEY)) return;
+        empowered.add(launch.castId);
+        sim.setCounter(UNSEEN_KEY, 0);
+      },
       onAttack(sim, atk) {
-        if (used || atk.phantom || !sim.opt["umbral.unseen"]) return;
-        used = true;
+        if (atk.phantom) return;
+        if (!empowered.delete(atk.castId)) {
+          if (!atk.fromAbility || !sim.counter(UNSEEN_KEY)) return;
+          sim.setCounter(UNSEEN_KEY, 0);
+        }
         atk.extra.push(hit(item, "Nightstalker", "true", calc(sim, item, "ProcDamage"), { onHit: true }));
       },
     });

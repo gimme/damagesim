@@ -185,7 +185,7 @@ function withActive(
  */
 function keepsBeside(r: SimResult, cast: string): boolean {
   const waits = (t?: { step: string }) => !!t && /^wait\b/.test(t.step);
-  const taken = r.timeline.filter((t) => t.step !== "energize");
+  const taken = r.timeline.filter((t) => t.step !== "energize" && t.step !== "unseen");
   const k = taken.findIndex((t) => t.step === cast);
   if (k < 0 || !waits(taken[k - 1])) return false;
   const next = taken[k + 1];
