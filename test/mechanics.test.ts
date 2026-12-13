@@ -2397,4 +2397,14 @@ test("Gangplank: Spellblade is used up on the keg and dealt with its explosion a
   // With Sheen the dummy shows 355, then 380 (355.5 here).
   const sheen = gangplank("Q:barrel", ["Sheen"]);
   assert.ok(Math.abs(sheen.totalDamage - 380) < 0.5);
+  // It lands before the keg's own damage, so with Cut Down where that takes the target under its 60%: 991 for a crit on the keg
+  // Parrrley lands on with Essence Reaver and Voltaic Cyclosword, 990 for a chained keg with Bastionbreaker too.
+  const crit = gangplank("Q:barrel!", ["Essence Reaver", "Voltaic Cyclosword"]);
+  const labels = crit.events.map((e) => e.label);
+  assert.ok(labels.indexOf("Spellblade (Powder Keg)") < labels.indexOf("Powder Keg"));
+  assert.ok(crit.events.find((e) => e.label === "Spellblade (Powder Keg)")!.amps.some((a) => a.source === "Cut Down"));
+  assert.ok(crit.events.find((e) => e.label === "Powder Keg")!.targetHpAfter! < 1700 * 0.6);
+  assert.equal(Math.round(crit.totalDamage), 991);
+  assert.equal(Math.round(gangplank("Q:chain?", ["Bastionbreaker", "Essence Reaver", "Voltaic Cyclosword"]).totalDamage), 990);
+  // Not reproduced: the same two with a crit through a chain, 1077 and 1448 on the dummy (1049 and 1424 here).
 });
