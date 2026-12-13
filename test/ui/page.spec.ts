@@ -1,6 +1,7 @@
 // Around the cards: the page's address (the champion in the path, the rest as codes in the hash,
 // the reset page's the path alone), the demo at the site's root, a link entered on the page, Back
-// and Forward, a link that isn't a page's, another champion's page, Reset, dark mode.
+// and Forward, a link that isn't a page's, another champion's page, Reset, dark mode, the link to
+// the source on GitHub.
 
 import { RESET_STATE } from "../../src/web/state.ts";
 import { test, expect, addressOf, type UI } from "./ui.ts";
@@ -405,4 +406,22 @@ test.describe("with the system in dark mode", () => {
       },
     );
   });
+});
+
+test("GitHub's mark at the top bar's end links to the source, on a page and on a link that isn't one's", async ({ ui }) => {
+  const { page, step } = ui;
+  const mark = page.getByRole("link", { name: "damagesim on GitHub" });
+  /** The mark is the last in the top bar, on the title's line. */
+  const last = async () => {
+    await expect(mark).toHaveAttribute("href", "https://github.com/gimme/damagesim");
+    const [bar, title, m] = [
+      (await page.locator(".topbar").boundingBox())!,
+      (await page.getByRole("heading", { level: 1 }).boundingBox())!,
+      (await mark.boundingBox())!,
+    ];
+    expect(Math.abs(bar.x + bar.width - (m.x + m.width))).toBeLessThan(1);
+    expect(Math.abs(title.y + title.height / 2 - (m.y + m.height / 2))).toBeLessThan(4);
+  };
+  await step("load: after the theme's key", () => ui.open(), last);
+  await step("a link that can't be read: there too", () => reload(ui, "/zed/#notastate!!"), last);
 });

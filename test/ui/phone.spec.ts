@@ -1,7 +1,8 @@
-// A phone: one column that fits the screen, the shards inside their column, Item value's phone layout
-// and its tapped cards, a row's item bought or excluded from its card and a set's excluded from its
-// own, a finger held on an item for its card, an item dragged out of the slots by a finger to sell
-// it, and a step dragged by one; the compared builds' rows and columns, which a finger scrolls by.
+// A phone: one column that fits the screen, the top bar's end on the title's line, the shards inside
+// their column, Item value's phone layout and its tapped cards, a row's item bought or excluded from
+// its card and a set's excluded from its own, a finger held on an item for its card, an item dragged
+// out of the slots by a finger to sell it, and a step dragged by one; the compared builds' rows and
+// columns, which a finger scrolls by.
 
 import type { Locator } from "@playwright/test";
 import { test, expect, pageAddressOf, type UI } from "./ui.ts";
@@ -51,6 +52,31 @@ test("phone width", async ({ ui }) => {
     expect(layout).toEqual({ scroll: 0, columns: 1, outside: [] });
   };
   await step("load: one column, nothing past the screen's edge", () => ui.open(), fits);
+  await step(
+    "the top bar: Reset, the theme and GitHub's mark on the title's line, at its end, the tabs under them",
+    async () => {},
+    async () => {
+      const box = async (l: Locator) => (await l.boundingBox())!;
+      const [bar, title, tabs] = [
+        await box(page.locator(".topbar")),
+        await box(page.getByRole("heading", { level: 1 })),
+        await box(page.getByRole("group", { name: "Builds" })),
+      ];
+      let right = title.x + title.width;
+      for (const l of [
+        page.getByRole("button", { name: "Reset" }),
+        page.getByRole("button", { name: "Toggle dark mode" }),
+        page.getByRole("link", { name: "damagesim on GitHub" }),
+      ]) {
+        const b = await box(l);
+        expect(Math.abs(b.y + b.height / 2 - (title.y + title.height / 2))).toBeLessThan(4);
+        expect(b.y + b.height).toBeLessThanOrEqual(tabs.y);
+        expect(b.x).toBeGreaterThan(right);
+        right = b.x + b.width;
+      }
+      expect(Math.abs(right - (bar.x + bar.width))).toBeLessThan(1);
+    },
+  );
   await step(
     "Runes: the shards inside the secondary tree's column",
     async () => {},

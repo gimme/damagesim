@@ -72,14 +72,29 @@ export function App() {
   return initial ? <Main initial={initial} theme={theme} /> : <BadLink />;
 }
 
-/** The title, a link to the app's first page, and the patch. */
+/** The title, a link to the app's first page, and the patch: its number alone where the top bar is short of room. */
 const Title = () => (
   <>
     <h1>
       <a href={BASE}>damagesim</a>
     </h1>
-    <span className="badge">patch {DATA.meta.patch}</span>
+    <span className="badge">
+      <span className="word">patch </span>
+      {DATA.meta.patch}
+    </span>
   </>
+);
+
+/** The repository: the source, and where an issue with it is reported. */
+const REPO = "https://github.com/gimme/damagesim";
+
+/** The top bar's last, at its end: GitHub's mark, a link to the repository. */
+const RepoLink = () => (
+  <a className="repo-link" href={REPO} aria-label="damagesim on GitHub" title="damagesim on GitHub">
+    <svg viewBox="0 0 16 16" aria-hidden>
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+    </svg>
+  </a>
 );
 
 /** For an address that isn't a page's: it stays in the address bar, to be looked at; the title leads home. */
@@ -88,6 +103,9 @@ function BadLink() {
     <div className="app">
       <header className="topbar">
         <Title />
+        <span className="topbar-end">
+          <RepoLink />
+        </span>
       </header>
       <div className="notice warn bad-link" role="alert">
         <span className="ico">!</span>
@@ -178,17 +196,19 @@ function Main({ initial, theme }: { initial: { state: UIState; page: Page }; the
       <header className="topbar">
         <Title />
         <BuildTabs tabs={tabs} />
-        <span className="spacer" />
-        <button
-          className="btn small"
-          title={`Reset ${DATA.champions[state.champion].name}: a fresh page, one build with no items, runes or combo (Back undoes it)`}
-          onClick={tabs.reset}
-        >
-          Reset
-        </button>
-        <button className="btn small" onClick={theme.toggle} aria-label="Toggle dark mode">
-          {theme.dark ? "☀" : "☾"}
-        </button>
+        <span className="topbar-end">
+          <button
+            className="btn small"
+            title={`Reset ${DATA.champions[state.champion].name}: a fresh page, one build with no items, runes or combo (Back undoes it)`}
+            onClick={tabs.reset}
+          >
+            Reset
+          </button>
+          <button className="btn small" onClick={theme.toggle} aria-label="Toggle dark mode">
+            {theme.dark ? "☀" : "☾"}
+          </button>
+          <RepoLink />
+        </span>
       </header>
       <div className="layout">
         <div>
