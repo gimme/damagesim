@@ -27,6 +27,23 @@ test("Press the Attack: proc on the 3rd attack, +8% to later damage but not the 
   assert.ok(attacks[3].amps.some((a) => a.source === "Press the Attack" && Math.abs(a.value - 0.08) < 1e-6));
 });
 
+test("Hubris: no AD until its buff is on, then with 10 statues unless said", () => {
+  const ad = (options?: Record<string, number>) =>
+    simulate(data, { champion: "Zed", level: 11, items: ["Hubris"], options, combo: "AA", target: dummy }).stats.ad;
+  const [off, on, none, ten, twenty] = [
+    ad(),
+    ad({ "hubris.active": 1 }),
+    ad({ "hubris.active": 1, "hubris.stacks": 0 }),
+    ad({ "hubris.active": 1, "hubris.stacks": 10 }),
+    ad({ "hubris.active": 1, "hubris.stacks": 20 }),
+  ];
+  assert.equal(ad({ "hubris.stacks": 20 }), off);
+  assert.ok(none > off);
+  near2(on, ten);
+  near2(twenty - ten, ten - none);
+  assert.ok(ten > none);
+});
+
 test("Lethal Tempo: bolt only once 6 stacks are built", () => {
   const r = simulate(data, { champion: "Jinx", level: 11, runes: ["Lethal Tempo"], combo: "AA*8", target: dummy });
   assert.equal(bySource(r, "rune:8008").length, 2); // attacks 7 and 8

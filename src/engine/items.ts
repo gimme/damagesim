@@ -1468,7 +1468,7 @@ const ITEMS: Record<number, Factory> = {
       description: `After a takedown: +${Math.round(gain("BaseADBonus"))} AD plus ${Math.round(gain("ADPerStatue"))} per statue for ${dv(item, "BuffDuration")}s.`,
       options: [
         { key: "hubris.active", label: "Hubris buff active", default: 0, min: 0, max: 1, step: 1 },
-        { key: "hubris.stacks", label: "Hubris statues", default: 0, min: 0, max: 50 },
+        { key: "hubris.stacks", label: "Hubris statues", default: 10, min: 0, max: 50 },
       ],
       stats(ctx) {
         if (!ctx.opt["hubris.active"]) return;
