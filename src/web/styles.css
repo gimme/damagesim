@@ -2285,9 +2285,6 @@ table.data th.r {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.stats h3 .note {
-  margin-left: auto;
-}
 /* The champion's twelve tiles, in full rows whatever the width; the target's three down beside them,
    a row of the champion's each (the rows as tall on both sides), or along under them. */
 .stat-tiles,

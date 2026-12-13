@@ -174,7 +174,7 @@ export function Stats({ r }: { r: SimResult }) {
       <section className="stats-own" aria-label="Your stats">
         <h3>
           <ChampIcon id={r.champion.id} size="sm" />
-          {r.champion.name} <span className="muted">level {r.champion.level}</span> <span className="muted clip note">as the combo starts</span>
+          {r.champion.name} <span className="muted">level {r.champion.level}</span>
         </h3>
         <dl className="stat-tiles">
           {tiles(r.stats).map((tile) => (
