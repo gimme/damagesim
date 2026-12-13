@@ -276,14 +276,12 @@ export interface AttackHit {
   variant?: string;
   /** The number a basic attack takes, where its step sets it (kit.attack.variableCount); else the default. */
   count?: number;
-  /** An ability's hit that counts as a ranged champion's (ComponentSpec.ranged). */
-  ranged?: boolean;
 }
 
 /**
- * What a hit passes on to what it sets off as it lands, the on-hit effects it applies and the procs
- * of its damage: its own percent penetration (DamageRequest.penPercent), which each takes of the
- * resist its type goes by, and counting as a ranged champion's (DamageRequest.ranged).
+ * What a hit passes on to what its damage sets off as it lands: its own percent penetration
+ * (DamageRequest.penPercent), which each takes of the resist its type goes by, and counting as a
+ * ranged champion's (DamageRequest.ranged).
  */
 interface HitShare {
   armorPen: number;
@@ -1143,8 +1141,9 @@ export class Sim {
   /**
    * Whether what's dealt now goes by the ranged values of items and runes: the champion is ranged, or
    * the hit being dealt is a melee champion's that counts as a ranged one's (ComponentSpec.ranged:
-   * Gangplank's Parrrley), which holds for the on-hit effects it applies and what it sets off as it
-   * lands. What an effect is from the start (a stat, its description) goes by the champion alone.
+   * Gangplank's Parrrley), which holds for what its damage sets off as it lands, not for the on-hit
+   * effects it applies after it. What an effect is from the start (a stat, its description) goes by
+   * the champion alone.
    */
   countsRanged(): boolean {
     return this.hit.ranged || this.champ.attackType === "ranged";
@@ -1312,6 +1311,7 @@ export class Sim {
       amps: [],
       ...(req.note ? { note: req.note } : {}),
       ...(req.markSource ? { fromMark: req.markSource } : {}),
+      ...(req.healthAt !== undefined ? { healthAt: req.healthAt } : {}),
       ...(this.action !== undefined ? { action: this.action } : {}),
     };
 
@@ -1751,7 +1751,6 @@ export class Sim {
         label: comp.label,
         sourceLabel: ctx.sourceLabel,
         fromAbility: ctx.slot,
-        ...(comp.ranged ? { ranged: true } : {}),
       });
       return;
     }
@@ -1788,7 +1787,6 @@ export class Sim {
         sourceLabel: ctx.sourceLabel,
         fromAbility: ctx.slot,
         onHitOnly: true,
-        ...(comp.ranged ? { ranged: true } : {}),
       });
     }
   }
@@ -1916,9 +1914,7 @@ export class Sim {
 
   /** Resolve a basic attack (or an attack-like ability hit) landing on the target: launched now,
    *  unless launchAttack launched it. */
-  performAttackHit(o: AttackHit): void {
-    // A hit that counts as a ranged champion's: so do the on-hit effects it applies, as they're worked out and as they land.
-    if (o.ranged && !this.hit.ranged) return this.sharing({ ...this.hit, ranged: true }, () => this.performAttackHit(o));
+  performAttackHit(o: AttackHit) {
     const off = !o.fromAbility && this.offTarget(o.variant);
     const effects = this.attackEffects(!!o.fromAbility, off);
     const hitId = o.hitId ?? this.newHitId();
@@ -3198,6 +3194,7 @@ function componentFlags(comp: ComponentSpec, slot: Slot): Partial<DamageFlags> {
     slot,
     ability: !comp.noProc && !comp.proc && !comp.execute,
     proc: !!comp.proc,
+    ...(comp.basic ? { basic: true } : {}),
     aoe: !!comp.aoe,
     dot: !!comp.dot,
     pet: !!comp.pet,

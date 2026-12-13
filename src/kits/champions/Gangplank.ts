@@ -1,5 +1,4 @@
 import type { DamageRequest } from "../../engine/effects.ts";
-import { energize, isEnergized } from "../../engine/items.ts";
 import type { ChampionKit, ComponentSpec } from "../../engine/kit-types.ts";
 import type { Sim } from "../../engine/sim.ts";
 
@@ -23,8 +22,9 @@ function setOffKeg(sim: Sim, by: "Q" | "AA", chained: boolean, castId: number, d
   const blade = sim.useSpellblade();
   // Wiki: every time a keg explodes, Trial by Fire's cooldown resets.
   sim.startCooldown("trialByFire", 0);
-  // Parrrley is a ranged hit, and so is the explosion of the keg it lands on. A chained keg's isn't,
-  // nor one an attack set off (in the practice tool, 16.24).
+  // The explosion of the keg Parrrley lands on is a ranged hit, as the shot is. A chained keg's isn't,
+  // nor one an attack set off (in the practice tool, 16.24: 474 or 519 of a 1700 health, 65 armor
+  // dummy with Voltaic Cyclosword and Cut Down).
   const explode = () => explosion(sim, castId, damage, crit, blade, by === "Q" && !chained);
   if (chained) sim.schedule(CHAIN_DELAY, explode);
   else explode();
@@ -35,13 +35,11 @@ function setOffKeg(sim: Sim, by: "Q" | "AA", chained: boolean, castId: number, d
  * E.dv.BarrelArmorPenetration% armor, and the Spellblade hit used up on the keg, as physical damage
  * (wiki: Lich Bane's too). Neither the bonus nor Spellblade crits (wiki).
  *
- * In the practice tool (16.24), with chained kegs: what the explosion sets off as it lands ignores the
- * armor too (Voltaic Cyclosword's Firmament: 519 of a 1700 health, 65 armor dummy with Cut Down, where
- * it would be 495 without), and Cut Down amplifies the bonus of an explosion that takes the target
- * under its threshold, so the bonus lands first. With Stormrazor as well the total (1816 of 2000
- * health) is one Bolt more than Galvanize firing once gives, to the point: read here as each of the
- * two parts firing it while you're Energized, Firmament landing once. That's from the total alone,
- * the two Bolts weren't looked for on screen.
+ * In the practice tool (16.24): what the explosion sets off as it lands ignores the armor too (Voltaic
+ * Cyclosword's Firmament), and Cut Down amplifies the bonus of an explosion that takes the target
+ * under its threshold, so the bonus lands first. The explosion is basic damage, as the hit that set
+ * it off: Hexoptics C44 amplifies both parts, a chained keg's too (1097 of a 2000 health dummy with
+ * the crit items, from as far as Parrrley reaches; 1816 with Voltaic Cyclosword and its Firmament).
  */
 function explosion(sim: Sim, castId: number, damage: number, crit: boolean, blade: DamageRequest | undefined, ranged: boolean) {
   const pen = eValue(sim, "dv.BarrelArmorPenetration / 100");
@@ -55,14 +53,12 @@ function explosion(sim: Sim, castId: number, damage: number, crit: boolean, blad
       type: "physical",
       amount,
       ...share,
-      flags: { kind: "ability", slot: "E", ability: true, aoe: true, crit: crits },
+      flags: { kind: "ability", slot: "E", ability: true, aoe: true, basic: true, crit: crits },
     });
-  const wasEnergized = isEnergized(sim);
   part("Powder Keg (champion bonus)", eValue(sim, "dv.BonusDamageToChampions"), false);
-  // Galvanize fired with the bonus: the keg's own damage fires it again.
-  if (wasEnergized && !isEnergized(sim)) energize(sim);
   part("Powder Keg", damage, crit);
-  if (blade) sim.deal({ ...blade, label: "Spellblade (Powder Keg)", type: "physical", ...share, flags: { ...blade.flags, onHit: false, aoe: true } });
+  if (blade)
+    sim.deal({ ...blade, label: "Spellblade (Powder Keg)", type: "physical", ...share, flags: { ...blade.flags, onHit: false, aoe: true, basic: true } });
   sim.applyCC("slow", eValue(sim, "dv.DebuffDuration"), castId, "E");
 }
 
@@ -98,7 +94,7 @@ const kit: ChampionKit = {
   notes: [
     "Trial by Fire: off cooldown, a basic attack burns for P.calc.TotalDamage true damage over P.dv.DoTDuration (10 ticks); Parrrley does not trigger it, nor an attack on a keg. A Powder Keg exploding refreshes the cooldown.",
     "Powder Keg: Q:barrel is Parrrley on a keg by the target, Q:chain on one whose explosion reaches the target's through a chain, 0.33s later, and AA:barrel an attack on a keg by the target. The explosion deals that hit's damage (it can crit) plus the champion bonus, ignoring E.dv.BarrelArmorPenetration% armor, as does what it sets off as it lands. The keg is taken to be there at 1 health; E, which places one, deals nothing by itself.",
-    "Parrrley applies on-hit effects as a ranged attack: items and runes take their ranged values for it, for what it sets off, and for the explosion of the keg it lands on (Q:barrel: Blade of the Ruined King, Voltaic Cyclosword's Firmament and lethality, Bastionbreaker's Shaped Charge). A chained keg's explosion (Q:chain) and one an attack set off (AA:barrel) are melee hits. Spellblade is used up on a keg and added to its explosion, as physical damage; other on-hit effects do nothing through a keg.",
+    "Parrrley is basic damage as well as spell damage, and a ranged hit: what its damage sets off takes items' and runes' ranged values (Voltaic Cyclosword's lethality for the shot, Bastionbreaker's Shaped Charge), and so does the explosion of the keg it lands on (Q:barrel). A chained keg's explosion (Q:chain) and one an attack set off (AA:barrel) are melee hits. The on-hit effects Parrrley applies land after its damage, by Gangplank's melee values (Voltaic Cyclosword's Firmament, in the practice tool). Spellblade is used up on a keg and added to its explosion, as physical damage; other on-hit effects do nothing through a keg.",
     'Cannon Barrage: by default the target takes the first two clusters of waves before it is out of the area, which slows it; the step\'s seconds are how long it stays, from the cast (R{7s} for every wave). Its upgrades are options: "deathsDaughter" (the first cannonball\'s true damage) and "fireAtWill" (6 more waves, in clusters every dv.ZoneDuration / 6 s).',
   ],
   options: [
@@ -117,7 +113,7 @@ const kit: ChampionKit = {
   },
   abilities: {
     Q: {
-      notes: ["Applies on-hit effects, as a ranged attack; crits for calc.ShotCrit."],
+      notes: ["Applies on-hit effects; crits for calc.ShotCrit."],
       // The keg's explosion crits with the shot (Q:barrel!).
       followUpCrits: true,
       // The shot flies to the target at its speed.
@@ -133,6 +129,7 @@ const kit: ChampionKit = {
           critMultiplier: "1 + dv.CritDamageMod * (critDamage - 1)",
           travel: true,
           ranged: true,
+          basic: true,
         },
       ],
       variants: {

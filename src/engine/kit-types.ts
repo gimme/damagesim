@@ -121,11 +121,16 @@ export interface ComponentSpec {
   /** Extra percent armor/MR penetration (fraction) for this hit and what it sets off as it lands. */
   penPercent?: Expr;
   /**
-   * A melee champion's hit that counts as a ranged one's (Gangplank's Parrrley, "applies on-hit effects
-   * as a ranged attack"): the on-hit effects it applies and what its damage sets off as it lands take
-   * the ranged values of items and runes (Blade of the Ruined King, Voltaic Cyclosword, Bastionbreaker).
+   * A melee champion's hit that counts as a ranged one's (Gangplank's Parrrley): what its damage sets
+   * off as it lands takes the ranged values of items and runes (Bastionbreaker's Shaped Charge,
+   * Voltaic Cyclosword's lethality). The on-hit effects it applies, after its damage, go by the champion.
    */
   ranged?: boolean;
+  /**
+   * Its damage is basic damage as well as spell damage (the wiki's "deals basic damage, but also
+   * triggers spell effects": Gangplank's Parrrley): what goes by basic damage takes it (Hexoptics C44).
+   */
+  basic?: boolean;
   /** For attack/onHit components: fraction of item on-hit damage applied (Azir's soldiers, Akshan's E and R). */
   onHitEffectiveness?: Expr;
   /**

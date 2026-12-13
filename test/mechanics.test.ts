@@ -2259,7 +2259,7 @@ test("K'Sante's Path Maker dashes at the data's speeds: DashSpeedBase, and DashS
   assert.notEqual(w.DashSpeedBase[1], w.DashSpeedAO[1]);
 });
 
-// Gangplank's kegs, as measured in the practice tool (16.24): a dummy of 1700 health (174 of it bonus), 65 armor, 40 magic resist.
+// Gangplank, as measured in the practice tool (16.24) on a dummy of 65 armor and 40 magic resist, at level 11 with Q 5 and E 3.
 const gangplank = (combo: string, items: string[], more: Partial<Scenario> = {}) =>
   simulate(data, {
     champion: "Gangplank",
@@ -2269,12 +2269,16 @@ const gangplank = (combo: string, items: string[], more: Partial<Scenario> = {})
     // The page measured with: of these Cut Down and Scorch deal or amplify damage, and two Adaptive Force shards give AD.
     runes: ["Stormraider's Surge", "Nimbus Cloak", "Transcendence", "Scorch", "Legend: Haste", "Cut Down", 5008, 5008, 5011],
     combo,
-    target: { maxHp: 1700, bonusHp: 174, armor: 65, mr: 40 },
+    target: { maxHp: 1700, armor: 65, mr: 40 },
     ...more,
   });
+/** A result's total before Scorch and after it, as the dummy shows them. */
+const seen = (r: ReturnType<typeof simulate>) => {
+  const scorch = r.events.filter((e) => e.label === "Scorch").reduce((s, e) => s + e.final!, 0);
+  return [Math.round(r.totalDamage - scorch), Math.round(r.totalDamage)];
+};
 
 test("Gangplank: a keg's armor penetration is also that of what its explosion sets off (Voltaic Cyclosword's Firmament), as in the practice tool", () => {
-  // Measured with chained kegs.
   const r = gangplank("Q:chain", ["Voltaic Cyclosword"]);
   const [firmament, bonus, keg, scorch] = r.events;
   assert.deepEqual(
@@ -2283,29 +2287,43 @@ test("Gangplank: a keg's armor penetration is also that of what its explosion se
   );
   // 65 armor less the keg's 40%, then Voltaic's 10 lethality and Firmament's 15: for all three.
   for (const e of [firmament, bonus, keg]) near2(e.effectiveResist!, 65 * 0.6 - 25);
-  assert.equal(Math.round(r.totalDamage - scorch.final!), 519);
-  assert.equal(Math.round(r.totalDamage), 543);
+  assert.deepEqual(seen(r), [519, 543]);
   assert.equal(Math.round(gangplank("Q:chain", ["Voltaic Cyclosword"], { options: { "energized.ready": 0 } }).totalDamage), 369);
   // A hit of another type takes none of it: Scorch's magic damage, against all 40 magic resist.
   assert.equal(scorch.effectiveResist, 40);
 });
 
-test("Gangplank: the champion bonus lands before the keg's damage, with Cut Down, and each fires Galvanize, Firmament once, as in the practice tool", () => {
-  const r = gangplank("Q:chain!", ["Hexoptics C44", "Infinity Edge", "Lord Dominik's Regards", "Stormrazor", "Voltaic Cyclosword"], {
-    target: { maxHp: 2000, bonusHp: 474, armor: 65, mr: 40 },
-    // From as far as Parrrley reaches: Hexoptics C44 adds nothing to a chained keg.
-    options: { distance: 600 },
-  });
+test("Gangplank: a keg's explosion is basic damage, which Hexoptics C44 amplifies with the on-hit damage it sets off; its champion bonus lands first, and Scorch takes Cut Down by the health it's applied at, as in the practice tool", () => {
+  // From as far as Parrrley reaches, on a dummy of 2000 health: with every crit item, then with Voltaic Cyclosword too.
+  const far = { target: { maxHp: 2000, armor: 65, mr: 40 }, options: { distance: 600 } };
+  const crits = ["Hexoptics C44", "Infinity Edge", "Lord Dominik's Regards", "Stormrazor"];
+  const amps = (e: DamageInstance) => e.amps.map((a) => a.source).sort();
+  const plain = gangplank("Q:chain!", crits, far);
+  // No Galvanize without Voltaic: the keg's two parts, then Scorch. The dummy shows 1097, then 1122 (1121.5 here).
+  assert.deepEqual(
+    plain.events.map((e) => e.label),
+    ["Powder Keg (champion bonus)", "Powder Keg", "Scorch"],
+  );
+  assert.equal(seen(plain)[0], 1097);
+  assert.ok(Math.abs(plain.totalDamage - 1122) < 0.6);
+  const r = gangplank("Q:chain!", [...crits, "Voltaic Cyclosword"], far);
   assert.deepEqual(
     r.events.map((e) => e.label),
-    ["Firmament", "Bolt", "Powder Keg (champion bonus)", "Bolt", "Powder Keg", "Scorch"],
+    ["Firmament", "Bolt", "Powder Keg (champion bonus)", "Powder Keg", "Scorch"],
   );
-  assert.ok(r.events.slice(0, 5).every((e) => e.amps.some((a) => a.source === "Cut Down")));
-  assert.ok(!r.events.some((e) => e.amps.some((a) => a.source === "Hexoptics C44")));
+  for (const e of r.events.slice(0, 4)) assert.deepEqual(amps(e), ["Cut Down", "Hexoptics C44"]);
+  // The keg takes the target under Cut Down's 60%; Scorch, applied by the bonus before it, has Cut Down still, and no Hexoptics.
+  const scorch = r.events[4];
+  assert.ok(scorch.targetHpBefore! < 2000 * 0.6);
+  assert.deepEqual(amps(scorch), ["Cut Down"]);
+  assert.equal(Math.round(r.events[1].final!), 84);
   assert.equal(Math.round(r.totalDamage), 1816);
+  // Up close Hexoptics adds a quarter of that at a quarter of its range; Parrrley on the champion is basic damage too.
+  near2(gangplank("Q:chain!", crits, { ...far, options: { distance: 125 } }).events[1].amps.find((a) => a.source === "Hexoptics C44")!.value, 0.025);
+  assert.deepEqual(amps(gangplank("Q", ["Hexoptics C44"], far).events[0]), ["Cut Down", "Hexoptics C44"]);
 });
 
-test("Gangplank: Parrrley is a ranged hit, and so is the explosion of the keg it lands on; a chained keg's and one an attack set off are melee hits", () => {
+test("Gangplank: the explosion of the keg Parrrley lands on is a ranged hit, as is what the shot's own damage sets off; a chained keg's and one an attack set off are melee hits, as in the practice tool", () => {
   const voltaic = data.items[6699].dataValues;
   const firmament = (combo: string) => {
     const r = gangplank(combo, ["Voltaic Cyclosword"]);
@@ -2319,18 +2337,28 @@ test("Gangplank: Parrrley is a ranged hit, and so is the explosion of the keg it
   assert.deepEqual(firmament("Q:barrel"), ranged);
   assert.deepEqual(firmament("Q:chain"), melee);
   assert.deepEqual(firmament("AA:barrel"), melee);
-  // On the champion itself: Firmament and Blade of the Ruined King by their ranged values, Bastionbreaker's Shaped Charge at its ranged share.
-  const shot = gangplank("Q", ["Voltaic Cyclosword"]).events;
-  near2(shot.find((e) => e.label === "Firmament")!.raw, (1700 * voltaic.PercentCurrentHPRanged) / 100);
-  const blade = data.items[3153].dataValues;
-  const edge = (combo: string) => gangplank(combo, ["Blade of the Ruined King"]).events.find((x) => x.label === "Mist's Edge")!;
-  // Of the health the shot left; an attack's is worked out before its own damage.
-  near2(edge("Q").raw / edge("Q").targetHpBefore!, blade.RangedValue);
-  near2(edge("AA").raw / 1700, blade.MeleeValue);
+  assert.deepEqual(seen(gangplank("Q:barrel", ["Voltaic Cyclosword"])), [474, 499]);
+  // Bastionbreaker's Shaped Charge, set off by the damage, at its ranged share for the shot and the keg it lands on.
   const charge = (combo: string) => gangplank(combo, ["Bastionbreaker"]).events.find((e) => e.label === "Shaped Charge")!.raw;
   const share = data.items[2520].dataValues.AbilityDamageRangeMod;
   for (const combo of ["Q", "Q:barrel"]) near2(charge(combo), charge("Q:chain") * share);
   near2(charge("AA:barrel"), charge("Q:chain"));
+});
+
+test("Gangplank: Parrrley's on-hit effects land after its damage, by his melee values: Voltaic Cyclosword's lethality is the ranged one for the shot, then Firmament a melee one of the health it left, as in the practice tool", () => {
+  const voltaic = data.items[6699].dataValues;
+  const r = gangplank("Q", ["Voltaic Cyclosword"]);
+  const [shot, firmament] = r.events;
+  assert.deepEqual([shot.label, firmament.label], ["Parrrley", "Firmament"]);
+  near2(shot.effectiveResist!, 65 - r.stats.lethality - voltaic.LethalityBonusModRanged);
+  near2(firmament.raw, (shot.targetHpAfter! * voltaic.PercentCurrentHPMelee) / 100);
+  near2(firmament.effectiveResist!, 65 - r.stats.lethality - voltaic.LethalityBonusModMelee);
+  // The dummy shows 315, then 339 (339.6 here).
+  assert.equal(seen(r)[0], 315);
+  // Blade of the Ruined King with them, by its melee value of the health the shot left.
+  const blade = data.items[3153].dataValues;
+  const edge = gangplank("Q", ["Blade of the Ruined King"]).events.find((x) => x.label === "Mist's Edge")!;
+  near2(edge.raw / edge.targetHpBefore!, blade.MeleeValue);
 });
 
 test("Gangplank: Parrrley or an attack on a keg sets it off, Q:chain a chain's explosion later; the explosion is Powder Keg's, with its hit's crit; E deals nothing", () => {
@@ -2362,11 +2390,14 @@ test("Gangplank: Parrrley or an attack on a keg sets it off, Q:chain a chain's e
   assert.ok(gangplank("AA Q:barrel AA", []).events.filter((x) => x.label === "Trial by Fire (burn)").length > 10);
 });
 
-test("Gangplank: Spellblade is used up on the keg and dealt with its explosion as physical damage, through the keg's armor penetration (wiki)", () => {
+test("Gangplank: Spellblade is used up on the keg and dealt with its explosion as physical damage, through the keg's armor penetration, as in the practice tool", () => {
   const r = gangplank("Q:barrel AA", ["Lich Bane"]);
   const blade = r.events.find((e) => e.label === "Spellblade (Powder Keg)")!;
   assert.equal(blade.type, "physical");
   near2(blade.effectiveResist!, 65 * 0.6);
   assert.equal(blade.hitId, r.events.find((e) => e.label === "Powder Keg")!.hitId);
   assert.ok(!r.events.some((e) => e.label === "Spellblade"));
+  // With Sheen the dummy shows 355, then 380 (355.5 here).
+  const sheen = gangplank("Q:barrel", ["Sheen"]);
+  assert.ok(Math.abs(sheen.totalDamage - 380) < 0.5);
 });

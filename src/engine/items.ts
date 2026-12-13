@@ -177,9 +177,6 @@ function registerEnergized(sim: Sim, proc: (sim: Sim, push: (r: DamageRequest) =
   energizedProcs.set(sim, list);
 }
 
-/** Whether you're Energized: the next attack, or Voltaic's Galvanize, fires your Energized items. */
-export const isEnergized = (sim: Sim) => sim.counter(ENERGY_KEY) > 0;
-
 /** Makes you Energized (the combo's energize step); false without an Energized item. */
 export function energize(sim: Sim): boolean {
   if (!energizedProcs.get(sim)?.length) return false;
@@ -632,10 +629,12 @@ const ITEMS: Record<number, Factory> = {
   },
   2523: (item) =>
     effect(item, {
-      description: "Basic damage (attacks, Kraken Slayer…) deals up to 10% more based on distance (max at 500 range).",
+      description: "Basic damage (attacks, Kraken Slayer…) and items' on-hit damage deal up to 10% more based on distance (max at 500 range).",
       options: [DISTANCE],
       beforeDamage(sim, inst) {
-        if (!inst.flags.attack && !inst.flags.basic) return;
+        // Items' on-hit damage too, fired by an attack or not: in the practice tool (16.24) Stormrazor's
+        // Bolt and Voltaic Cyclosword's Firmament, set off by Galvanize, are amplified with the hit.
+        if (!inst.flags.attack && !inst.flags.basic && !(inst.flags.onHit && inst.flags.kind === "item")) return;
         const dist = sim.distance;
         inst.amps.push({ id: `item:${item.id}`, source: item.name, value: dv(item, "MaxDamageAmp") * Math.min(1, dist / dv(item, "MaxRange")), kind: "dealt" });
       },
@@ -678,21 +677,19 @@ const ITEMS: Record<number, Factory> = {
   6699: (item, _setup, sim) => {
     let lethUntil = -Infinity;
     let lethality = 0;
-    let firedAt = -Infinity;
+    /** The lethality, melee or ranged as the hit being dealt counts (Sim.countsRanged). */
+    const grant = (s2: Sim) => {
+      lethality = dv(item, s2.countsRanged() ? "LethalityBonusModRanged" : "LethalityBonusModMelee");
+      lethUntil = s2.time + dv(item, "LethalityBonusDuration");
+      s2.invalidateStats();
+    };
     return energized(
       item,
       sim,
       (s2, push) => {
-        // Once at a moment, however often Energized fires then (the two parts of Gangplank's keg).
-        if (s2.time === firedAt) return;
-        firedAt = s2.time;
-        // Melee or ranged as the hit it lands with counts (Gangplank's Parrrley is a ranged one).
-        const ranged = s2.countsRanged();
         // Lethality is granted first, so the triggering hit benefits.
-        lethality = dv(item, ranged ? "LethalityBonusModRanged" : "LethalityBonusModMelee");
-        lethUntil = s2.time + dv(item, "LethalityBonusDuration");
-        s2.invalidateStats();
-        const pct = dv(item, ranged ? "PercentCurrentHPRanged" : "PercentCurrentHPMelee") / 100;
+        grant(s2);
+        const pct = dv(item, s2.countsRanged() ? "PercentCurrentHPRanged" : "PercentCurrentHPMelee") / 100;
         // Before the triggering attack's or ability's damage (wiki).
         push({ ...hit(item, "Firmament", "physical", pct * Math.max(0, s2.target.hp), { onHit: true }), beforeAttack: true });
       },
@@ -705,6 +702,10 @@ const ITEMS: Record<number, Factory> = {
           // Firmament lands before the triggering ability, which then also gets the lethality
           // (wiki), with the other Energized hits; Galvanize is a cast instance of its own (wiki).
           if (!isChampionAbilityDamage(inst) || !s2.counter(ENERGY_KEY)) return;
+          // An ability that applies on-hit effects fires the Energized items with them, after its own
+          // damage (energyEffect), which gets the lethality: in the practice tool (16.24) Gangplank's
+          // Parrrley lands with it, then Firmament for a share of the health it left.
+          if (inst.flags.onHit) return grant(s2);
           const hits = fireEnergized(s2);
           const castId = s2.newCastId();
           for (const r of hits) s2.deal({ ...r, castId });
