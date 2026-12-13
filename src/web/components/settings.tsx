@@ -14,7 +14,7 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
         <label
           className="row small"
           style={{ justifyContent: "space-between" }}
-          title="When checked, the duration ends at the combo's last action, and damage that lands after it (e.g., a burn's remaining ticks) is counted without adding time. When unchecked, the duration runs until the last damage lands. DPS is the damage divided by the duration, or by 1 second if the duration is shorter."
+          title="When checked, the “Duration” counts to the combo's last cast; damage that lands after it (e.g., a burn's remaining ticks) is still counted, without adding time. When unchecked, it counts to the last damage landing."
         >
           “Duration” counts to the last cast
           <input type="checkbox" checked={st.castDuration} onChange={(e) => upd({ castDuration: e.target.checked })} />
@@ -23,7 +23,7 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
         <label
           className="row small"
           style={{ justifyContent: "space-between" }}
-          title="When checked, damage over time (e.g., Ignite's burn) stops when the combo ends, so ticks after that deal nothing; a wait at the end of the combo lets it run longer. When unchecked, burns and bleeds run their full duration."
+          title="When checked, damage over time (e.g., Ignite's burn) stops when the combo ends, so ticks after that deal nothing; a wait at the end of the combo lets it run longer."
         >
           Stop burns and bleeds when the combo ends
           <input type="checkbox" checked={!st.finishDots} onChange={(e) => upd({ finishDots: !e.target.checked })} />
@@ -31,23 +31,19 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
         <label
           className="row small"
           style={{ justifyContent: "space-between" }}
-          title="When checked, an execute (e.g., The Collector's) kills the target once their health is below its line, which is marked on the health bar. When unchecked, executes do nothing and no lines are marked."
+          title="When checked, executes (e.g., The Collector's) automatically kill the target below the threshold (marked on the health bar), adding to the damage."
         >
           Executes kill below their health line
           <input type="checkbox" checked={st.executes} onChange={(e) => upd({ executes: e.target.checked })} />
         </label>
-        <label
-          className="row small"
-          style={{ justifyContent: "space-between" }}
-          title="When checked, every pair of boots is the tier 3 version the mid lane quest upgrades it to (e.g., Spellslinger's Shoes instead of Sorcerer's Shoes): in your builds, in the shop and in Item value."
-        >
+        <label className="row small" style={{ justifyContent: "space-between" }} title="When checked, all boots are upgraded to their tier 3 versions.">
           Tier 3 boots (mid lane quest)
           <input type="checkbox" checked={st.questBoots} onChange={(e) => setQuestBoots(e.target.checked)} />
         </label>
         <label
           className="row small"
           style={{ justifyContent: "space-between" }}
-          title="When checked, Item value also ranks components (e.g., Serrated Dirk) next to finished items when it shows the next item to buy. Sets of several items never include components."
+          title="When checked, Item value also ranks components (e.g., Serrated Dirk) alongside finished items."
         >
           Components in Item value
           <input type="checkbox" checked={st.components} onChange={(e) => upd({ components: e.target.checked })} />
