@@ -413,7 +413,7 @@ The wiki's damage tags are: BasicAttack ("basic damage"), ActiveSpell ("spell da
   - The bonus-resist part is snapshotted at trigger.
   - The cap binds at bonus armor/MR ≈ (cap−45)/0.75, which is 46.7–140. The wiki note still uses the old 35/80% numbers.
 - **Shockwave after 2.5 s:** `Dmg = lerp(StartingBaseDamage=25, MaxBaseDamage=120) + HealthRatio(0.08) × bonusHP` **magic**.
-  - It hits enemy **champions and monsters** within `DamageRadius 350` of you. Minions are not listed (M).
+  - It hits enemy **champions and monsters** within `DamageRadius 350` of you. Minions are not listed (M). The simulator's target is within it at the `distance` option, wherever the immobilizing ability reached it.
   - It is AoE + Proc + ActiveSpell, so it **does apply spell effects**: Liandry's, Luden's, Rylai's and so on can trigger from it.
 - **Cooldown:** `Cooldown = 20 s` from trigger.
 - **Melee/ranged:** no difference.

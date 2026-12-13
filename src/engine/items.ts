@@ -959,10 +959,13 @@ const ITEMS: Record<number, Factory> = {
   6660: (item) => immolate(item, "DamagePerTick"),
   3050: (item) =>
     effect(item, {
-      description: "Casting your ultimate summons a storm: 30 magic damage per second for 5s to nearby champions.",
+      description: `Casting your ultimate summons a storm around you: 30 magic damage per second for 5s to champions within ${dv(item, "StormRadius")} units.`,
+      options: [DISTANCE],
       stats: () => ({ ultimateHaste: dv(item, "UltimateHaste") }),
       onCast(sim, cast) {
-        if (!cast.isUltimate || !sim.isReady(`item:${item.id}`)) return;
+        // The cast readies the storm, summoned around you once an enemy champion is near (the tooltip): a
+        // target beyond its radius (the distance option) never is, and nothing is summoned for it.
+        if (!cast.isUltimate || sim.distance > dv(item, "StormRadius") || !sim.isReady(`item:${item.id}`)) return;
         sim.startCooldown(`item:${item.id}`, dv(item, "Cooldown"));
         for (let i = 1; i <= dv(item, "Duration"); i++)
           sim.schedule(i, () => sim.deal(hit(item, "Frostfire Tempest", "magic", dv(item, "DamagePerSecond"), { dot: true, aoe: true })));
@@ -1040,9 +1043,12 @@ const ITEMS: Record<number, Factory> = {
   },
   8020: (item) =>
     effect(item, {
-      description: "Nearby enemy champions take 12% more magic damage.",
+      description: `Enemy champions within ${dv(item, "Radius")} units of you take 12% more magic damage.`,
+      options: [DISTANCE],
       beforeDamage(sim, inst) {
-        if (inst.type === "magic") inst.amps.push({ id: `item:${item.id}`, source: item.name, value: dv(item, "DamageAmp"), kind: "taken" });
+        // Around you: a target beyond its radius (the distance option) isn't in it.
+        if (inst.type !== "magic" || sim.distance > dv(item, "Radius")) return;
+        inst.amps.push({ id: `item:${item.id}`, source: item.name, value: dv(item, "DamageAmp"), kind: "taken" });
       },
     }),
   4645: (item, setup) =>

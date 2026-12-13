@@ -6,7 +6,7 @@ import { loadGameData } from "../src/node/load.ts";
 import { loadAllKits } from "../src/node/kits.ts";
 import { Sim, simulate, type Scenario, type TargetSpec } from "../src/engine/sim.ts";
 import type { DamageInstance } from "../src/engine/effects.ts";
-import { findItem } from "../src/engine/gamedata.ts";
+import { findItem, findRune } from "../src/engine/gamedata.ts";
 import { clampCombo, fitCombo, formatCombo, parseCombo } from "../src/engine/combo.ts";
 import { rankItems } from "../src/engine/analysis.ts";
 import { getKit, curatedChampionIds } from "../src/kits/index.ts";
@@ -207,7 +207,8 @@ test("Cooldown resets from hits apply before the next cast (Diana E on a Moonlit
 });
 
 test("Delayed CC: Aftershock detonates 2.5s after the delayed root lands (Senna W)", () => {
-  const r = simulate(data, { champion: "Senna", level: 11, runes: ["Aftershock"], combo: "W", target: dummy });
+  // The target within the shockwave's radius, which Senna's attack range is past.
+  const r = simulate(data, { champion: "Senna", level: 11, runes: ["Aftershock"], options: { distance: 300 }, combo: "W", target: dummy });
   const shock = bySource(r, "rune:8439")[0];
   const w = bySource(r, "W")[0];
   assert.ok(shock && shock.time - w.time > 3.4, `aftershock at ${shock?.time}, W hit at ${w.time}`);
@@ -2118,6 +2119,44 @@ test("An aura (Immolate, Anguish) reaches a target within its range from the com
   assert.deepEqual(pulses("AA wait{10s}"), every(2));
   assert.deepEqual(pulses("AA", { "aura.seconds": 10 }), every(2));
   assert.deepEqual(pulses("AA*10", { distance: despair.DrainRange + 25 }), []);
+});
+
+test("What an item or a rune does around you reaches a target within its range, at the distance option: Zeke's Convergence's storm, Abyssal Mask, Aftershock's shockwave", () => {
+  const count = (label: string, s: Pick<Scenario, "champion" | "combo" | "items" | "runes">, distance?: number) =>
+    simulate(data, { level: 11, ...s, ...(distance !== undefined ? { options: { distance } } : {}), target: dummy }).events.filter((e) => e.label === label)
+      .length;
+  // The storm, summoned once an enemy champion is near: Jinx's target stands at her attack range,
+  // outside it, and has none of it; brought to its edge, all of it. Garen's is beside him.
+  const storm = findItem(data, "Zeke's Convergence").dataValues;
+  const zeke = (champion: string, distance?: number) => count("Frostfire Tempest", { champion, combo: "R", items: ["Zeke's Convergence"] }, distance);
+  assert.ok(data.champions.Jinx.stats.range > storm.StormRadius && data.champions.Garen.stats.range < storm.StormRadius);
+  assert.deepEqual(
+    [zeke("Jinx"), zeke("Jinx", storm.StormRadius + 25), zeke("Jinx", storm.StormRadius), zeke("Garen")],
+    [0, 0, storm.Duration, storm.Duration],
+  );
+  assert.equal(zeke("Garen", 2000), 0);
+  // Abyssal Mask's 12%: Ahri's target, at her attack range, is within it, and farther isn't.
+  const mask = findItem(data, "Abyssal Mask").dataValues;
+  const unmade = (distance?: number) =>
+    simulate(data, {
+      champion: "Ahri",
+      level: 11,
+      items: ["Abyssal Mask"],
+      combo: "E",
+      ...(distance !== undefined ? { options: { distance } } : {}),
+      target: dummy,
+    }).events.map((e) => e.amps.some((a) => a.source === "Abyssal Mask"));
+  assert.ok(data.champions.Ahri.stats.range < mask.Radius);
+  assert.deepEqual([unmade(), unmade(mask.Radius), unmade(mask.Radius + 25)], [[true], [true], [false]]);
+  // Aftershock detonates around you, wherever the stun or root reached its target: Leona's is in it,
+  // Morgana's, bound at her attack range, isn't.
+  const shock = findRune(data, "Aftershock").values;
+  const shockwave = (champion: string, distance?: number) => count("Shockwave", { champion, combo: "Q AA", runes: ["Aftershock"] }, distance);
+  assert.ok(data.champions.Morgana.stats.range > shock.DamageRadius);
+  assert.deepEqual(
+    [shockwave("Leona"), shockwave("Morgana"), shockwave("Morgana", shock.DamageRadius), shockwave("Leona", shock.DamageRadius + 25)],
+    [1, 0, 1, 0],
+  );
 });
 
 test("Horizon Focus isn't triggered by Jhin's Deadly Flourish (wiki, a bug in the game), which a mark from another ability still amplifies", () => {

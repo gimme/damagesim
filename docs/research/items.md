@@ -340,7 +340,7 @@ Madness works exactly like Suffering:
 - **Item group:** Blight.
 
 #### Abyssal Mask (8020), H
-- Enemy champions within `Radius` 700 of you take `DamageAmp` 12% more **magic** damage, post-mitigation, from **all** sources including your allies.
+- Enemy champions within `Radius` 700 of you take `DamageAmp` 12% more **magic** damage, post-mitigation, from **all** sources including your allies. The simulator's target is within it at the `distance` option.
 - It is an incoming modifier, so it multiplies.
 
 #### Actualizer (2522), M
@@ -736,7 +736,7 @@ Lifeline gives health and healing. Defensive only.
 | Item | Effect | Conf |
 |---|---|---|
 | **Zaz'Zak's Realmspike (3871)** | Ability damage to a champion causes an explosion 0.5 s later: `TooltipDamage` = `BaseDamage` 10 + `APRatio` 0.15 × AP + `PercentHPDamage` 3% of **each target's** max HP, magic, in an area. `Cooldown` 10 s. Monster cap 300. Area damage, so it triggers ability effects. | H |
-| **Zeke's Convergence (3050)** | +15 ultimate haste. When you cast your ultimate, a storm starts (it waits up to 5 s for an enemy to be in range) and lasts 5 s: `DamagePerSecond` 30 magic (7.5 per 0.25 s) in `StormRadius` 350, plus a 30% slow. `Cooldown` 45 s. Proc and AoE. On Udyr an Awakened cast triggers it, not his R (see Fiendhunter Bolts). | H |
+| **Zeke's Convergence (3050)** | +15 ultimate haste. When you cast your ultimate, a storm starts (it waits up to 5 s for an enemy to be in range) and lasts 5 s: `DamagePerSecond` 30 magic (7.5 per 0.25 s) in `StormRadius` 350, plus a 30% slow. `Cooldown` 45 s. Proc and AoE. On Udyr an Awakened cast triggers it, not his R (see Fiendhunter Bolts). The simulator's target is in the storm, for all of it, within `StormRadius` at the `distance` option; farther, none is summoned. | H |
 | **Redemption (3107)** | Active (`Cooldown` 90 s), 2.5 s delay: enemy champions in `AOESize` 550 take `DamageToChampions` 10% max HP **true** damage. Area damage; triggers ability effects. | H |
 | **Ardent Censer (3504)** | Healing or shielding an ally buffs you both for `Duration` 6 s: +`AttackSpeedMin` 25% attack speed and +`OnHitMin` 20 magic on-hit (proc, life steal). | H |
 | **Dream Maker (3870)** | Healing or shielding an ally gives them, for 3 s, a Purple bubble: their next damaging attack **or ability** deals `ProcDmg` bonus magic damage (40; +10 per **your** level from level 7; 160 at level 18). It is reduced to 33.3% for AoE damage against non-champions and applies once per cast instance. It is no longer on-hit (since V26.11). | H |

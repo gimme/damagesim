@@ -535,10 +535,13 @@ const RUNES: Record<number, Factory> = {
   8439: (rune) => {
     const v = rune.values;
     return base(rune, {
-      description: "Immobilizing a champion detonates after 2.5s for magic damage (+8% bonus health); applies spell effects.",
+      description: `Immobilizing a champion detonates around you after 2.5s for magic damage (+8% bonus health) to enemies within ${v.DamageRadius} units; applies spell effects.`,
+      options: [DISTANCE],
       onCrowdControl(sim, cc) {
         if (cc.kind !== "immobilize" || !sim.isReady(`rune:${rune.id}`)) return;
         sim.startCooldown(`rune:${rune.id}`, v.Cooldown);
+        // Around you, wherever what immobilized the target reached it: beyond its radius (the distance option) it hits no one.
+        if (sim.distance > v.DamageRadius) return;
         sim.schedule(v.DelayBeforeBurst, () =>
           sim.deal({
             source: `rune:${rune.id}`,

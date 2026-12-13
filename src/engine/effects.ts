@@ -252,8 +252,9 @@ export interface CastInfo {
 
 /**
  * Distance to the target (positions are not simulated): what attacks, missiles and dashes at it fly,
- * and what Arcane Comet, Hexoptics C44 and Horizon Focus read. Unset, your attack range (the
- * simulation sets it; `default` is only a fallback).
+ * what Arcane Comet, Hexoptics C44 and Horizon Focus read, and what an item's or rune's area around
+ * you has to reach (Immolate, Anguish, Zeke's Convergence's storm, Abyssal Mask, Aftershock). Unset,
+ * your attack range (the simulation sets it; `default` is only a fallback).
  */
 export const DISTANCE = {
   key: "distance",
@@ -262,7 +263,8 @@ export const DISTANCE = {
   min: 0,
   max: 2000,
   step: 25,
-  description: "Where the target stands, edge to edge: your attack range unless set. Attacks, missiles and dashes at it fly this far.",
+  description:
+    "Where the target stands, edge to edge: your attack range unless set. Attacks, missiles and dashes at it fly this far, and what an item or rune does around you (Sunfire Aegis, Zeke's Convergence, Abyssal Mask, Aftershock) reaches it only within its range.",
 };
 
 /**

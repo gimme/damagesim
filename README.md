@@ -248,7 +248,10 @@ Unmarked crits deal their expected value.
   not modeled. The target never moves, fights back or uses its items' passives or actives (such as
   Guardian Angel or Banshee's Veil).
 - **Positioning is simplified.** The target stands at your attack range (option `distance`), which
-  sets how long missiles and dashes take to reach it. Movement is otherwise ignored.
+  sets how long missiles and dashes take to reach it, and whether what an item or rune does around
+  you reaches it at all (Sunfire Aegis, Unending Despair, Zeke's Convergence, Abyssal Mask,
+  Aftershock): a ranged champion's target is by default outside most of those. Movement is otherwise
+  ignored.
 - **Crits are averaged** unless a step is marked with `!` or `?`.
 - **Situational stacks are options.** Dark Harvest souls, Gathering Storm's game time, Heartsteel
   stacks, champion stacks and stacks from hits before the combo have defaults that you can override

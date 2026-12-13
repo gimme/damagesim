@@ -60,8 +60,9 @@ Combo shorthand: "Q W E R P AA AA*3 3AA AA! AA? Q! Q? Q:variant AA:variant Q{out
   A number past what the cast allows runs as the nearest it does, with a warning.
 
 Common options: self.hpPercent (your HP in %, for Last Stand etc.), gameTime (minutes; Gathering Storm,
-Conditioning), distance (to the target; Arcane Comet, Hexoptics C44, Horizon Focus), legend.stacks,
-darkHarvest.souls, aery.cycle, grasp.charged, firstStrike.active, suddenImpact.armed, energized.ready
+Conditioning), distance (to the target; Arcane Comet, Hexoptics C44, Horizon Focus, and whether what's
+around you reaches it: Sunfire Aegis, Unending Despair, Zeke's Convergence, Abyssal Mask, Aftershock),
+legend.stacks, darkHarvest.souls, aery.cycle, grasp.charged, firstStrike.active, suddenImpact.armed, energized.ready
 (0/1, default 1: Energized as the combo starts), heartsteel.ready, heartsteel.stacks, glory.stacks, rodofages.stacks, yuntal.crit,
 deadmans.stacks, luden.targets (enemies the Echoes hit, 0-6, default 1; 0: none), blackfire.targets
 (enemies burning with the target, itself included, 1-5), stormsurge.ready (0/1, default 1; 0: on

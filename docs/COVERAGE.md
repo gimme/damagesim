@@ -187,7 +187,7 @@ not relevant to damage dealt to a single champion).
 
 | Item | Gold | Modeled | What the simulator does |
 |---|---|---|---|
-| Abyssal Mask | 2650 | yes | Nearby enemy champions take 12% more magic damage. |
+| Abyssal Mask | 2650 | yes | Enemy champions within 700 units of you take 12% more magic damage. |
 | Actualizer | 2800 | yes | Active: for 8s abilities deal increased damage (15% + 0.5% per 100 bonus mana) and basic ability cooldowns progress 30% faster. |
 | Aether Wisp | 900 | — | 30 ap, 4% msPercent |
 | Archangel's Staff | 2900 | yes | AP equal to 1% bonus mana. |
@@ -357,7 +357,7 @@ not relevant to damage dealt to a single champion).
 | Yun Tal Wildarrows | 3000 | yes | Permanently gains crit chance from attacks (up to 25%, all of it by default). Attacking a champion grants 30% attack speed for 6s (30s cooldown). |
 | Zaz'Zak's Realmspike | 400 | yes | Ability damage to a champion causes an explosion 0.5s later: 10 + 15% AP + 3% of the target's max health magic damage (10s cooldown). Counts as ability damage. |
 | Zeal | 1200 | — | 15% attackSpeed, 15% critChance, 4% msPercent |
-| Zeke's Convergence | 2200 | yes | Casting your ultimate summons a storm: 30 magic damage per second for 5s to nearby champions. |
+| Zeke's Convergence | 2200 | yes | Casting your ultimate summons a storm around you: 30 magic damage per second for 5s to champions within 350 units. |
 | Zhonya's Hourglass | 3250 | — | 105 ap, 50 armor |
 
 ## Runes
