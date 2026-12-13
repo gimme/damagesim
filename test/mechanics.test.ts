@@ -1950,7 +1950,7 @@ test("Heimerdinger's UPGRADE!!! is a step that upgrades the next Q, W or E, cast
   assert.deepEqual(ult("R E"), { fog: true, amped: ["Lightning Grenade"] });
 });
 
-test("Heimerdinger's rockets are counted, all by default, and his turrets' beams fire at full charge: by time, rockets, a grenade, the Apex Turret's attacks", () => {
+test("Heimerdinger's rockets are counted, all by default, and his turrets' beams fire at full charge: by time, rockets, a grenade, the Apex Turret's attacks, and by nothing while they fire", () => {
   const run = (combo: string, o: Partial<Scenario> = {}) => simulate(data, { champion: "Heimerdinger", level: 11, combo, target: dummy, ...o });
   const labels = (combo: string, source: string) =>
     run(combo)
@@ -1979,14 +1979,33 @@ test("Heimerdinger's rockets are counted, all by default, and his turrets' beams
   // A beam: a grenade's full charge, five rockets' 20% each, and not four's.
   // It shows under its turret's name with (beam), a source of its own beside the turret's shots.
   const beams = (combo: string, o?: Partial<Scenario>) => run(combo, o).events.filter((e) => e.label.endsWith(" (beam)"));
-  assert.deepEqual([beams("Q E").length, beams("Q W").length, beams("Q W{4}").length, beams("Q Q E W").length], [1, 1, 0, 4]);
-  assert.ok(beams("Q Q E W").every((e) => e.sourceLabel === "H-28 G Evolution Turret (beam)" && e.label === e.sourceLabel && e.source === "Q"));
+  assert.deepEqual([beams("Q E").length, beams("Q W").length, beams("Q W{4}").length, beams("Q Q E wait{0.7s} W").length], [1, 1, 0, 4]);
+  assert.ok(beams("Q Q E wait{0.7s} W").every((e) => e.sourceLabel === "H-28 G Evolution Turret (beam)" && e.label === e.sourceLabel && e.source === "Q"));
+  // A turret firing its beam takes no charge for 43 frames (measured): W and E right after each other
+  // are one beam from it, and two with a wait between them. What lands after those frames charges
+  // it: the last two of five rockets here, so that three more are a beam and two aren't.
+  assert.deepEqual([beams("Q E W").length, beams("Q W E").length, beams("Q Q E W").length], [1, 1, 2]);
+  assert.deepEqual([beams("Q E wait{0.7s} W").length, beams("Q W wait{0.7s} E").length], [2, 2]);
+  const rocketsLate = run("Q E wait{0.5s} W").events.filter((e) => e.sourceLabel === "Hextech Micro-Rockets");
+  assert.deepEqual(
+    rocketsLate.map((e) => e.time > beams("Q E")[0].time - 0.25 + 43 / 60),
+    [false, false, false, true, true],
+  );
+  assert.deepEqual(
+    ["Q{12s} E wait{0.5s} W", "Q{12s} E wait{0.5s} W wait{7s} W{2}", "Q{12s} E wait{0.5s} W wait{7s} W{3}"].map((c) => beams(c).length),
+    [1, 1, 2],
+  );
+  // A placed turret fires at once: a grenade right away is lost on it, and one a moment later isn't.
+  assert.deepEqual([beams("Q:placed E").length, beams("Q:placed wait{0.3s} E").length], [1, 2]);
   // The upgraded abilities charge turrets as the basic ones do: the Lightning Grenade in full, and
-  // Rocket Swarm's rockets 20% each up to one full charge a cast, its first five (in game every five
-  // are one, but a turret firing its beam takes no charge meanwhile: one beam, as measured).
+  // Rocket Swarm's rockets 20% each. In game every five are a full charge, but those after the first
+  // five come as the turret fires; here they come for longer than its 43 frames, so once a cast's
+  // rockets have fired a turret's beam, the rest of them give it nothing (four more later aren't a
+  // beam, five are). A beam the turret fired before leaves it the rockets after it.
   assert.deepEqual([beams("Q R W").length, beams("Q R W{4}").length, beams("Q R E").length], [1, 0, 1]);
   const swarmed = run("Q R W").events;
   near2(beams("Q R W")[0].time, swarmed.filter((e) => e.sourceLabel === "Hextech Rocket Swarm")[4].time + 0.25);
+  assert.deepEqual([beams("Q{12s} R W wait{7s} W{4}").length, beams("Q{12s} R W wait{7s} W").length, beams("Q:placed R W").length], [1, 2, 2]);
   // By itself a turret is charged in Q.calc.BeamCooldown seconds: the last fifth of it comes with time.
   const sim = new Sim(data, { champion: "Heimerdinger", level: 11, combo: [] });
   const full = sim.evalExpr("Q.calc.BeamCooldown", { slot: "Q" });
