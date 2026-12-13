@@ -1982,7 +1982,8 @@ test("Heimerdinger's rockets are counted, all by default, and his turrets' beams
   assert.deepEqual([beams("Q E").length, beams("Q W").length, beams("Q W{4}").length, beams("Q Q E W").length], [1, 1, 0, 4]);
   assert.ok(beams("Q Q E W").every((e) => e.sourceLabel === "H-28 G Evolution Turret (beam)" && e.label === e.sourceLabel && e.source === "Q"));
   // The upgraded abilities charge turrets as the basic ones do: the Lightning Grenade in full, and
-  // Rocket Swarm's rockets 20% each up to one full charge a cast, its first five.
+  // Rocket Swarm's rockets 20% each up to one full charge a cast, its first five (in game every five
+  // are one, but a turret firing its beam takes no charge meanwhile: one beam, as measured).
   assert.deepEqual([beams("Q R W").length, beams("Q R W{4}").length, beams("Q R E").length], [1, 0, 1]);
   const swarmed = run("Q R W").events;
   near2(beams("Q R W")[0].time, swarmed.filter((e) => e.sourceLabel === "Hextech Rocket Swarm")[4].time + 0.25);

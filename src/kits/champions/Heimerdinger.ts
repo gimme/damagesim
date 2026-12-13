@@ -86,7 +86,7 @@ const kit: ChampionKit = {
   notes: [
     'Each Q places one turret that shoots the target (1.75 attacks/s) for 5s by default, or the step\'s seconds, how long the target stays in its range (Q{10s}). Up to 3 turrets ("Q Q Q").',
     "Q:placed is a turret placed before the combo: nothing is cast (no cast time, Turret Kit or Spellblade), it shoots at once and its beam is charged, so it fires it first. A step for each turret there: Q:placed Q:placed Q:placed.",
-    "Turret beams: a turret fires its beam at 100% charge. A new turret has none; it fills by itself in Q.calc.BeamCooldown s (90, less with ability haste), by 20% per Micro-Rocket that hits (all 5 = one beam) and at once when Electron Storm Grenade hits. The Apex Turret gains 12.5% a second and 20% per attack of its own. The upgraded abilities are taken to charge turrets as the basic ones do (an older ability description says so; the wiki's pages don't): Lightning Grenade at once, Rocket Swarm 20% a rocket up to one full charge a cast. A beam shows under its turret's name with (beam).",
+    "Turret beams: a turret fires its beam at 100% charge. A new turret has none; it fills by itself in Q.calc.BeamCooldown s (90, less with ability haste), by 20% per Micro-Rocket that hits (all 5 = one beam) and at once when Electron Storm Grenade hits. The Apex Turret gains 12.5% a second and 20% per attack of its own. The upgraded abilities charge turrets as the basic ones do (measured in the practice tool): Rocket Swarm 20% a rocket, Lightning Grenade at once, with each bounce that hits. A turret firing its beam takes no charge for a short while, though, so Rocket Swarm is one beam from a turret and not four: a cast's rockets give one full charge at most here. Not modeled: that pause for anything else (W and E right after each other fire a beam each), Rocket Swarm's last wave coming after it (rare), and Lightning Grenade's later bounces (it hits once here; where its first and third both hit, they're two beams). A beam shows under its turret's name with (beam).",
     "Micro-Rockets and Rocket Swarm: every rocket hits by default (point blank); the step's count is how many do (W{3}: the first at full damage, the rest reduced).",
     'UPGRADE!!! is its own step and upgrades the next Q, W or E: "R Q" places the Apex Turret (no Turret Kit needed), "R W" fires Hextech Rocket Swarm (4 waves of 5 rockets: first full, next 4 reduced, the rest halved), "R E" throws the Lightning Grenade (a champion is damaged once). Their damage is ultimate damage; R\'s cooldown starts with the upgraded cast.',
   ],
@@ -252,7 +252,12 @@ const kit: ChampionKit = {
         return;
       }
       // A grenade's hit charges them in full; a rocket's by 20%, a cast's rockets by one full charge
-      // at most (the tooltip's "max": Rocket Swarm's 20 are taken to give no more than Micro-Rockets' 5).
+      // at most. Measured in the practice tool: every five of Rocket Swarm's 20 are a full charge, and
+      // each bounce of the Lightning Grenade that hits is one, but a turret firing its beam takes no
+      // charge for a short while (how long wasn't measured). The swarm's waves after the one that
+      // fires the beam come within it, the last one rarely after it, so the cap is the usual outcome;
+      // of three bounces on one target the first and the third charge. The pause itself isn't
+      // modeled: charges close together (W then E) each fire a beam, and the grenade hits once.
       let add = inst.flags.slot === "E" ? 1 : 0;
       if (inst.flags.slot === "W") {
         const key = `heimerW.${inst.castId}`;
