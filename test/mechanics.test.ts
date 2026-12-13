@@ -1998,13 +1998,16 @@ test("Heimerdinger's rockets are counted, all by default, and his turrets' beams
   // A placed turret fires at once: a grenade right away is lost on it, and one a moment later isn't.
   assert.deepEqual([beams("Q:placed E").length, beams("Q:placed wait{0.3s} E").length], [1, 2]);
   // The upgraded abilities charge turrets as the basic ones do: the Lightning Grenade in full, and
-  // Rocket Swarm's rockets 20% each. In game every five are a full charge, but those after the first
-  // five come as the turret fires; here they come for longer than its 43 frames, so once a cast's
-  // rockets have fired a turret's beam, the rest of them give it nothing (four more later aren't a
-  // beam, five are). A beam the turret fired before leaves it the rockets after it.
+  // Rocket Swarm's rockets 20% each, every five a full charge. It's one beam all the same: its 20
+  // land over 35 frames (measured), those after the first five as the turret fires for its 43, and
+  // leave it nothing (four more later aren't a beam, five are). A turret that fired before them
+  // takes those after its frames: a second beam from a placed one, and from one a grenade just hit
+  // only with a wait.
   assert.deepEqual([beams("Q R W").length, beams("Q R W{4}").length, beams("Q R E").length], [1, 0, 1]);
-  const swarmed = run("Q R W").events;
-  near2(beams("Q R W")[0].time, swarmed.filter((e) => e.sourceLabel === "Hextech Rocket Swarm")[4].time + 0.25);
+  const swarmed = run("Q R W").events.filter((e) => e.sourceLabel === "Hextech Rocket Swarm");
+  near2(beams("Q R W")[0].time, swarmed[4].time + 0.25);
+  near2(swarmed[19].time - swarmed[0].time, 35 / 60);
+  assert.deepEqual([beams("Q E R W").length, beams("Q E wait{0.3s} R W").length], [1, 2]);
   assert.deepEqual([beams("Q{12s} R W wait{7s} W{4}").length, beams("Q{12s} R W wait{7s} W").length, beams("Q:placed R W").length], [1, 2, 2]);
   // By itself a turret is charged in Q.calc.BeamCooldown seconds: the last fifth of it comes with time.
   const sim = new Sim(data, { champion: "Heimerdinger", level: 11, combo: [] });
