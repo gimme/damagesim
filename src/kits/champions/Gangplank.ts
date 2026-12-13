@@ -5,38 +5,28 @@ import type { Sim } from "../../engine/sim.ts";
 
 // Gangplank — patch 16.24.
 // Hooks: Trial by Fire (cooldown-gated burn on basic attacks, refreshed by a Powder Keg exploding), and
-// the Powder Kegs. E places one, and Parrrley or an attack on one (Q:barrel, AA:barrel) sets off those
-// placed, the one by the target last. What the explosion deals is Powder Keg's, whichever set it off.
+// the Powder Keg's explosion, set off by Parrrley (Q:barrel, or Q:chain through a chain of kegs) or by
+// an attack (AA:barrel). What it deals is Powder Keg's, whichever set it off.
 
 const BURN_TICK = 0.25; // wiki: the burn ticks every 0.25s over P.dv.DoTDuration
 const CLUSTER_GAP = 0.25; // wiki: Cannon Barrage drops waves in clusters of 3, 0.25s apart
-const CHAIN_DELAY = 0.33; // wiki: 0.3s between a chain's explosions, as it rounds up to a game tick
-/** Counter: the kegs placed and not yet set off. */
-const KEGS = "gangplankKegs";
+const CHAIN_DELAY = 0.33; // wiki: 0.3s between the explosions of a chain, as it rounds up to a game tick
 
 const eValue = (sim: Sim, expr: string) => sim.evalExpr(expr, { slot: "E" });
 
 /**
- * Parrrley or an attack sets off the kegs placed: the one it lands on as it lands, each other
- * CHAIN_DELAY after the one before, and the target stands by the last. Spellblade is used up on the
- * keg, whose explosion deals it (wiki). `damage` is the hit's own, its crit applied, which the
- * explosion deals. A keg's health isn't counted: one placed is one a hit sets off.
+ * Parrrley or an attack lands on a keg at 1 health: the keg by the target explodes, that one or,
+ * `chained`, the next in its chain, CHAIN_DELAY later. Spellblade is used up on the keg, whose
+ * explosion deals it (wiki). `damage` is the hit's own, its crit applied, which the explosion deals.
  */
-function setOffKegs(sim: Sim, step: string, by: "Q" | "AA", castId: number, damage: number, crit: boolean) {
-  const placed = sim.counter(KEGS);
-  if (!placed) {
-    sim.warn(`${step} has no Powder Keg to set off: place one with E first`);
-    return;
-  }
-  sim.setCounter(KEGS, 0);
+function setOffKeg(sim: Sim, by: "Q" | "AA", chained: boolean, castId: number, damage: number, crit: boolean) {
   const blade = sim.useSpellblade();
   // Wiki: every time a keg explodes, Trial by Fire's cooldown resets.
   sim.startCooldown("trialByFire", 0);
-  const chained = placed - 1;
   // Parrrley is a ranged hit, and so is the explosion of the keg it lands on. A chained keg's isn't,
   // nor one an attack set off (in the practice tool, 16.24).
-  const explode = () => explosion(sim, castId, damage, crit, blade, by === "Q" && chained === 0);
-  if (chained > 0) sim.schedule(chained * CHAIN_DELAY, explode);
+  const explode = () => explosion(sim, castId, damage, crit, blade, by === "Q" && !chained);
+  if (chained) sim.schedule(CHAIN_DELAY, explode);
   else explode();
 }
 
@@ -107,8 +97,8 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     "Trial by Fire: off cooldown, a basic attack burns for P.calc.TotalDamage true damage over P.dv.DoTDuration (10 ticks); Parrrley does not trigger it, nor an attack on a keg. A Powder Keg exploding refreshes the cooldown.",
-    'Powder Keg: E places a keg, and Q:barrel or AA:barrel sets off the kegs placed ("E Q:barrel"). The explosion deals that hit\'s damage (it can crit) plus the champion bonus, ignoring E.dv.BarrelArmorPenetration% armor, as does what it sets off as it lands. With two or more placed ("E E Q:barrel") it reaches the target through a chain, 0.33s a keg. A keg\'s health isn\'t counted: one placed can be set off at once.',
-    "Parrrley applies on-hit effects as a ranged attack: items and runes take their ranged values for it, for what it sets off, and for the explosion of a keg it sets off alone (Blade of the Ruined King, Voltaic Cyclosword's Firmament and lethality, Bastionbreaker's Shaped Charge). A chained keg's explosion and one an attack set off are melee hits. Spellblade is used up on a keg and added to its explosion, as physical damage; other on-hit effects do nothing through a keg.",
+    "Powder Keg: Q:barrel is Parrrley on a keg by the target, Q:chain on one whose explosion reaches the target's through a chain, 0.33s later, and AA:barrel an attack on a keg by the target. The explosion deals that hit's damage (it can crit) plus the champion bonus, ignoring E.dv.BarrelArmorPenetration% armor, as does what it sets off as it lands. The keg is taken to be there at 1 health; E, which places one, deals nothing by itself.",
+    "Parrrley applies on-hit effects as a ranged attack: items and runes take their ranged values for it, for what it sets off, and for the explosion of the keg it lands on (Q:barrel: Blade of the Ruined King, Voltaic Cyclosword's Firmament and lethality, Bastionbreaker's Shaped Charge). A chained keg's explosion (Q:chain) and one an attack set off (AA:barrel) are melee hits. Spellblade is used up on a keg and added to its explosion, as physical damage; other on-hit effects do nothing through a keg.",
     'Cannon Barrage: by default the target takes the first two clusters of waves before it is out of the area, which slows it; the step\'s seconds are how long it stays, from the cast (R{7s} for every wave). Its upgrades are options: "deathsDaughter" (the first cannonball\'s true damage) and "fireAtWill" (6 more waves, in clusters every dv.ZoneDuration / 6 s).',
   ],
   options: [
@@ -120,7 +110,7 @@ const kit: ChampionKit = {
     variants: {
       barrel: {
         label: "barrel",
-        note: "The attack lands on a Powder Keg and sets off those placed with E: the explosion deals the attack's damage (it can crit) plus the champion bonus, as a melee hit. The attack itself does not hit the target.",
+        note: "The attack lands on a Powder Keg by the target: the explosion deals the attack's damage (it can crit) plus the champion bonus, as a melee hit. The attack itself does not hit the target.",
         offTarget: true,
       },
     },
@@ -148,15 +138,21 @@ const kit: ChampionKit = {
       variants: {
         barrel: {
           label: "barrel",
-          note: "Parrrley lands on a Powder Keg and sets off those placed with E: the explosion deals the shot's damage (it can crit) plus the champion bonus. With one keg placed the explosion is a ranged hit, as Parrrley is; with more it reaches the target through a chain, as a melee hit. The shot itself does not hit the target.",
+          note: "Parrrley lands on a Powder Keg by the target: the explosion deals the shot's damage (it can crit) plus the champion bonus, as a ranged hit, like Parrrley. The shot itself does not hit the target.",
           // The explosion slows, not the shot (hooks).
+          cc: [],
+          components: [],
+        },
+        chain: {
+          label: "chained barrel",
+          note: "Parrrley lands on a Powder Keg whose explosion sets off the one by the target, 0.33s later: it deals the shot's damage (it can crit) plus the champion bonus, as a melee hit. The shot itself does not hit the target.",
           cc: [],
           components: [],
         },
       },
     },
     W: { noTarget: true, notes: ["Heal/cleanse only."] },
-    E: { noTarget: true, notes: ["Places a keg as its cast time ends; Q:barrel or AA:barrel sets it off, and its damage is the explosion's."] },
+    E: { noTarget: true, notes: ["Places a keg, which deals nothing by itself: its explosion is Q:barrel's, Q:chain's or AA:barrel's."] },
     R: {
       notes: ["Waves fall in clusters of 3 every dv.CannonInterval s after dv.CannonDelay."],
       // Not the player's choice but the target's way out of the area: R{4s} is 4s in it from the cast.
@@ -167,20 +163,19 @@ const kit: ChampionKit = {
   },
   hooks: {
     onCast(sim: Sim, cast) {
-      if (cast.slot === "E") sim.schedule(cast.castTime ?? 0, () => sim.setCounter(KEGS, sim.counter(KEGS) + 1));
-      if (cast.slot !== "Q" || cast.variant !== "barrel") return;
-      // The shot flies to the keg, by the target, and lands with its crit.
+      if (cast.slot !== "Q" || (cast.variant !== "barrel" && cast.variant !== "chain")) return;
+      // The shot flies to the keg, as far as the target, and lands with its crit.
       sim.schedule((cast.castTime ?? 0) + sim.evalExpr("reach / missileSpeed", { slot: "Q" }), () => {
         const c = sim.critFactor();
         const mult = sim.evalExpr("1 + dv.CritDamageMod * (critDamage - 1)", { slot: "Q" });
         const factor = c.crit ? mult : sim.critMode() === "expected" ? 1 + sim.stats.critChance * (mult - 1) : 1;
-        setOffKegs(sim, "Q:barrel", "Q", cast.castId, sim.evalExpr("calc.ShotDamage", { slot: "Q" }) * factor, c.crit);
+        setOffKeg(sim, "Q", cast.variant === "chain", cast.castId, sim.evalExpr("calc.ShotDamage", { slot: "Q" }) * factor, c.crit);
       });
     },
     onAttack(sim: Sim, atk) {
       if (atk.fromAbility || atk.phantom) return;
       if (atk.variant === "barrel") {
-        setOffKegs(sim, "AA:barrel", "AA", atk.castId, sim.stats.ad * atk.critFactor, atk.crit);
+        setOffKeg(sim, "AA", false, atk.castId, sim.stats.ad * atk.critFactor, atk.crit);
         return;
       }
       if (!sim.isReady("trialByFire")) return;

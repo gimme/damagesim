@@ -284,10 +284,10 @@ Curtain Call; Corki's `R:big`); one that is always the last of its recasts sets 
 variant with `offTarget: true`. It keeps an attack's timing and crit, but deals the target nothing by
 itself and applies no on-hit or on-attack effects of items, runes or buffs; the kit's `onAttack` hook
 gets it (`atk.variant`, `atk.critFactor`) and deals what comes of it. An ability aimed the same way is
-a variant without components whose hook schedules the hit (`Q:barrel`). What is placed for them to hit
-is state the hooks keep: an ability's step places one (E, a keg), and a step that finds none warns and
-does nothing. `sim.useSpellblade()` takes
-Spellblade's hit, used up, for what stores or deals it in the attack's place (the keg's explosion).
+a variant without components whose hook schedules the hit (`Q:barrel`; `Q:chain` where it reaches the
+target through a chain of kegs). What they hit is taken to be there: the step that places it (E) sets
+nothing up. `sim.useSpellblade()` takes Spellblade's hit, used up, for what deals it in the attack's
+place (the keg's explosion).
 
 **A number an attack takes** (`kit.attack.variableCount`, as a cast's object form): Graves's
 `{ unit: 'pellets', default: 4, min: 1, max: 4 }`. An attack step sets it (`AA{2}`), the attack's
