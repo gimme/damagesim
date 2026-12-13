@@ -6,11 +6,14 @@ import type { ReactNode } from "react";
 import { statIcon } from "../data.ts";
 import { ChampIcon } from "./icons.tsx";
 import { TYPE_COLOR, TYPE_LABEL } from "./charts.tsx";
+import { resistMultiplier } from "../../engine/damage.ts";
 import type { SimResult } from "../../engine/sim.ts";
 
 /** A number with up to `d` decimals, none where they'd be zeros: 79.3, 137, 1,613. */
 const num = (v: number, d = 1) => (Number.isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : "–");
 const pct = (v: number, d = 1) => `${num(v * 100, d)}%`;
+/** A change: +8.8%, −2%. */
+const signed = (v: number) => `${v < 0 ? "−" : "+"}${pct(Math.abs(v))}`;
 /** A part of a stat shown to a decimal, itself to one while it's short: 79.3, 252. */
 const part = (v: number) => num(v, Math.abs(v) < 100 ? 1 : 0);
 
@@ -51,6 +54,7 @@ function tiles(s: SimResult["stats"]): Tile[] {
   const flatArmorPen = s.lethality + s.armorPenFlat;
   // The haste of the basic abilities and of the ultimate: one number, or the two where haste of their own sets them apart.
   const [basic, ult] = [s.abilityHaste + s.basicAbilityHaste, s.abilityHaste + s.ultimateHaste];
+  const cdr = (haste: number) => `${pct(1 - 100 / (100 + haste), 0)} CDR`;
   const ofBonus = (v: number, resist: string) => (v ? ` · ${pct(v)} of bonus ${resist}` : "");
   return [
     { icon: "scalead", label: "Attack damage", value: num(s.ad), detail: split(part(s.baseAd), part(s.bonusAd)), has: true },
@@ -81,7 +85,7 @@ function tiles(s: SimResult["stats"]): Tile[] {
       icon: "scaleah",
       label: "Ability haste",
       value: basic === ult ? num(basic) : pair(num(basic), num(ult)),
-      detail: basic !== ult ? "basic | ultimate" : basic ? `cooldowns −${pct(1 - 100 / (100 + basic), 0)}` : undefined,
+      detail: basic !== ult ? <span title={`${cdr(basic)} | ${cdr(ult)}`}>basic | ultimate</span> : basic ? cdr(basic) : undefined,
       has: basic > 0 || ult > 0,
     },
     {
@@ -104,7 +108,11 @@ function tiles(s: SimResult["stats"]): Tile[] {
   ];
 }
 
-/** What the target takes of a damage type: the share that gets through its resist, a bar beside it, and the resist before and after the champion's penetration. */
+/**
+ * What the target takes of a damage type: the share that gets through its resist, a bar beside it, and
+ * the resist before and after the champion's penetration. What the penetration adds is the bar's
+ * striped end, and under it, by a key of those stripes, how much more damage that is: of 69.7% made 76.1%, +9.1%.
+ */
 function Taken({
   type,
   icon,
@@ -120,6 +128,13 @@ function Taken({
   effective: number;
   taken: number;
 }) {
+  const label = TYPE_LABEL[type].toLowerCase();
+  const penetrated = Math.abs(effective - value) >= 0.05;
+  // What it would take with no penetration, and how much more damage the penetration makes of it.
+  const without = resistMultiplier(value);
+  const more = signed(taken / without - 1);
+  const share = (v: number) => Math.min(1, Math.max(0, v)) * 100;
+  const solid = share(Math.min(without, taken));
   return (
     <div className="stat">
       <dt>
@@ -129,17 +144,22 @@ function Taken({
       <dd>
         <div className="stat-value num">
           {pct(taken)}
-          <span className="taken-bar" aria-hidden>
-            <span style={{ width: `${Math.min(1, Math.max(0, taken)) * 100}%`, background: TYPE_COLOR[type] }} />
+          <span className="taken-bar" style={{ color: TYPE_COLOR[type] }} aria-hidden>
+            <span style={{ width: `${solid}%` }} />
+            {penetrated && <span className="gain" style={{ width: `${share(taken) - solid}%` }} />}
           </span>
         </div>
         <div className="stat-detail num">
           {resist} {num(value, 0)}
-          {Math.abs(effective - value) >= 0.05 && (
-            <>
+          {penetrated && (
+            <span title={`With no penetration it would take ${pct(without)} of ${label} damage: yours makes that ${pct(taken)}, ${more} ${label} damage.`}>
               {" → "}
-              <span className="bonus">{num(effective)}</span> after penetration
-            </>
+              {part(effective)}{" "}
+              <span className="bonus">
+                <span className="gain-key" style={{ color: TYPE_COLOR[type] }} aria-hidden />
+                {more} damage
+              </span>
+            </span>
           )}
         </div>
       </dd>
@@ -198,7 +218,7 @@ export function Stats({ r }: { r: SimResult }) {
             </dd>
           </div>
           <Taken type="physical" icon="scalearmor" resist="Armor" value={t.armor} effective={t.effectiveArmor} taken={t.physicalMultiplier} />
-          <Taken type="magic" icon="scalemr" resist="Magic resist" value={t.mr} effective={t.effectiveMr} taken={t.magicMultiplier} />
+          <Taken type="magic" icon="scalemr" resist="MR" value={t.mr} effective={t.effectiveMr} taken={t.magicMultiplier} />
         </dl>
       </section>
     </div>

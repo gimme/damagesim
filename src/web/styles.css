@@ -2381,9 +2381,12 @@ table.data th.r {
 .stat.none .stat-icon img {
   opacity: 0.45;
 }
-/* Beside the share of a damage type the target takes: that much of the bar, the rest what its resist stops. */
+/* Beside the share of a damage type the target takes: that much of the bar in the type's color, the
+   rest what its resist stops. Of it, what the champion's penetration adds is the striped end, striped
+   as Item value's bars are. */
 .taken-bar {
   flex: 1;
+  display: flex;
   height: 8px;
   margin-left: 12px;
   border-radius: 4px;
@@ -2391,8 +2394,23 @@ table.data th.r {
   overflow: hidden;
 }
 .taken-bar span {
-  display: block;
   height: 100%;
+  background: currentColor;
+}
+.taken-bar .gain,
+.gain-key {
+  background: repeating-linear-gradient(135deg, currentColor 0 3px, color-mix(in srgb, currentColor 40%, var(--surface-2)) 3px 6px);
+}
+/* The stripes' key, before what they add: on one line with it */
+.stat-detail .bonus:has(.gain-key) {
+  white-space: nowrap;
+}
+.gain-key {
+  display: inline-block;
+  width: 10px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 2px;
 }
 /* A segmented control that fills its row, its buttons sharing the width. */
 .segmented.fill {

@@ -156,21 +156,34 @@ test("details tabs", async ({ ui }) => {
       await expect(tile(own, "Magic pen")).not.toHaveClass(/none/);
       await expect(tile(own, "Armor pen")).toHaveClass(/none/);
       await expect(tile(own, "Crit chance")).toHaveClass(/none/);
+      // Ultimate Hunter: the ultimate's haste beside the basic abilities', what each takes off a cooldown on hover
+      expect(await value(own, "Ability haste")).toMatch(/^\d+ \| \d+$/);
+      await expect(tile(own, "Ability haste").getByText("basic | ultimate")).toHaveAttribute("title", /^\d+% CDR \| \d+% CDR$/);
     },
   );
   await step(
-    "the target's: its health as its card has it, and what it takes of each type, of magic after the penetration",
+    "the target's: its health as its card has it, and what it takes of each type, of magic more by the penetration",
     async () => {},
     async () => {
       await expect(target.locator("h3")).toContainText("Squishy");
       const health = ui.card("Target").locator("table.target-stats tbody tr").first().locator("td").last();
       expect(await value(target, "Health")).toBe((await texts(health))[0]);
       const [physical, magic] = [tile(target, "Physical damage taken"), tile(target, "Magic damage taken")];
-      await expect(physical.locator(".stat-detail")).not.toContainText("after penetration");
-      await expect(magic.locator(".stat-detail")).toContainText("after penetration");
-      const left = num((await texts(magic.locator(".stat-detail .bonus")))[0]);
-      expect(Math.abs(num(await value(target, "Magic damage taken")) - 10000 / (100 + left))).toBeLessThan(0.1);
-      expect(num(await value(target, "Physical damage taken"))).toBeLessThan(num(await value(target, "Magic damage taken")));
+      /** A tile's bar: the widths of its parts, in percent of it. */
+      const bar = (of: Locator) => of.locator(".taken-bar span").evaluateAll((parts) => parts.map((p) => parseFloat((p as HTMLElement).style.width)));
+      // No armor penetration: its armor alone, and the bar the share it takes
+      expect((await texts(physical.locator(".stat-detail")))[0]).toMatch(/^Armor \d+$/);
+      const [whole, ...rest] = await bar(physical);
+      expect(rest).toEqual([]);
+      expect(Math.abs(whole - num(await value(target, "Physical damage taken")))).toBeLessThan(0.1);
+      // Sorcerer's Shoes: its magic resist before and after them, and the bar's striped end what they add, the damage more by as much
+      const [, after, more] = /^MR \d+ → ([\d.]+) \+([\d.]+)% damage$/.exec((await texts(magic.locator(".stat-detail")))[0])!.map(Number);
+      const share = num(await value(target, "Magic damage taken"));
+      expect(Math.abs(share - 10000 / (100 + after))).toBeLessThan(0.1);
+      const [solid, gain] = await bar(magic);
+      await expect(magic.locator(".taken-bar .gain")).toHaveCount(1);
+      expect(Math.abs(solid + gain - share)).toBeLessThan(0.1);
+      expect(Math.abs((gain / solid) * 100 - more)).toBeLessThan(0.1);
     },
   );
   await step(
