@@ -1,3 +1,4 @@
+import { START_UNSEEN } from "../../engine/effects.ts";
 import type { ChampionKit } from "../../engine/kit-types.ts";
 import type { Sim } from "../../engine/sim.ts";
 
@@ -10,18 +11,9 @@ const W_REFUND = 0.6; // tooltip: "the remaining Cooldown is reduced by 60%"
 const kit: ChampionKit = {
   id: "Fiddlesticks",
   status: "curated",
-  options: [
-    {
-      key: "unseen",
-      icon: "P",
-      label: "Start unseen (passive fear)",
-      default: 0,
-      toggle: true,
-      description: "The combo starts unseen/out of combat (or as an Effigy): the first ability hit fears the target, so a later Terrify deals double damage.",
-    },
-  ],
+  options: [{ ...START_UNSEEN, icon: "P" }],
   notes: [
-    'Terrify deals % current health with a minimum (dv.MinimumDamage); both are doubled if the target was already feared by Fiddlesticks (passive fear with the "unseen" option, or Q:feared). Terrify\'s own fear does not double its damage.',
+    'Terrify deals % current health with a minimum (dv.MinimumDamage); both are doubled if the target was already feared by Fiddlesticks (passive fear with the "Start unseen" parameter, or Q:feared). Terrify\'s own fear does not double its damage.',
     "Bountiful Harvest (dv.DrainDuration) and Crowstorm's channel (dv.ChannelTime) lock Fiddlesticks out of other actions. A full Bountiful Harvest channel cuts its remaining cooldown by 60%.",
   ],
   abilities: {
@@ -116,7 +108,7 @@ const kit: ChampionKit = {
       }
       if (inst.fromMark || inst.flags.kind !== "ability" || !inst.flags.slot || inst.flags.slot === "P") return;
       // Passive: the first ability hit while unseen fears the target (and counts as "recently feared").
-      if (sim.opt.unseen && !sim.counter("fiddle.opened")) {
+      if (sim.opt[START_UNSEEN.key] && !sim.counter("fiddle.opened")) {
         sim.setCounter("fiddle.opened", 1);
         sim.applyCC("immobilize", sim.evalExpr("Q.dv.FearDuration", { slot: "Q" }), inst.castId, inst.flags.slot);
         // Terrify's own damage is not doubled by its own fear.

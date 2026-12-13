@@ -1116,4 +1116,13 @@ test("Unseen: a key once the build has Umbral Glaive, adding the step that gives
     () => ui.page.locator("summary", { hasText: "parameters" }).click(),
     () => expect(ui.page.getByRole("checkbox", { name: "Start unseen", exact: true })).not.toBeChecked(),
   );
+  await step(
+    "Fiddlesticks with Umbral Glaive: one Start unseen, by his passive and the glaive",
+    () => ui.open({ champion: "Fiddlesticks", items: [3179, null, null, null, null, null], combo: "E Q AA" }),
+    async () => {
+      await ui.page.locator("summary", { hasText: "parameters" }).click();
+      await expect(ui.page.getByRole("checkbox", { name: "Start unseen", exact: true })).toHaveCount(1);
+      await expect(ui.page.locator(".row", { hasText: "Start unseen" }).locator(".opt-sources [role=img]")).toHaveCount(2);
+    },
+  );
 });

@@ -15,6 +15,7 @@ import {
   pct,
   SELF_HP,
   selfHp,
+  START_UNSEEN,
   startStacks,
   type AttackInfo,
   type DamageInstance,
@@ -603,20 +604,9 @@ const ITEMS: Record<number, Factory> = {
       limitations: [
         `Only your abilities' stealth is simulated as being out of the enemies' sight: ${unseenFor}s of invisibility or camouflage readies it, until ${readyFor}s after the stealth ends, and a camouflage cast before the fight has begun has lasted that long already. Out of their sight otherwise (brush, fog of war) is an unseen step in the combo, or the option as the combo starts.`,
       ],
-      options: [
-        {
-          key: "umbral.unseen",
-          label: "Start unseen",
-          default: 0,
-          min: 0,
-          max: 1,
-          step: 1,
-          description:
-            "The combo's first attack deals Umbral Glaive's bonus true damage. An unseen step in the combo readies it again, and so does a second of your abilities' stealth.",
-        },
-      ],
+      options: [START_UNSEEN],
       onStart(sim) {
-        if (sim.opt["umbral.unseen"]) goUnseen(sim);
+        if (sim.opt[START_UNSEEN.key]) goUnseen(sim);
         else sim.setCounter(UNSEEN_KEY, 0);
       },
       onStealthEnd(sim, seconds) {

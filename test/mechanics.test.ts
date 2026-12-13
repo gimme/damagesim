@@ -77,14 +77,14 @@ test("Energized: the first attack is (or with energized.ready off, none), and th
   assert.equal(formatCombo(parseCombo("AA energized Q")), "AA energize Q");
 });
 
-test("Umbral Glaive's Nightstalker: on no attack unless unseen, the first with umbral.unseen, and the next after each unseen step; in Item value's ranking too, by the combo's step", () => {
+test("Umbral Glaive's Nightstalker: on no attack unless unseen, the first with start.unseen, and the next after each unseen step; in Item value's ranking too, by the combo's step", () => {
   const procs = (combo: string, options: Record<string, number> = {}) => {
     const r = simulate(data, { champion: "Jinx", level: 11, items: ["Umbral Glaive"], options, combo, target: dummy });
     const attacks = bySource(r, "AA").map((e) => e.castId);
     return r.events.filter((e) => e.label === "Nightstalker").map((e) => attacks.indexOf(e.castId));
   };
   assert.deepEqual(procs("AA*3"), []);
-  assert.deepEqual(procs("AA*3", { "umbral.unseen": 1 }), [0]);
+  assert.deepEqual(procs("AA*3", { "start.unseen": 1 }), [0]);
   assert.deepEqual(procs("AA unseen AA AA unseen unseen AA"), [1, 3]);
   // An attack launched before the step has nothing of it: a ranged one in flight as it's taken.
   assert.deepEqual(procs("AA unseen"), []);
@@ -106,6 +106,17 @@ test("Umbral Glaive's Nightstalker: on no attack unless unseen, the first with u
   )!;
   assert.ok(bonus.final! > 0);
   assert.ok(Math.abs(gain("unseen AA") - gain("AA") - bonus.final!) < 1e-6);
+});
+
+test("Start unseen is one parameter for Umbral Glaive and Fiddlesticks: his first ability hit fears, doubling a later Terrify, and the glaive's first attack has its bonus", () => {
+  const run = (unseen: number) =>
+    simulate(data, { champion: "Fiddlesticks", level: 11, items: ["Umbral Glaive"], options: { "start.unseen": unseen }, combo: "E Q AA", target: dummy })
+      .events;
+  const terrify = (events: ReturnType<typeof run>) => events.find((e) => e.label === "Terrify")!.final!;
+  const [seen, unseen] = [run(0), run(1)];
+  assert.ok(!seen.some((e) => e.label === "Nightstalker"));
+  assert.ok(unseen.some((e) => e.label === "Nightstalker"));
+  assert.ok(Math.abs(terrify(unseen) - 2 * terrify(seen)) < 1e-6);
 });
 
 test("Umbral Glaive's Nightstalker after a stealth: ready once an ability's invisibility or camouflage has lasted 1s, until 4s after it ends, an attack or a cast ending it as the wiki has each", () => {

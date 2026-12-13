@@ -569,7 +569,7 @@ const RUNES: Record<number, Factory> = {
     const v = rune.values;
     return base(rune, {
       description: "If you damage the champion first, for 3s your damage also deals 7% of it as true damage (lands 0.4s later).",
-      options: [{ key: "firstStrike.active", label: "First Strike: you hit first", default: 1, min: 0, max: 1, step: 1 }],
+      options: [{ key: "firstStrike.active", label: "First strike", default: 1, min: 0, max: 1, step: 1 }],
       limitations: ["The 7% bonus is not itself amplified by damage modifiers (unverified in-game)."],
       afterDamage(sim, inst) {
         if (inst.source === `rune:${rune.id}`) return;

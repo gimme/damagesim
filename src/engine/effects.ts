@@ -297,6 +297,21 @@ export const SELF_HP: KitOption = {
 };
 
 /**
+ * Out of the enemies' sight as the combo starts, shared by Umbral Glaive (its next attack readied)
+ * and Fiddlesticks (his first ability hit fears).
+ */
+export const START_UNSEEN: KitOption = {
+  key: "start.unseen",
+  label: "Start unseen",
+  default: 0,
+  min: 0,
+  max: 1,
+  step: 1,
+  description:
+    "The combo starts with you out of the enemies' sight (or Fiddlesticks as an Effigy): Umbral Glaive's first attack deals its bonus true damage, and Fiddlesticks' first ability hit fears the target, so a later Terrify deals double damage. An unseen step in the combo readies Umbral Glaive again, and so does a second of your abilities' stealth.",
+};
+
+/**
  * Seconds you've already been fighting when the combo starts, shared by what builds up over a fight:
  * the damage bonus of Liandry's Torment, Riftmaker and Haunting Guise, and Grasp of the Undying's
  * charge. None takes more than 4 seconds.

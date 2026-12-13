@@ -62,13 +62,13 @@ Combo shorthand: "Q W E R P AA AA*3 3AA AA! AA? Q! Q? Q:variant AA:variant Q{out
   energize: makes you Energized, so the next attack (or Voltaic's Galvanize) fires your Energized
   items; the game's Energize charges, mostly from moving, aren't simulated.
   unseen: you've been out of the enemies' sight, so the next attack has Umbral Glaive's bonus true
-  damage (umbral.unseen, 0/1, default 0: unseen as the combo starts). Your abilities' stealth counts by
-  itself: a second of invisibility or camouflage readies it, until 4s after the stealth ends, an
-  attack or a cast ending it as in the game ("R wait{1s} AA" for Kha'Zix). A camouflage cast before
-  the fight has begun (no attack yet, no cast at the target, no active) is taken as cast ahead of it,
-  faded in and lasting already ("Q AA" for Twitch, "R AA" for Rengar); cast in a fight, it takes its
-  time. Leaving a stealth arms Sudden Impact too. Whether the enemies see you otherwise (brush, fog of
-  war) isn't simulated: that's the step's to say.
+  damage (start.unseen, 0/1, default 0: unseen as the combo starts; Fiddlesticks' passive fear reads
+  it too). Your abilities' stealth counts by itself: a second of invisibility or camouflage readies
+  it, until 4s after the stealth ends, an attack or a cast ending it as in the game ("R wait{1s} AA"
+  for Kha'Zix). A camouflage cast before the fight has begun (no attack yet, no cast at the target,
+  no active) is taken as cast ahead of it, faded in and lasting already ("Q AA" for Twitch, "R AA"
+  for Rengar); cast in a fight, it takes its time. Leaving a stealth arms Sudden Impact too. Whether
+  the enemies see you otherwise (brush, fog of war) isn't simulated: that's the step's to say.
   A number past what the cast allows runs as the nearest it does, with a warning.
 
 Common options: self.hpPercent (your HP in %, for Last Stand etc.), gameTime (minutes; Gathering Storm,
