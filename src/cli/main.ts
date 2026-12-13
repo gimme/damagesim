@@ -364,11 +364,16 @@ async function main() {
         console.log(`${d.name} — ${d.title} (${d.attackType}, kit: ${d.kitStatus})  level ${d.level}`);
         if (d.kitNotes.length) console.log(d.kitNotes.map((n) => `  note: ${n}`).join("\n"));
         if (d.options.length) console.log(`  options: ${d.options.map((x) => `${x.key}=${x.default} (${x.label})`).join("; ")}`);
+        for (const v of d.attackVariants) console.log(`  attack variant "AA:${v.key}": ${v.label}${v.note ? ` — ${v.note}` : ""}`);
         for (const a of d.abilities) {
           console.log(`\n[${a.slot}] ${a.name}  rank ${a.rank}/${a.maxRank}${a.cooldown ? `  cd ${a.cooldown.join("/")}` : ""}`);
           console.log(`  ${a.tooltip.replace(/\n+/g, " | ")}`);
           for (const c of a.components) console.log(`  • ${c.label} [${c.type}${c.hits !== 1 ? `, ×${c.hits}` : ""}] = ${num(c.value, 1)}    ${c.formula}`);
-          for (const v of a.variants) console.log(`  variant "${v.key}": ${v.label} — ${v.components.map((c) => `${c.label} ${num(c.value, 1)}`).join(", ")}`);
+          // Its hits, or what it does where a hook deals them (Gangplank's Q:barrel).
+          for (const v of a.variants)
+            console.log(
+              `  variant "${v.key}": ${v.label} — ${v.components.length ? v.components.map((c) => `${c.label} ${num(c.value, 1)}`).join(", ") : (v.note ?? "")}`,
+            );
           for (const n of a.notes) console.log(`  note: ${n}`);
         }
       });

@@ -42,7 +42,7 @@ const REVIEWED: Record<string, string> = {
   "Jax R": "Grandmaster-at-Arms is a mark consumed by basic attacks",
   "Kennen W": "every-5th-attack passive; crit via the game formula TotalDamagePassiveCrit",
   "Aphelios R": "crit via the game formula CritDamageModCalc",
-  "Gangplank E": "barrel damage is Q:barrel (canCrit)",
+  "Gangplank E": "the keg's explosion is dealt by a hook, with the crit of the Parrrley or attack that set it off (Q:barrel, AA:barrel)",
   "Yunara Q": "spread attacks only hit other enemies",
   "Viego Q": "on-hit/crit refer to the passive and the second strike (a basic attack fired by a hook); the stab scales with crit chance in its formula",
   "Twitch R": "the bolts are his basic attacks (R is a buff)",

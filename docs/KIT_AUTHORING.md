@@ -137,6 +137,7 @@ part that way when its hits are all one part of their source.
 | `proc: true` | proc damage (the wiki's "spell effects: proc", "deals proc damage"; Lux's Illumination, Kog'Maw W's on-hit): no spell effects (Liandry's, Luden's, Comet), no rune triggers (Electrocute, Dark Harvest, Conqueror, Cheap Shot), doesn't apply or detonate the kit's marks |
 | `noProc: true` | not ability damage, but not proc damage either (the wiki's "default damage"): no spell effects, still triggers runes. Also an ability's attack that works like a regular attack (Jayce W, Rengar Q), and an `attack: true` hit that is basic damage only (Zeri's Burst Fire) |
 | `execute: true` | a literal execute (Pyke R, Urgot's Mercy): `amount` is the health it executes below, its line. It kills a target at or under the line as it lands, and so sets off nothing at all; above it, it deals nothing. Like any damage counted past the kill, it counts for its full value (the line) as true damage with no amps or mitigation, also when the target's health is already past 0. Only the largest execute counts, whenever it lands (the target dies once). From a hook, `sim.deal` with `flags.execute` and the line as `amount`, every time it's checked, without comparing the health yourself: the results mark the line on the health bar whether it's reached or not (`executeLines`), and Settings can turn executes off. One a hook asks for, or one of a cast's hits landing together, lands after the rest of that instant's damage: the hits, then what they set off, then the execute, which checks the health they left |
+| `ranged: true` | a melee champion's hit that counts as a ranged one's (the wiki's "applies on-hit effects as a ranged attack": Gangplank's Parrrley): the on-hit effects it applies and what its damage sets off as it lands take the ranged values of items and runes (Blade of the Ruined King, Voltaic Cyclosword's Firmament and lethality, Bastionbreaker's Shaped Charge at its ranged share) |
 | `spell: true` | spell damage where the hit otherwise isn't: a passive's part of an attack (Diana's Moonsilver Blade), which is default damage unless marked |
 | `slot` | in the kit's `attack`: the basic ability whose passive deals the hit (Ekko W's Parallel Convergence, Teemo's Toxic Shot), shown under that ability, its `calc.`/`dv.` that ability's |
 | `min`, `max` | clamp the amount (e.g. Darius R cap) |
@@ -278,6 +279,15 @@ variant, `variants: { '4th': { label: '4th shot' } }`, which an attack step name
 Combo card offers on the step, and make it what it is in a hook that reads `atk.variant`. An ability
 whose casts are told apart the same way has an ordinary variant (`R:4th`, each R step one shot of
 Curtain Call; Corki's `R:big`); one that is always the last of its recasts sets `endsRecasts`.
+
+**An attack on something else than the target** (Gangplank's `AA:barrel`, on a Powder Keg): an attack
+variant with `offTarget: true`. It keeps an attack's timing and crit, but deals the target nothing by
+itself and applies no on-hit or on-attack effects of items, runes or buffs; the kit's `onAttack` hook
+gets it (`atk.variant`, `atk.critFactor`) and deals what comes of it. An ability aimed the same way is
+a variant without components whose hook schedules the hit (`Q:barrel`). What is placed for them to hit
+is state the hooks keep: an ability's step places one (E, a keg), an option says how many are out as
+the combo starts, and a step that finds none warns and does nothing. `sim.useSpellblade()` takes
+Spellblade's hit, used up, for what stores or deals it in the attack's place (the keg's explosion).
 
 **A number an attack takes** (`kit.attack.variableCount`, as a cast's object form): Graves's
 `{ unit: 'pellets', default: 4, min: 1, max: 4 }`. An attack step sets it (`AA{2}`), the attack's
@@ -455,7 +465,9 @@ long the pet is on the target (`Q{10s}`). Document the default.
 * Variants inherit the ability's buff/debuff/cc/castTime unless they set their own (`cc: []` clears).
 * `recastWindowFrom: 'previous'` measures `recastWindow` from the previous cast (Aatrox Q).
 * Buffs: `bonusArmorPenPercent` / `bonusMagicPenPercent`. Stats: `critChanceMult: [2]` (Yasuo passive).
-* `penPercent` on a component: extra % armor/MR penetration for that hit only (Gangplank barrels 0.4).
+* `penPercent` on a component, or on a hook's `sim.deal`: extra % penetration of the resist the hit's
+  type goes by, for that hit and for what it sets off as it lands, each by its own type (Gangplank's
+  kegs 0.4: Voltaic Cyclosword's Firmament, set off by one, ignores the armor too; a magic proc doesn't).
 * `target.immobilized`, `target.slowed`, `target.impaired`, `target.cced` (1/0) for CC-dependent effects.
 * Optional components in buffs/empowered attacks are enabled per attack: combo `AA+bounce`.
 * Mark components (onStack/dot/atMax) honour `delay`/`interval`.
@@ -475,7 +487,8 @@ Elise's `'buff.eliseSpiderForm'`, and hits at once):
 `onLaunch(sim, launch)` runs at the launch, for what
 happens on-attack (Lucian's double shot, Kalista's Soul-Marked), `preAttack`/`onAttack` at the hit,
 for what it does on-hit; what kit buffs add to it (`onHit`, `empowerAttacks`) is decided at the launch.
-`sim.launchAttack({ castId, amount, label })` fires an extra shot (Lucian's second). Useful Sim API: `sim.deal(request)`,
+`sim.launchAttack({ castId, amount, label })` fires an extra shot (Lucian's second). Hits a hook deals as one share a
+`hitId` (`sim.newHitId()`), and a `ranged: true` on the request is a component's (see Components). Useful Sim API: `sim.deal(request)`,
 `sim.schedule(delay, fn)`, `sim.counter(key)`/`setCounter`, `sim.evalExpr(expr, { slot: 'Q' })`,
 `sim.target`, `sim.stats`, `sim.time`, `sim.opt`, `sim.applyCC(kind, duration, castId)`,
 `sim.isReady(key)`/`startCooldown(key, s)`. Keep hooks small and comment why they're needed.

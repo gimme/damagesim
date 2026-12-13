@@ -276,7 +276,23 @@ export interface AttackHit {
   variant?: string;
   /** The number a basic attack takes, where its step sets it (kit.attack.variableCount); else the default. */
   count?: number;
+  /** An ability's hit that counts as a ranged champion's (ComponentSpec.ranged). */
+  ranged?: boolean;
 }
+
+/**
+ * What a hit passes on to what it sets off as it lands, the on-hit effects it applies and the procs
+ * of its damage: its own percent penetration (DamageRequest.penPercent), which each takes of the
+ * resist its type goes by, and counting as a ranged champion's (DamageRequest.ranged).
+ */
+interface HitShare {
+  armorPen: number;
+  magicPen: number;
+  ranged: boolean;
+}
+const NO_SHARE: HitShare = { armorPen: 0, magicPen: 0, ranged: false };
+/** Percent penetrations together: they multiply. */
+const combinePen = (a: number, b: number) => 1 - (1 - a) * (1 - b);
 
 /** What a buff adds to an attack, decided when it's launched: its on-hit components, and its
  *  empowerment, which uses up a charge (a buff whose last charge it takes ends when it hits). */
@@ -342,6 +358,8 @@ export class Sim {
   private action: number | undefined;
   /** While a cast's hits landing together are dealt: what they set off, to deal after them (see landTogether). */
   private setOff: (() => void)[] | null = null;
+  /** What the hit being dealt passes on to what it sets off as it lands (see HitShare). */
+  private hit: HitShare = NO_SHARE;
   private nextCastId = 1;
   private nextInstId = 1;
   private nextHitId = 1;
@@ -678,7 +696,8 @@ export class Sim {
     const env: CalcEnv = {
       rank: 1,
       level: overrides.level ?? this.level,
-      ranged: st.ranged,
+      // As the hit being dealt counts (Gangplank's Parrrley: Bastionbreaker's Shaped Charge, Titanic Hydra's Cleave).
+      ranged: this.countsRanged(),
       abilityHaste: st.abilityHaste,
       dataValue: (n) => values[n] ?? 0,
       stat: (stat, formula, target) => (target ? this.targetStat(stat, formula) : this.selfStat(stat, formula)),
@@ -1116,8 +1135,30 @@ export class Sim {
     return this.nextCastId++;
   }
 
-  private newHitId(): number {
+  /** A hit (DamageInstance.hitId) for parts a hook deals together (a keg's explosion). */
+  newHitId(): number {
     return this.nextHitId++;
+  }
+
+  /**
+   * Whether what's dealt now goes by the ranged values of items and runes: the champion is ranged, or
+   * the hit being dealt is a melee champion's that counts as a ranged one's (ComponentSpec.ranged:
+   * Gangplank's Parrrley), which holds for the on-hit effects it applies and what it sets off as it
+   * lands. What an effect is from the start (a stat, its description) goes by the champion alone.
+   */
+  countsRanged(): boolean {
+    return this.hit.ranged || this.champ.attackType === "ranged";
+  }
+
+  /** Run `run` as part of a hit that shares `hit` with what it sets off. */
+  private sharing<T>(hit: HitShare, run: () => T): T {
+    const outer = this.hit;
+    this.hit = hit;
+    try {
+      return run();
+    } finally {
+      this.hit = outer;
+    }
   }
 
   /** For components landing together (a cast's, a mark's): the hit of each one's hit landing at
@@ -1207,8 +1248,11 @@ export class Sim {
   deal(req: DamageRequest) {
     const kind = req.flags?.kind;
     if (req.flags?.execute && (this.dealing || this.setOff)) this.schedule(0, () => this.deal(req));
-    else if (this.setOff && (kind === "item" || kind === "rune" || kind === "summoner")) this.setOff.push(() => this.apply(req));
-    else this.apply(req);
+    else if (this.setOff && (kind === "item" || kind === "rune" || kind === "summoner")) {
+      // Dealt after the hits that set it off, as theirs still (what they share with it: see HitShare).
+      const hit = this.hit;
+      this.setOff.push(hit === NO_SHARE ? () => this.apply(req) : () => this.sharing(hit, () => this.apply(req)));
+    } else this.apply(req);
   }
 
   /** An attack, a cast or an active has begun, over when you're free again: the last so far, for what goes by it (an aura's reach). */
@@ -1218,6 +1262,19 @@ export class Sim {
   }
 
   private apply(req: DamageRequest) {
+    if (req.penPercent === undefined && !req.ranged) return this.applyShared(req);
+    // The hit's own penetration is of the resist its type goes by; what it sets off takes it by its own type.
+    const pen = req.penPercent ?? 0;
+    const type = req.type === "adaptive" ? (this.stats.adaptiveType === "physical" ? "physical" : "magic") : req.type;
+    const hit: HitShare = {
+      armorPen: type === "physical" ? combinePen(this.hit.armorPen, pen) : this.hit.armorPen,
+      magicPen: type === "magic" ? combinePen(this.hit.magicPen, pen) : this.hit.magicPen,
+      ranged: this.hit.ranged || !!req.ranged,
+    };
+    this.sharing(hit, () => this.applyShared(req));
+  }
+
+  private applyShared(req: DamageRequest) {
     // Burns and bleeds that stop with the combo (settings.finishDots off), an aura's damage with them: a tick after its end deals nothing.
     if (!this.settings.finishDots && (req.flags?.dot || req.flags?.aura) && this.time > this.comboEnd + 1e-9) return;
     const st = this.stats;
@@ -1280,13 +1337,13 @@ export class Sim {
         eff = effectiveResist(
           { base: this.target.baseArmor, bonus: this.target.bonusArmor },
           { flat: red.armorFlat, percent: red.armorPercent },
-          { percent: 1 - (1 - s.armorPenPercent) * (1 - (req.penPercent ?? 0)), bonusPercent: s.bonusArmorPenPercent, flat: s.lethality + s.armorPenFlat },
+          { percent: combinePen(s.armorPenPercent, this.hit.armorPen), bonusPercent: s.bonusArmorPenPercent, flat: s.lethality + s.armorPenFlat },
         );
       } else {
         eff = effectiveResist(
           { base: this.target.baseMr, bonus: this.target.bonusMr },
           { flat: red.mrFlat, percent: red.mrPercent },
-          { percent: 1 - (1 - s.magicPenPercent) * (1 - (req.penPercent ?? 0)), bonusPercent: s.bonusMagicPenPercent, flat: s.magicPenFlat },
+          { percent: combinePen(s.magicPenPercent, this.hit.magicPen), bonusPercent: s.bonusMagicPenPercent, flat: s.magicPenFlat },
         );
       }
       resistMult = resistMultiplier(eff);
@@ -1694,6 +1751,7 @@ export class Sim {
         label: comp.label,
         sourceLabel: ctx.sourceLabel,
         fromAbility: ctx.slot,
+        ...(comp.ranged ? { ranged: true } : {}),
       });
       return;
     }
@@ -1714,6 +1772,7 @@ export class Sim {
       castId: comp.sameCast === false ? this.newCastId() : ctx.castId,
       hitId: ctx.hitId,
       ...(comp.penPercent !== undefined ? { penPercent: this.evalExpr(comp.penPercent, ectx) } : {}),
+      ...(comp.ranged ? { ranged: true } : {}),
       // Abilities that apply on-hit (Ezreal Q, Fizz Q) count as on-hit for marks like Fizz W.
       flags: { ...componentFlags(comp, ctx.slot), onHit: !!comp.onHit, crit },
       ...(comp.note ? { note: comp.note } : {}),
@@ -1729,6 +1788,7 @@ export class Sim {
         sourceLabel: ctx.sourceLabel,
         fromAbility: ctx.slot,
         onHitOnly: true,
+        ...(comp.ranged ? { ranged: true } : {}),
       });
     }
   }
@@ -1772,8 +1832,10 @@ export class Sim {
    */
   launchAttack(o: Omit<AttackHit, "fromAbility" | "buffParts" | "launched" | "launch">) {
     const launch: AttackLaunch = { castId: o.castId };
-    for (const e of this.attackEffects(false)) e.onLaunch?.(this, launch);
-    const buffParts = this.takeBuffParts(false);
+    const off = this.offTarget(o.variant);
+    for (const e of this.attackEffects(false, off)) e.onLaunch?.(this, launch);
+    // An attack on something else uses up none of what empowers the next one.
+    const buffParts = off ? [] : this.takeBuffParts(false);
     const travel = this.attackTravel();
     if (travel > 0) {
       const launched = this.time;
@@ -1782,9 +1844,29 @@ export class Sim {
   }
 
   /** The effects an attack triggers: all, or the kit's own for an attack that is an ability
-   *  (kit.attack.ability), which applies no on-hit or on-attack effects. */
-  private attackEffects(fromAbility: boolean): Effect[] {
-    return !fromAbility && this.kit.attack?.ability ? this.effects.filter((e) => e.source === "kit") : this.effects;
+   *  (kit.attack.ability), which applies no on-hit or on-attack effects, and for one that lands on
+   *  something else than the target (`off`). */
+  private attackEffects(fromAbility: boolean, off = false): Effect[] {
+    return off || (!fromAbility && this.kit.attack?.ability) ? this.effects.filter((e) => e.source === "kit") : this.effects;
+  }
+
+  /**
+   * Spellblade's hit, used up, for an attack or an on-hit ability landing on something else than the
+   * target (Gangplank's Powder Keg, whose explosion then deals it): none unless it's ready. What it
+   * does beside its damage where it lands (Iceborn Gauntlet's field, Bloodsong's Expose Weakness)
+   * isn't the target's.
+   */
+  useSpellblade(): DamageRequest | undefined {
+    for (const e of this.effects) {
+      const hit = e.spellblade?.(this);
+      if (hit) return hit;
+    }
+    return undefined;
+  }
+
+  /** Whether a basic attack's variant lands on something else than the target (AttackVariantSpec.offTarget). */
+  private offTarget(variant: string | undefined): boolean {
+    return !!variant && !!this.kit.attack?.variants?.[variant]?.offTarget;
   }
 
   /**
@@ -1834,8 +1916,11 @@ export class Sim {
 
   /** Resolve a basic attack (or an attack-like ability hit) landing on the target: launched now,
    *  unless launchAttack launched it. */
-  performAttackHit(o: AttackHit) {
-    const effects = this.attackEffects(!!o.fromAbility);
+  performAttackHit(o: AttackHit): void {
+    // A hit that counts as a ranged champion's: so do the on-hit effects it applies, as they're worked out and as they land.
+    if (o.ranged && !this.hit.ranged) return this.sharing({ ...this.hit, ranged: true }, () => this.performAttackHit(o));
+    const off = !o.fromAbility && this.offTarget(o.variant);
+    const effects = this.attackEffects(!!o.fromAbility, off);
     const hitId = o.hitId ?? this.newHitId();
     /** A basic attack that is an ability (Zeri's): spell damage, no on-hit or on-attack effects. */
     const abilityAttack = !o.fromAbility && !!this.kit.attack?.ability;
@@ -1877,6 +1962,12 @@ export class Sim {
       ...(o.variant !== undefined && !o.fromAbility ? { variant: o.variant } : {}),
       ...(count !== undefined ? { count } : {}),
     };
+    if (off) {
+      // It lands on something else: the kit's hooks deal what comes of it (Gangplank's keg).
+      for (const e of effects) e.preAttack?.(this, atk);
+      for (const e of effects) e.onAttack?.(this, atk);
+      return;
+    }
     /** Its parts that land later (critAttack). */
     const later: DamageRequest[] = [];
 
@@ -2069,7 +2160,8 @@ export class Sim {
     // after them; an attack lands with its on-hit effects, then what they set off (landTogether).
     if (this.setOff) {
       attack();
-      this.setOff.push(onHits);
+      const hit = this.hit;
+      this.setOff.push(hit === NO_SHARE ? onHits : () => this.sharing(hit, onHits));
     } else this.landTogether([attack, onHits]);
   }
 

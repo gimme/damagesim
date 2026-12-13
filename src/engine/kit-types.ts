@@ -118,8 +118,14 @@ export interface ComponentSpec {
    * Convergence): shown under that ability, and `calc.`/`dv.` are its spell's.
    */
   slot?: "Q" | "W" | "E" | "R";
-  /** Extra percent armor/MR penetration for this hit only (fraction), e.g. Gangplank barrels 0.4. */
+  /** Extra percent armor/MR penetration (fraction) for this hit and what it sets off as it lands. */
   penPercent?: Expr;
+  /**
+   * A melee champion's hit that counts as a ranged one's (Gangplank's Parrrley, "applies on-hit effects
+   * as a ranged attack"): the on-hit effects it applies and what its damage sets off as it lands take
+   * the ranged values of items and runes (Blade of the Ruined King, Voltaic Cyclosword, Bastionbreaker).
+   */
+  ranged?: boolean;
   /** For attack/onHit components: fraction of item on-hit damage applied (Azir's soldiers, Akshan's E and R). */
   onHitEffectiveness?: Expr;
   /**
@@ -320,6 +326,12 @@ export interface VariantSpec {
 export interface AttackVariantSpec {
   label: string;
   note?: string;
+  /**
+   * The attack lands on something else than the target (one of Gangplank's Powder Kegs): it deals the
+   * target nothing by itself and applies no on-hit or on-attack effects of items, runes or buffs to it.
+   * The kit's own hooks get it (`atk.variant`, its crit) and deal what comes of it.
+   */
+  offTarget?: boolean;
 }
 
 export interface AbilitySpec {

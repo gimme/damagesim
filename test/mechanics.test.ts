@@ -2258,3 +2258,125 @@ test("K'Sante's Path Maker dashes at the data's speeds: DashSpeedBase, and DashS
   assert.ok(near(first, w.MinChargeTime[1] + range / w.DashSpeedBase[1]));
   assert.notEqual(w.DashSpeedBase[1], w.DashSpeedAO[1]);
 });
+
+// Gangplank's kegs, as measured in the practice tool (16.24): a dummy of 1700 health (174 of it bonus), 65 armor, 40 magic resist.
+const gangplank = (combo: string, items: string[], more: Partial<Scenario> = {}) =>
+  simulate(data, {
+    champion: "Gangplank",
+    level: 11,
+    skillOrder: "QEW",
+    items,
+    // The page measured with: of these Cut Down and Scorch deal or amplify damage, and two Adaptive Force shards give AD.
+    runes: ["Stormraider's Surge", "Nimbus Cloak", "Transcendence", "Scorch", "Legend: Haste", "Cut Down", 5008, 5008, 5011],
+    combo,
+    target: { maxHp: 1700, bonusHp: 174, armor: 65, mr: 40 },
+    ...more,
+  });
+
+test("Gangplank: a keg's armor penetration is also that of what its explosion sets off (Voltaic Cyclosword's Firmament), as in the practice tool", () => {
+  const r = gangplank("E Q:barrel", ["Voltaic Cyclosword"]);
+  const [firmament, bonus, keg, scorch] = r.events;
+  assert.deepEqual(
+    r.events.map((e) => e.label),
+    ["Firmament", "Powder Keg (champion bonus)", "Powder Keg", "Scorch"],
+  );
+  // 65 armor less the keg's 40%, then Voltaic's 10 lethality and Firmament's 15: for all three.
+  for (const e of [firmament, bonus, keg]) near2(e.effectiveResist!, 65 * 0.6 - 25);
+  assert.equal(Math.round(r.totalDamage - scorch.final!), 519);
+  assert.equal(Math.round(r.totalDamage), 543);
+  assert.equal(Math.round(gangplank("E Q:barrel", ["Voltaic Cyclosword"], { options: { "energized.ready": 0 } }).totalDamage), 369);
+  // A hit of another type takes none of it: Scorch's magic damage, against all 40 magic resist.
+  assert.equal(scorch.effectiveResist, 40);
+});
+
+test("Gangplank: the champion bonus lands before the keg's damage, with Cut Down, and each fires Galvanize, Firmament once, as in the practice tool", () => {
+  const r = gangplank("E Q:barrel!", ["Hexoptics C44", "Infinity Edge", "Lord Dominik's Regards", "Stormrazor", "Voltaic Cyclosword"], {
+    target: { maxHp: 2000, bonusHp: 474, armor: 65, mr: 40 },
+    // From as far as Parrrley reaches: Hexoptics C44 adds nothing to a chained keg.
+    options: { distance: 600 },
+  });
+  assert.deepEqual(
+    r.events.map((e) => e.label),
+    ["Firmament", "Bolt", "Powder Keg (champion bonus)", "Bolt", "Powder Keg", "Scorch"],
+  );
+  assert.ok(r.events.slice(0, 5).every((e) => e.amps.some((a) => a.source === "Cut Down")));
+  assert.ok(!r.events.some((e) => e.amps.some((a) => a.source === "Hexoptics C44")));
+  assert.equal(Math.round(r.totalDamage), 1816);
+});
+
+test("Gangplank: Parrrley is a ranged hit, and so is the explosion of the keg it destroys; a chained keg's and one an attack set off are melee hits", () => {
+  const voltaic = data.items[6699].dataValues;
+  const firmament = (combo: string) => {
+    const r = gangplank(combo, ["Voltaic Cyclosword"]);
+    const f = r.events.find((e) => e.label === "Firmament")!;
+    // The lethality it grants is on the hit after it.
+    const lethality = 65 * 0.6 - r.stats.lethality - r.events[r.events.indexOf(f) + 1].effectiveResist!;
+    return [Math.round((f.raw / 1700) * 100), Math.round(lethality)];
+  };
+  const melee = [voltaic.PercentCurrentHPMelee, voltaic.LethalityBonusModMelee];
+  const ranged = [voltaic.PercentCurrentHPRanged, voltaic.LethalityBonusModRanged];
+  assert.deepEqual(firmament("Q:barrel"), ranged);
+  assert.deepEqual(firmament("E Q:barrel"), melee);
+  assert.deepEqual(firmament("AA:barrel"), melee);
+  assert.deepEqual(firmament("E AA:barrel"), melee);
+  // On the champion itself: Firmament and Blade of the Ruined King by their ranged values, Bastionbreaker's Shaped Charge at its ranged share.
+  const shot = gangplank("Q", ["Voltaic Cyclosword"]).events;
+  near2(shot.find((e) => e.label === "Firmament")!.raw, (1700 * voltaic.PercentCurrentHPRanged) / 100);
+  const blade = data.items[3153].dataValues;
+  const edge = (combo: string) => gangplank(combo, ["Blade of the Ruined King"]).events.find((x) => x.label === "Mist's Edge")!;
+  // Of the health the shot left; an attack's is worked out before its own damage.
+  near2(edge("Q").raw / edge("Q").targetHpBefore!, blade.RangedValue);
+  near2(edge("AA").raw / 1700, blade.MeleeValue);
+  const charge = (combo: string) => gangplank(combo, ["Bastionbreaker"]).events.find((e) => e.label === "Shaped Charge")!.raw;
+  const share = data.items[2520].dataValues.AbilityDamageRangeMod;
+  for (const combo of ["Q", "Q:barrel"]) near2(charge(combo), charge("E Q:barrel") * share);
+  near2(charge("AA:barrel"), charge("E Q:barrel"));
+});
+
+test("Gangplank: E places a keg, which Parrrley or an attack destroys at 1 health, setting off every keg out; the explosion is Powder Keg's, with its hit's crit", () => {
+  const kegs = (r: ReturnType<typeof simulate>) => r.events.filter((e) => e.label === "Powder Keg");
+  const e = data.champions.Gangplank.abilities.find((a) => a.slot === "E")!.spells[0];
+  // One keg is out at 1 health as the combo starts: Q:barrel sets it off as the shot lands, and one more placed is a chain, 0.33s on.
+  const one = gangplank("Q:barrel", []);
+  const two = gangplank("E Q:barrel", []);
+  assert.deepEqual(
+    kegs(one).map((k) => [k.source, k.sourceLabel, k.flags.slot, k.flags.aoe]),
+    [["E", "Powder Keg", "E", true]],
+  );
+  near2(kegs(two)[0].time - two.timeline[1].start, kegs(one)[0].time + 0.33);
+  near2(kegs(one)[0].raw, kegs(two)[0].raw);
+  assert.ok(one.events.every((x) => x.action === one.events[0].action));
+  // The shot's damage with its crit, the attack's with its own; the champion bonus never crits.
+  const crit = (combo: string) => gangplank(combo, ["Infinity Edge"]).events.filter((x) => x.source === "E");
+  const [bonus, shot] = crit("Q:barrel!");
+  assert.ok(shot.flags.crit && !bonus.flags.crit);
+  near2(shot.raw, crit("Q:barrel?")[1].raw * gangplank("Q", ["Infinity Edge"]).stats.critDamage);
+  near2(bonus.raw, e.dataValues.BonusDamageToChampions[3]);
+  near2(crit("AA:barrel!")[1].raw, gangplank("AA!", ["Infinity Edge"]).events[0].raw);
+  // An attack on a keg deals the target nothing by itself and applies nothing to it: no on-hit, no Trial by Fire.
+  const attack = gangplank("AA:barrel", ["Blade of the Ruined King"]);
+  assert.deepEqual([...new Set(attack.events.map((x) => x.source))], ["E", "rune:8237"]);
+  // The explosion refreshes Trial by Fire.
+  assert.ok(gangplank("AA Q:barrel AA", []).events.filter((x) => x.label === "Trial by Fire (burn)").length > 10);
+  // A keg placed in the combo has 3 health, less 1 a decay: a hit before then takes 1 and sets off nothing.
+  const fresh = gangplank("E Q:barrel", [], { options: { kegs: 0 } });
+  assert.equal(fresh.totalDamage, 0);
+  assert.ok(fresh.warnings.some((w) => /leaves the Powder Keg at 2 health/.test(w)));
+  const waited = gangplank(`E wait{${2 * 1}s} Q:barrel`, [], { options: { kegs: 0 } });
+  assert.equal(kegs(waited).length, 1);
+  assert.ok(gangplank("Q:barrel", [], { options: { kegs: 0 } }).warnings.some((w) => /finds no Powder Keg out/.test(w)));
+  // Every keg goes with the explosion: a second Q:barrel finds none.
+  assert.ok(gangplank("E Q:barrel Q:barrel", []).warnings.some((w) => /finds no Powder Keg out/.test(w)));
+});
+
+test("Gangplank: Spellblade is used up on the keg and dealt with its explosion as physical damage, through the keg's armor penetration (wiki)", () => {
+  const r = gangplank("Q:barrel AA", ["Lich Bane"]);
+  const blade = r.events.find((e) => e.label === "Spellblade (Powder Keg)")!;
+  assert.equal(blade.type, "physical");
+  near2(blade.effectiveResist!, 65 * 0.6);
+  assert.equal(blade.hitId, r.events.find((e) => e.label === "Powder Keg")!.hitId);
+  assert.ok(!r.events.some((e) => e.label === "Spellblade"));
+  // A keg not destroyed stores it for its own explosion.
+  const stored = gangplank("E Q:barrel wait{2s} AA:barrel", ["Lich Bane"], { options: { kegs: 0 } });
+  assert.ok(stored.events.some((e) => e.label === "Spellblade (Powder Keg)"));
+});

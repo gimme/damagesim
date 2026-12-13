@@ -120,6 +120,8 @@ export function describeChampion(sim: Sim) {
     kitStatus: kit.status,
     kitNotes: kit.notes ?? [],
     options: kit.options ?? [],
+    /** The basic attack's variants, which an attack step names (AA:4th, AA:barrel). */
+    attackVariants: Object.entries(kit.attack?.variants ?? {}).map(([key, v]) => ({ key, label: v.label, note: v.note })),
     /** Parameters of the items/runes in the scenario (pass them in scenario.options). */
     effectOptions: sim.effects.flatMap((e) => (e.options ?? []).map((o) => ({ ...o, from: e.label }))),
     ranks: sim.ranks,

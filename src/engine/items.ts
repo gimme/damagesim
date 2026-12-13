@@ -107,6 +107,15 @@ function spellblade(
   let empoweredUntil = -Infinity;
   const cd = dv(item, "SpellbladeCooldown") || dv(item, "Cooldown") || 1.5;
   const ready = (sim: Sim) => empoweredUntil >= sim.time && sim.isReady("spellblade");
+  /** Its hit, used up: none unless it's ready. */
+  const take = (sim: Sim): DamageRequest | undefined => {
+    if (!ready(sim)) return undefined;
+    empoweredUntil = -Infinity;
+    sim.startCooldown("spellblade", cd);
+    sim.invalidateStats();
+    const d = dmg(sim);
+    return hit(item, "Spellblade", d.type, d.amount, { onHit: true });
+  };
   return {
     id: "item:spellblade",
     label: item.name,
@@ -126,14 +135,12 @@ function spellblade(
       if (opts.repeatOnHit && ready(sim) && !atk.phantom) addOnHitRepeat(atk);
     },
     onAttack(sim, atk) {
-      if (atk.phantom || !ready(sim)) return;
-      empoweredUntil = -Infinity;
-      sim.startCooldown("spellblade", cd);
-      sim.invalidateStats();
-      const d = dmg(sim);
-      atk.extra.push(hit(item, "Spellblade", d.type, d.amount, { onHit: true }));
+      const proc = atk.phantom ? undefined : take(sim);
+      if (!proc) return;
+      atk.extra.push(proc);
       opts.onProc?.(sim, atk.castId);
     },
+    spellblade: take,
   };
 }
 
@@ -169,6 +176,9 @@ function registerEnergized(sim: Sim, proc: (sim: Sim, push: (r: DamageRequest) =
   list.push(proc);
   energizedProcs.set(sim, list);
 }
+
+/** Whether you're Energized: the next attack, or Voltaic's Galvanize, fires your Energized items. */
+export const isEnergized = (sim: Sim) => sim.counter(ENERGY_KEY) > 0;
 
 /** Makes you Energized (the combo's energize step); false without an Energized item. */
 export function energize(sim: Sim): boolean {
@@ -272,8 +282,13 @@ const ITEMS: Record<number, Factory> = {
 
   // Bloodsong: Spellblade + Expose Weakness (target takes more damage from all sources).
   3877: (item, setup) => {
+    /** As the Spellblade hit that exposed the target counted (a melee champion's ranged hit: Sim.countsRanged). */
+    let exposedRanged = setup.ranged;
     const base = spellblade(item, (sim) => ({ type: "physical", amount: calc(sim, item, "SpellbladeDamage") }), {
-      onProc: (sim) => sim.setCounter(`expose:${item.id}`, sim.time + dv(item, "DebuffDuration")),
+      onProc: (sim) => {
+        exposedRanged = sim.countsRanged();
+        sim.setCounter(`expose:${item.id}`, sim.time + dv(item, "DebuffDuration"));
+      },
     });
     return {
       ...base,
@@ -284,7 +299,7 @@ const ITEMS: Record<number, Factory> = {
           inst.amps.push({
             id: `item:${item.id}`,
             source: `${item.name} (Expose Weakness)`,
-            value: setup.ranged ? dv(item, "RangedDamageAmp") : dv(item, "MeleeDamageAmp"),
+            value: dv(item, exposedRanged ? "RangedDamageAmp" : "MeleeDamageAmp"),
             kind: "taken",
           });
       },
@@ -303,7 +318,7 @@ const ITEMS: Record<number, Factory> = {
     effect(item, {
       description: `Attacks deal ${setup.ranged ? 6 : 9}% of the target's current health as physical damage on-hit.`,
       onAttack(sim, atk) {
-        const pct = setup.ranged ? dv(item, "RangedValue") : dv(item, "MeleeValue");
+        const pct = dv(item, sim.countsRanged() ? "RangedValue" : "MeleeValue");
         atk.extra.push(hit(item, "Mist's Edge", "physical", pct * Math.max(0, sim.target.hp), { onHit: true }));
         const n = sim.counter(`botrk:${item.id}`) + 1;
         if (n >= 3 && sim.isReady(`item:${item.id}`)) {
@@ -660,23 +675,31 @@ const ITEMS: Record<number, Factory> = {
       (_sim, push) => push(hit(item, "Electrospark", "magic", dv(item, "ChainDamage"), { onHit: true, aoe: true, fullOnHit: true })),
       "Energized attacks fire chain lightning (hits the target first) for magic damage.",
     ),
-  6699: (item, setup, sim) => {
+  6699: (item, _setup, sim) => {
     let lethUntil = -Infinity;
+    let lethality = 0;
+    let firedAt = -Infinity;
     return energized(
       item,
       sim,
       (s2, push) => {
+        // Once at a moment, however often Energized fires then (the two parts of Gangplank's keg).
+        if (s2.time === firedAt) return;
+        firedAt = s2.time;
+        // Melee or ranged as the hit it lands with counts (Gangplank's Parrrley is a ranged one).
+        const ranged = s2.countsRanged();
         // Lethality is granted first, so the triggering hit benefits.
+        lethality = dv(item, ranged ? "LethalityBonusModRanged" : "LethalityBonusModMelee");
         lethUntil = s2.time + dv(item, "LethalityBonusDuration");
         s2.invalidateStats();
-        const pct = (setup.ranged ? dv(item, "PercentCurrentHPRanged") : dv(item, "PercentCurrentHPMelee")) / 100;
+        const pct = dv(item, ranged ? "PercentCurrentHPRanged" : "PercentCurrentHPMelee") / 100;
         // Before the triggering attack's or ability's damage (wiki).
         push({ ...hit(item, "Firmament", "physical", pct * Math.max(0, s2.target.hp), { onHit: true }), beforeAttack: true });
       },
-      "Energized hits deal 9% (ranged 7%) current health physical damage and grant lethality for 4s. Champion-ability damage fires all ready Energized effects (Galvanize) before its own damage.",
+      `Energized hits deal ${dv(item, "PercentCurrentHPMelee")}% (ranged ${dv(item, "PercentCurrentHPRanged")}%) current health physical damage and grant lethality for ${dv(item, "LethalityBonusDuration")}s. Champion-ability damage fires all ready Energized effects (Galvanize) before its own damage.`,
       {
         dynamicStats(s2) {
-          if (s2.time <= lethUntil) return { lethality: setup.ranged ? dv(item, "LethalityBonusModRanged") : dv(item, "LethalityBonusModMelee") };
+          if (s2.time <= lethUntil) return { lethality };
         },
         beforeDamage(s2, inst) {
           // Firmament lands before the triggering ability, which then also gets the lethality
@@ -822,7 +845,7 @@ const ITEMS: Record<number, Factory> = {
         if (total < dv(item, "DamageThreshold") * sim.target.maxHp || !sim.isReady(`item:${item.id}`)) return;
         sim.startCooldown(`item:${item.id}`, dv(item, "Cooldown"));
         window.length = 0;
-        const mod = sim.stats.ranged ? dv(item, "RangedProcDamageMod") : 1;
+        const mod = sim.countsRanged() ? dv(item, "RangedProcDamageMod") : 1;
         sim.schedule(dv(item, "DelayDuration"), () =>
           sim.deal(hit(item, "Squall", "magic", calc(sim, item, "SquallDamage") * mod, { ability: true, proc: false, kind: "item" })),
         );
@@ -1177,7 +1200,7 @@ const ITEMS: Record<number, Factory> = {
         if (first.castId === inst.castId) return;
         first = null;
         sim.startCooldown(`item:${item.id}`, dv(item, "Cooldown"));
-        const pct = dv(item, "MeleePercMaxHP") * (setup.ranged ? dv(item, "RangedPercMaxHPMult") : 1);
+        const pct = dv(item, "MeleePercMaxHP") * (sim.countsRanged() ? dv(item, "RangedPercMaxHPMult") : 1);
         sim.deal(hit(item, "Ever Rising Moon", "physical", pct * sim.target.maxHp));
       },
     });
@@ -1329,7 +1352,7 @@ const ITEMS: Record<number, Factory> = {
         if (!isChampionAbilityDamage(inst) || !sim.stats.maxMana || sim.counter(`muramana:${inst.castId}`)) return;
         sim.setCounter(`muramana:${inst.castId}`, 1);
         sim.deal({
-          ...hit(item, "Shock (ability)", "physical", calc(sim, item, sim.stats.ranged ? "RangedItemCalcValue" : "MeleeItemCalcValue")),
+          ...hit(item, "Shock (ability)", "physical", calc(sim, item, sim.countsRanged() ? "RangedItemCalcValue" : "MeleeItemCalcValue")),
           castId: inst.castId,
         });
       },

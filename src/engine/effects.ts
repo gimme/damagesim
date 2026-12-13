@@ -116,8 +116,17 @@ export interface DamageRequest {
   note?: string;
   /** Internal: produced by a mark/detonation. */
   markSource?: string;
-  /** Extra percent armor/MR penetration for this hit only (Gangplank barrels ignore 40% armor). */
+  /**
+   * Extra percent penetration of the resist its damage type goes by, for this hit and for what it sets
+   * off as it lands (Gangplank's kegs ignore 40% armor: Voltaic Cyclosword's Firmament, set off by one,
+   * ignores it too).
+   */
   penPercent?: number;
+  /**
+   * A melee champion's hit that items and runes take as a ranged champion's, it and what it sets off as
+   * it lands (Gangplank's Parrrley): see Sim.countsRanged.
+   */
+  ranged?: boolean;
   /**
    * A hit that replaces an attack's own damage (Garen Q): of `amount`, what the normal attack would
    * have dealt, recorded as that attack's hit (`amount` of it, named `label`, a crit if `crit`) and
@@ -397,6 +406,9 @@ export interface Effect extends EffectHooks {
   };
   /** User-tunable parameters (e.g. stacks). */
   options?: KitOption[];
+  /** Spellblade's hit, used up, where it's ready: for an attack landing on something else than the
+   *  target, which its onAttack doesn't see (Sim.useSpellblade). */
+  spellblade?(sim: Sim): DamageRequest | undefined;
 }
 
 export type { ComponentSpec };
