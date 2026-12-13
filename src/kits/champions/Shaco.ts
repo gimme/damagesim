@@ -9,6 +9,7 @@ import { forceCrit } from "../../engine/effects.ts";
 
 const CLONE_TIME = 4; // the kit's own: seconds the clone attacks the target, by default
 const VANISH = 0.5; // wiki: Shaco vanishes for 0.5s as the clone is made
+const CLONE = "shacoClone"; // the buff he has while a clone of the combo's is out
 
 const shiv: ComponentSpec = {
   id: "shiv",
@@ -36,12 +37,12 @@ const box = (delay: ComponentSpec["delay"]): ComponentSpec => ({
 // Galvanize). It has copies of his items, whose on-hit effects its attacks apply for the same share,
 // with a state of their own (`clone`): as measured in the practice tool. From behind it has the same
 // share of Backstab's bonus, in the attack's damage as Shaco's is.
-const clone = (o: { behind?: boolean; hits?: ComponentSpec["hits"] } = {}): ComponentSpec => ({
+const clone = (behind = false): ComponentSpec => ({
   id: "clone",
   label: "Clone attack",
   type: "physical",
-  amount: `(ad${o.behind ? " + P.calc.BasicAttackDamage" : ""}) * dv.CloneAADamagePercent`,
-  hits: o.hits ?? `floor(${CLONE_TIME} * as)`,
+  amount: `(ad${behind ? " + P.calc.BasicAttackDamage" : ""}) * dv.CloneAADamagePercent`,
+  hits: `floor(${CLONE_TIME} * as)`,
   maxHits: "floor(dv.CloneLifetime * as)",
   interval: "1 / as",
   delay: `${VANISH} + windup`,
@@ -85,11 +86,12 @@ const kit: ChampionKit = {
       if (atk.extra.some((x) => x.source === "Q" && x.label === "Deceive"))
         forceCrit(atk, sim.evalExpr("Q.calc.QCritDamageMod", { slot: "Q" }) / atk.critMultiplier, 1);
     },
-    afterDamage(sim, inst) {
-      // The mini boxes fear as the dying clone drops them: with its explosion, not with the cast's
-      // first hit, an attack of the clone's.
-      if (inst.source === "R" && inst.label === "Clone explosion")
-        sim.applyCC("immobilize", sim.evalExpr("R.dv.BoxFearDuration", { slot: "R" }), inst.castId, "R");
+    onCast(sim, cast) {
+      if (cast.slot !== "R") return;
+      // A clone dies once, and a clone made is on the target for the step's seconds: R:dies, cast
+      // while it's out, is its death as they end.
+      if (cast.variant === "dies") sim.removeBuff(CLONE);
+      else sim.setCounter("shacoCloneUntil", sim.time + (cast.castTime ?? 0) + (cast.seconds ?? 0));
     },
   },
   abilities: {
@@ -154,35 +156,40 @@ const kit: ChampionKit = {
     },
     R: {
       notes: [
-        "The clone attacks the target at Shaco's attack speed for 60% of his attack damage, for 4s by default or the step's seconds (R{10s}, up to its 18), and lives: no explosion.",
-        "R:dies when the clone is killed or runs out beside the target: its explosion and three mini boxes (fear; 6 single-target shots ≈ 3 boxes × 1s). At once by default, or after the step's seconds of its attacks (R:dies{4s}).",
-        "R:behind when the clone attacks from behind: 60% of Backstab's bonus with each attack. One that then dies there isn't a variant (R:dies attacks from the front).",
+        "The clone attacks the target at Shaco's attack speed for 60% of his attack damage, for 4s by default or the step's seconds (R{10s}, up to its 18), and lives: no explosion. R:behind when it attacks from behind: 60% of Backstab's bonus with each attack.",
+        "R:dies is the clone's death beside the target: its explosion and three mini boxes (fear), which fire at it for the step's seconds (R:dies{3s}; 6 single-target shots ≈ 3 boxes × 1s by default, 5s at most). After an R in the combo it's that clone's, as its seconds on the target end, and no cast (R AA AA R:dies; at once if they're over); with no clone out it casts Hallucinate and the clone dies at once.",
         "The clone has copies of Shaco's items: its attacks apply their on-hit effects for the same 60% (no on-attack effects, none of his runes'), each with a state of its own from the cast on: stacks from none, its own Spellblade where his was ready, his Energize. Shaco's stay his. Its attacks count toward Electrocute once a hit of his own has begun it. As measured in the practice tool, like its Backstab.",
         "Not modeled: the clone's Spellblade readied again by the Two-Shiv Poison it feigns when it isn't attacking.",
       ],
-      // How long the clone is on the target.
+      // How long the clone is on the target; for R:dies, how long its boxes fire at it.
       variableDuration: "target",
+      // His while a clone is out: for up to its lifetime, or until R:dies.
+      buff: { id: CLONE, label: "Hallucinate", duration: "dv.CloneLifetime" },
       components: [clone()],
       variants: {
-        behind: { label: "behind", note: "The clone attacks from behind: 60% of Backstab's bonus with each attack.", components: [clone({ behind: true })] },
+        behind: { label: "behind", note: "The clone attacks from behind: 60% of Backstab's bonus with each attack.", components: [clone(true)] },
         dies: {
           label: "dies",
-          note: "The clone is killed or runs out beside the target: its explosion and mini boxes, at once or after the step's seconds of its attacks.",
+          note: "The clone's death beside the target: its explosion and mini boxes, which fire for the step's seconds. The death of the clone an R before it made, as its time on the target ends; else Hallucinate cast, the clone dying at once.",
+          // No cast while a clone is out, and then as its seconds on the target end.
+          placed: `buff.${CLONE}`,
+          wait: "max(0, stacks.shacoCloneUntil - time)",
+          buff: [],
+          // The boxes fear as they're dropped.
+          cc: [{ kind: "immobilize", duration: "dv.BoxFearDuration" }],
           components: [
-            // None unless the step gives it the seconds.
-            clone({ hits: 0 }),
-            { id: "explosion", label: "Clone explosion", type: "magic", amount: "calc.ExplosionTotalDamage", aoe: true, pet: true, atEnd: true },
-            // Dropped as it dies, firing a moment after.
+            { id: "explosion", label: "Clone explosion", type: "magic", amount: "calc.ExplosionTotalDamage", aoe: true, pet: true },
+            // Three of them, each firing every 0.5s for 5s as a Jack in the Box does (wiki), from a moment after.
             {
               id: "boxes",
               label: "Mini Jack in the Box",
               type: "magic",
               amount: "calc.STDamage",
               hits: 6,
+              maxHits: 30,
               interval: 0.5 / 3,
               delay: 0.1,
               pet: true,
-              atEnd: true,
             },
           ],
         },

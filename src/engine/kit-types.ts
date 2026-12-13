@@ -46,12 +46,6 @@ export interface ComponentSpec {
   /** Seconds after the cast completes before the first hit is fired (or lands, without travel). */
   delay?: Expr;
   /**
-   * Fired as the cast's seconds end (variableDuration), `delay` after them: what it leaves when it's
-   * over (Shaco's clone exploding as it dies, the boxes it drops). The seconds neither count its hits
-   * nor cut them short.
-   */
-  atEnd?: boolean;
-  /**
    * Seconds a fired hit is in flight before it lands, after `delay`: `true` to the target at its
    * missile's speed (reach / missileSpeed, from the data). A cast ended early still lands the hits
    * fired before it ends (Yuumi R's waves).
@@ -374,8 +368,16 @@ export interface VariantSpec {
    * Heimerdinger's, its beam charged): the step is the target meeting it, not a cast. It takes no
    * cast time, cooldown or charge and locks nothing out, no item or rune takes it for a cast (the
    * kit's own hooks get it), and it doesn't end a stealth. As many steps, as many of them.
+   * An expression: no cast while it holds, what it stands for having been put there by an earlier
+   * cast (the death of Shaco's clone while one is out, `buff.shacoClone`), and a cast otherwise.
    */
-  placed?: boolean;
+  placed?: boolean | Expr;
+  /**
+   * Seconds from a `placed` step until what it stands for happens, where not at once (the death of
+   * Shaco's clone, as its time on the target ends): its hits, and the seconds a step sets for them,
+   * count from then. The champion isn't kept meanwhile.
+   */
+  wait?: Expr;
   /** It takes none of the ability's charges and waits for none (Heimerdinger's Apex Turret, placed without a Turret Kit). */
   noCharge?: boolean;
   note?: string;

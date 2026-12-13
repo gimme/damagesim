@@ -2323,11 +2323,17 @@ export class Sim {
   }
 
   private castTimeOf(spec: AbilitySpec, variant: VariantSpec | undefined, ctx: CastCtx): number {
-    // What was placed before the combo isn't cast now.
-    if (variant?.placed) return 0;
+    // What was placed before isn't cast now.
+    if (this.isPlaced(variant, ctx)) return 0;
     const ctExpr = variant?.castTime ?? spec.castTime;
     // Its `castTime` is the spell's.
     return Math.max(0, ctExpr !== undefined ? this.evalExpr(ctExpr, { ...ctx, castTime: undefined }) : (ctx.spell.castTime ?? 0));
+  }
+
+  /** Whether a variant's step is no cast now, what it leaves having been put there before (VariantSpec.placed). */
+  private isPlaced(variant: VariantSpec | undefined, ctx: { slot: Slot; spell?: SpellData; rank?: number }): boolean {
+    const p = variant?.placed;
+    return typeof p === "boolean" || p === undefined ? !!p : !!this.evalExpr(p, { slot: ctx.slot, spell: ctx.spell, rank: ctx.rank });
   }
 
   /** Seconds the slot's last cast was held to charge (expressions' `charge`). */
@@ -2517,10 +2523,8 @@ export class Sim {
       last = Math.max(last, r.first + (r.hits - 1) * r.interval);
       lastMax = Math.max(lastMax, r.first + (r.maxHits - 1) * r.interval);
     }
-    // A hit fired as the seconds end is fired however soon that is.
     for (const c of comps)
-      if (!repeating.some((r) => r.id === c.id) && this.evalExpr(c.hits ?? 1, ctx) > 0)
-        first = Math.min(first, c.atEnd ? 0 : Math.max(0, this.firedAt(c, ctx)));
+      if (!repeating.some((r) => r.id === c.id) && this.evalExpr(c.hits ?? 1, ctx) > 0) first = Math.min(first, Math.max(0, this.firedAt(c, ctx)));
     const seconds = Math.max(last, lockout !== undefined ? this.evalExpr(lockout, ctx) - this.castTimeOf(spec, variant, ctx) : 0);
     const max = spec.maxDuration !== undefined ? this.evalExpr(spec.maxDuration, ctx) : lockout !== undefined ? seconds : lastMax;
     const min = Math.max(Number.isFinite(first) ? first : 0, spec.minDuration !== undefined ? this.evalExpr(spec.minDuration, ctx) : 0);
@@ -2530,12 +2534,11 @@ export class Sim {
   }
 
   /** A cast's repeating hits (components with an interval): by default and at most, when the first
-   *  is fired after the cast time (lands, less its travel), and how far apart. Not those fired as its
-   *  seconds end (ComponentSpec.atEnd), which the seconds don't count. */
+   *  is fired after the cast time (lands, less its travel), and how far apart. */
   private repeating(comps: ComponentSpec[], ctx: CastCtx) {
     const out: { id: string; hits: number; maxHits: number; first: number; interval: number }[] = [];
     for (const c of comps) {
-      if (c.interval === undefined || c.atEnd) continue;
+      if (c.interval === undefined) continue;
       const interval = this.evalExpr(c.interval, ctx);
       const hits = Math.max(0, Math.round(this.evalExpr(c.hits ?? 1, ctx)));
       const maxHits = c.maxHits !== undefined ? Math.max(0, Math.round(this.evalExpr(c.maxHits, ctx))) : hits;
@@ -2559,10 +2562,9 @@ export class Sim {
     return { times: times.sort((a, b) => a - b), byDefault };
   }
 
-  /** Seconds after the cast time a component's first hit is fired: its delay, after the cast's seconds
-   *  for one fired as they end (ComponentSpec.atEnd). */
+  /** Seconds after the cast time a component's first hit is fired: its delay. */
   private firedAt(c: ComponentSpec, ctx: CastCtx) {
-    return (c.delay !== undefined ? this.evalExpr(c.delay, ctx) : 0) + (c.atEnd ? (ctx.seconds ?? 0) : 0);
+    return c.delay !== undefined ? this.evalExpr(c.delay, ctx) : 0;
   }
 
   /** Seconds after the cast time a component's first hit lands: fired, then its travel. */
@@ -2621,10 +2623,6 @@ export class Sim {
     let spell = this.spellFor(slot, (variant as any) ?? spec);
     const name = this.slotName(slot);
     let label = this.castLabel(name, variant);
-    // Not a cast but the target meeting what was placed before the combo (VariantSpec.placed): no
-    // cooldown or charge, and only the kit's own hooks take it for a cast, as they do a P step.
-    const placed = !!variant?.placed;
-    const isCast = slot !== "P" && !placed;
 
     // Cooldown / recast handling. Process pending hits first: they can reset cooldowns
     // (Diana E, Ekko…) or refund charges.
@@ -2636,6 +2634,10 @@ export class Sim {
       start = castFree();
       this.processUntil(start);
     }
+    // Not a cast but the target meeting what was placed before (VariantSpec.placed), as things are
+    // now: no cooldown or charge, and only the kit's own hooks take it for a cast, as they do a P step.
+    const placed = this.isPlaced(variant, { slot, spell, rank });
+    const isCast = slot !== "P" && !placed;
     // A recast chain that outlived its window ends: the ability goes on its full cooldown from the first cast.
     if (isCast && spec.recastWindow !== undefined && (this.recastCount.get(slot) ?? 0) > 0) {
       const first = this.counters.get(`firstcast:${slot}`) ?? start;
@@ -2804,6 +2806,8 @@ export class Sim {
     if (stealth) this.castStealth(stealth, start, ectx);
 
     const end = start + castTime;
+    // What a step that's no cast stands for may come later (VariantSpec.wait): its hits count from then.
+    const lands = end + (placed && variant?.wait !== undefined ? Math.max(0, this.evalExpr(variant.wait, ectx)) : 0);
     // What was placed before keeps the champion from nothing.
     const lockExpr = placed ? undefined : (variant?.lockout ?? spec.lockout);
     const lockout = lockExpr !== undefined ? this.evalExpr(lockExpr, ectx) : 0;
@@ -2866,12 +2870,12 @@ export class Sim {
       const interval = comp.interval !== undefined ? this.evalExpr(comp.interval, ectx) : 0;
       // Ended early: the repeating hits fired by then land, and a hit at its end (Fiddlesticks W's last tick) doesn't.
       const r = repeating.find((x) => x.id === comp.id);
-      if (span !== undefined && step.hits?.[comp.id] === undefined && !comp.atEnd) {
+      if (span !== undefined && step.hits?.[comp.id] === undefined) {
         if (r) hits = hitsWithin(r.first, r.interval, r.maxHits, span);
         else if (interval <= 0 && this.firedAt(comp, ectx) > span + 1e-6) hits = 0;
       }
       for (let h = 0; h < hits; h++) {
-        const at = end + delay + interval * h;
+        const at = lands + delay + interval * h;
         const hitIdx = h;
         const hitId = hitAt(at, comp);
         if (!landing.has(at)) landing.set(at, []);
@@ -2899,7 +2903,7 @@ export class Sim {
     }
     for (const [at, together] of landing) this.scheduleAt(at, () => this.landTogether(together));
     if (!comps.length && (debuff || ccs.length))
-      this.scheduleAt(end, () => {
+      this.scheduleAt(lands, () => {
         onHitN(1, "before");
         onHitN(1, "after");
       });

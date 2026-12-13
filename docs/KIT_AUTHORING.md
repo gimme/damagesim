@@ -130,7 +130,6 @@ cast's icon, and its own row and block in the results.
 | `type` | `physical`, `magic`, `true`, or `adaptive` |
 | `amount` | raw damage of **one** hit |
 | `hits`, `interval`, `delay` | number of hits in a default cast, seconds between hits, seconds after the cast time (a wait the wiki documents: arming, a heft, a detonation) |
-| `atEnd` | fired as the cast's seconds end (`variableDuration`), `delay` after them: what it leaves when it's over (Shaco's clone exploding as it dies, the boxes it drops). The seconds neither count its hits nor cut them short, and can be none |
 | `travel` | seconds a hit flies after it's fired: `true` to the target at its missile's speed (`reach / missileSpeed`, from the data), or an expression (`'reach / 2200'`) |
 | `maxHits` | the most hits a longer duration or a step's count fires (default `hits`) |
 | `aoe`, `dot`, `pet` | damage tags (affect items/runes: Deathfire Touch duration, Aery, etc.) |
@@ -183,7 +182,7 @@ holds it there (the field of Mel's orb as it passes over the target it roots, Mo
 one she rooted), all of an aura that goes with the champion for a few seconds, 5s of one that lasts
 15 (Nasus R, Renekton R). Say which in the notes, with the step that sets it (`E{2s}`). A pet's time
 on the target is the same (Heimerdinger's turret, Tibbers, Zyra's plants, Shaco's clone), not an
-option; what it does as that time ends is `atEnd` (the clone dying there: its explosion). Hits with
+option. Hits with
 defaults of different lengths would make the default typed back another cast: give a cast's
 repeating hits the same seconds by default (Tibbers's aura and his attacks, the Maiden and her
 walkers). A variant sets its own `variableDuration` where the ability's other casts take none.
@@ -379,7 +378,8 @@ cooldown, charge or lockout, no item or rune takes it for a cast (the kit's own 
 with `cast.variant`), and a stealth goes on. A step for each one there, each with its own seconds:
 `W:placed W:placed W` is two boxes sprung together and a third cast now. Give it the components of a
 cast without what placing takes (the box's arming), and in a hook what it has for having stood there
-(a turret's beam, charged).
+(a turret's beam, charged). `placed` can be an expression, for what an earlier cast of the combo put
+there: the step is no cast while it holds, and `wait` seconds pass before it happens.
 
 **Stacking champion stats** (Nasus Q stacks, Veigar AP, Senna, Smolder, Cho'Gath R, Sion, Kindred,
 Thresh, Swain): declare an option and use it:
@@ -442,9 +442,12 @@ other on-hit effects apply, but Guinsoo's and Lethal Tempo don't stack.
 **Pets**: `pet: true` components with `hits`/`interval` for the typical uptime in a trade and
 `maxHits` for the longest, on an ability with `variableDuration: 'target'`: the step's seconds are how
 long the pet is on the target (`Q{10s}`). Document the default. One that attacks as the champion does
-takes its interval from the champion's attack speed (`interval: '1 / as'`, Shaco's clone), and what
-it does as it dies is `atEnd`, in the variant where it does (`R:dies`: at once by default, its
-attacks' `hits` 0, or after the step's seconds of them). A pet's
+takes its interval from the champion's attack speed (`interval: '1 / as'`, Shaco's clone). What a
+pet does as it dies, where that's the combo's to say, is a variant that is a step of its own (Shaco's
+`R:dies`: the explosion and the boxes, with their own seconds): `placed` while the pet is out
+(`placed: 'buff.shacoClone'`, a buff the cast that made it gives), so that it's no second cast, with
+`wait` until the pet's time on the target ends ("R AA AA R:dies"); with none out it's the ability
+cast and the pet dying at once. A pet's
 attacks that apply on-hit effects are `onHit` (Daisy), with the champion's own items; a clone's, with
 copies of them, `clone` too. Its damage is `pet` where it's spell damage (Tibbers), not where the wiki
 has it as basic damage (the clone's attacks: no Liandry's from them).

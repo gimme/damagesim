@@ -993,6 +993,22 @@ test("an attack's step has its champion's variant and number: Jhin's 4th shot, G
       expect(await ui.total()).toBeGreaterThan(plain);
     },
   );
+  await step(
+    "R R typed, the second's variant picked: the clone's death, a step of its own, its seconds those its boxes fire for",
+    async () => {
+      await type("R R");
+      plain = await ui.total();
+      await variant.nth(1).click();
+      await expect(menu.getByRole("option")).toHaveText(["R", "R: behind", "R: dies"]);
+      await menu.getByRole("option", { name: "R: dies" }).click();
+    },
+    async () => {
+      expect(await steps()).toEqual(["R", "R:dies"]);
+      await expect(chips.getByRole("spinbutton", { name: "R seconds" })).toHaveCount(2);
+      await expect(chips.nth(1).getByRole("spinbutton", { name: "R seconds" })).toHaveAttribute("placeholder", "0.94");
+      expect(await ui.total()).toBeGreaterThan(plain);
+    },
+  );
 });
 
 test("forms: keys and steps as cast, unchanged while dragged", async ({ ui }) => {
