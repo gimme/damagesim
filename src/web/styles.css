@@ -2245,15 +2245,154 @@ table.data th.r {
 .grid2 input[type="number"] {
   width: 100%;
 }
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 6px 12px;
-  font-size: 12.5px;
+/* The Stats tab: the champion's stats, a tile each, and beside them (under them where there's no
+   room) the target's. */
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 20px;
 }
-.stats-grid div span {
+.stats > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  container-type: inline-size;
+}
+/* Beside each other only where the champion's tiles are four to a row */
+.stats-own {
+  flex: 3 1 644px;
+}
+.stats-target {
+  flex: 1 1 260px;
+}
+/* One line each, so the tiles under them start level: what doesn't fit of the note and of a long target's name is cut */
+.stats h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.stats h3 .muted {
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.stats h3 .clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stats h3 .note {
+  margin-left: auto;
+}
+/* The champion's twelve tiles, in full rows whatever the width; the target's three down beside them,
+   a row of the champion's each (the rows as tall on both sides), or along under them. */
+.stat-tiles,
+.target-tiles {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 8px;
+  margin: 0;
+}
+.target-tiles {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 440px) {
+  .stat-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (min-width: 640px) {
+  .stat-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (min-width: 520px) {
+  .target-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.stat {
+  padding: 10px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.stat dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.stat dd {
+  margin: 0;
+}
+/* The game's stat icons are light marks, some near white: on a dark chip in both themes. */
+.stat-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--hp-track);
+}
+.stat-icon img {
+  width: 16px;
+  height: 16px;
+}
+.stat-value {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.stat-value .sep {
+  margin: 0 0.3em;
+  font-weight: 400;
   color: var(--text-muted);
-  margin-right: 4px;
+}
+.stat-detail {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+/* What the build adds to a stat, and what's left of a resist */
+.stat-detail .bonus {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+/* A stat the champion has none of */
+.stat.none .stat-value {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.stat.none .stat-icon img {
+  opacity: 0.45;
+}
+/* Beside the share of a damage type the target takes: that much of the bar, the rest what its resist stops. */
+.taken-bar {
+  flex: 1;
+  height: 8px;
+  margin-left: 12px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.taken-bar span {
+  display: block;
+  height: 100%;
 }
 /* A segmented control that fills its row, its buttons sharing the width. */
 .segmented.fill {

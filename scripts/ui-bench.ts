@@ -206,7 +206,7 @@ const ACTIONS: { name: string; prepare: () => Promise<() => Promise<void>>; undo
   {
     name: "details tab: Resist sweep",
     prepare: () => click(page.getByRole("tab", { name: "Resist sweep" })),
-    undo: () => page.getByRole("tab", { name: "Timeline" }).click(),
+    undo: () => page.getByRole("tab", { name: "Stats" }).click(),
   },
 ];
 

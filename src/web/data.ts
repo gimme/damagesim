@@ -46,6 +46,9 @@ export const castIcon = (champion: string, slot: "P" | "Q" | "W" | "E" | "R", pa
   !path || path === DATA.champions[champion]?.abilityIcons[slot]
     ? abilityIcon(champion, slot)
     : `https://raw.communitydragon.org/${DATA.meta.patch}/game/${path}`;
+/** The game's icon for a stat, by its name among the text icons (scalead, scalempen): only in the client's files, 20px. */
+export const statIcon = (name: string) =>
+  `https://raw.communitydragon.org/${DATA.meta.patch}/plugins/rcp-be-lol-game-data/global/default/assets/ux/fonts/texticons/lol/statsicon/${name}.png`;
 export const summonerIcon = (key: string) => `${DD}spell/${key}.png`;
 // The Death Recap's icon for basic attacks.
 export const autoAttackIcon = () => `https://raw.communitydragon.org/${DATA.meta.patch}/game/assets/ux/deathrecap/autoattack.png`;

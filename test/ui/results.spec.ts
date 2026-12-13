@@ -1,6 +1,7 @@
-// The results: the summary and its health bar, the charts in each tab, the events' modifier cards,
-// the abilities, stats and resist sweep.
+// The results: the summary and its health bar, the stats, the charts in each tab, the events'
+// modifier cards, the abilities and resist sweep.
 
+import type { Locator } from "@playwright/test";
 import { test, expect, num, texts, type UI } from "./ui.ts";
 
 /** Moves the pointer over a chart, at fractions of its width and height. */
@@ -135,13 +136,47 @@ test("details tabs", async ({ ui }) => {
   const rows = details.locator("table tbody tr");
   const column = async (i: number) => (await texts(rows.locator(`td:nth-child(${i})`))).map((t) => (t === "–" ? 0 : num(t)));
 
+  const own = details.getByRole("region", { name: "Your stats" });
+  const target = details.getByRole("region", { name: "The target's stats" });
+  const tile = (of: Locator, label: string) => of.locator(".stat").filter({ has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) });
+  const value = async (of: Locator, label: string) => (await texts(tile(of, label).locator(".stat-value")))[0];
+
   await step(
-    "load: the timeline",
+    "load: Stats, the first tab: the champion's twelve, those it has none of dimmed, and the target's three",
     () => ui.open(),
     async () => {
-      await expect(tab("Timeline")).toHaveAttribute("aria-selected", "true");
-      await expect(details.getByRole("img", { name: "Target health over time" })).toBeVisible();
+      await expect(details.getByRole("tab").first()).toHaveText("Stats");
+      await expect(tab("Stats")).toHaveAttribute("aria-selected", "true");
+      await expect(own.locator("h3")).toContainText("Ahri level 11");
+      await expect(own.locator(".stat")).toHaveCount(12);
+      await expect(target.locator(".stat")).toHaveCount(3);
+      expect(num(await value(own, "Ability power"))).toBeGreaterThan(100);
+      // Sorcerer's Shoes
+      expect(await value(own, "Magic pen")).toBe("12 | 0%");
+      await expect(tile(own, "Magic pen")).not.toHaveClass(/none/);
+      await expect(tile(own, "Armor pen")).toHaveClass(/none/);
+      await expect(tile(own, "Crit chance")).toHaveClass(/none/);
     },
+  );
+  await step(
+    "the target's: its health as its card has it, and what it takes of each type, of magic after the penetration",
+    async () => {},
+    async () => {
+      await expect(target.locator("h3")).toContainText("Squishy");
+      const health = ui.card("Target").locator("table.target-stats tbody tr").first().locator("td").last();
+      expect(await value(target, "Health")).toBe((await texts(health))[0]);
+      const [physical, magic] = [tile(target, "Physical damage taken"), tile(target, "Magic damage taken")];
+      await expect(physical.locator(".stat-detail")).not.toContainText("after penetration");
+      await expect(magic.locator(".stat-detail")).toContainText("after penetration");
+      const left = num((await texts(magic.locator(".stat-detail .bonus")))[0]);
+      expect(Math.abs(num(await value(target, "Magic damage taken")) - 10000 / (100 + left))).toBeLessThan(0.1);
+      expect(num(await value(target, "Physical damage taken"))).toBeLessThan(num(await value(target, "Magic damage taken")));
+    },
+  );
+  await step(
+    "Timeline: the target's health over time",
+    () => tab("Timeline").click(),
+    () => expect(details.getByRole("img", { name: "Target health over time" })).toBeVisible(),
   );
   await step(
     "hover it: the time and the target's health",
@@ -235,12 +270,4 @@ test("details tabs", async ({ ui }) => {
     },
   );
   await step("the pointer away", () => ui.unhover());
-  await step(
-    "Stats: yours and the target's",
-    () => tab("Stats").click(),
-    async () => {
-      await expect(details.locator(".stats-grid > div")).not.toHaveCount(0);
-      await expect(details).toContainText("Target: Squishy");
-    },
-  );
 });

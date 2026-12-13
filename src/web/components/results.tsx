@@ -9,6 +9,7 @@ import type { Scenario, SimResult, Sim } from "../../engine/sim.ts";
 import { resistSweep } from "../../engine/analysis.ts";
 import { describeChampion } from "../../engine/describe.ts";
 import { Compared } from "./compare.tsx";
+import { Stats } from "./stats.tsx";
 import type { Tabs } from "./tabs.tsx";
 import type { UIState } from "../state.ts";
 
@@ -128,11 +129,11 @@ function Warnings({ r }: { r: SimResult }) {
   );
 }
 
-const TABS = ["Timeline", "Breakdown", "Events", "Abilities", "Resist sweep", "Stats"] as const;
+const TABS = ["Stats", "Timeline", "Breakdown", "Events", "Abilities", "Resist sweep"] as const;
 type Tab = (typeof TABS)[number];
 
 export function Details({ r, scenario, sim }: { r: SimResult; scenario: Scenario; sim: Sim | null }) {
-  const [tab, setTab] = useState<Tab>("Timeline");
+  const [tab, setTab] = useState<Tab>("Stats");
   return (
     <section className="card">
       <div className="tabs" role="tablist">
@@ -142,6 +143,7 @@ export function Details({ r, scenario, sim }: { r: SimResult; scenario: Scenario
           </button>
         ))}
       </div>
+      {tab === "Stats" && <Stats r={r} />}
       {tab === "Timeline" && (
         <>
           <div className="row small secondary" style={{ justifyContent: "flex-end", marginBottom: 6 }}>
@@ -187,7 +189,6 @@ export function Details({ r, scenario, sim }: { r: SimResult; scenario: Scenario
       {tab === "Events" && <Events r={r} />}
       {tab === "Abilities" && sim && <Abilities sim={sim} />}
       {tab === "Resist sweep" && <Sweep scenario={scenario} r={r} />}
-      {tab === "Stats" && <Stats r={r} />}
     </section>
   );
 }
@@ -368,42 +369,6 @@ function Sweep({ scenario, r }: { scenario: Scenario; r: SimResult }) {
         markerX={stat === "mr" ? r.target.mr : r.target.armor}
         series={[{ label: "Total damage", color: "var(--accent)", points: points.map((p: any) => ({ x: p[stat], y: p.totalDamage })) }]}
       />
-    </div>
-  );
-}
-
-function Stats({ r }: { r: SimResult }) {
-  const s = r.stats;
-  const t = r.target;
-  const rows: [string, string][] = [
-    ["Health", fmt(s.maxHp)],
-    ["Attack damage", `${fmt(s.ad, 1)} (${fmt(s.baseAd, 1)} + ${fmt(s.bonusAd, 1)})`],
-    ["Ability power", fmt(s.ap, 1)],
-    ["Attack speed", s.attackSpeed.toFixed(3)],
-    ["Crit", `${fmt(s.critChance * 100)}% · ${fmt(s.critDamage * 100)}% dmg`],
-    ["Armor / MR", `${fmt(s.armor)} / ${fmt(s.mr)}`],
-    ["Lethality", fmt(s.lethality, 1)],
-    ["Armor pen", `${fmt(s.armorPenPercent * 100, 1)}%`],
-    ["Magic pen", `${fmt(s.magicPenFlat)} + ${fmt(s.magicPenPercent * 100, 1)}%`],
-    ["Ability haste", fmt(s.abilityHaste)],
-    ["Move speed", fmt(s.moveSpeed)],
-    ["Range", fmt(s.range)],
-  ];
-  return (
-    <div className="stack">
-      <div className="stats-grid">
-        {rows.map(([k, v]) => (
-          <div key={k}>
-            <span>{k}</span>
-            <strong className="num">{v}</strong>
-          </div>
-        ))}
-      </div>
-      <div className="small secondary" style={{ marginTop: 8 }}>
-        Target: {t.label} — {fmt(t.maxHp)} HP, armor {fmt(t.armor)} → <strong>{fmt(t.effectiveArmor, 1)}</strong> after your penetration (takes{" "}
-        {(t.physicalMultiplier * 100).toFixed(1)}% physical), MR {fmt(t.mr)} → <strong>{fmt(t.effectiveMr, 1)}</strong> (takes{" "}
-        {(t.magicMultiplier * 100).toFixed(1)}% magic).
-      </div>
     </div>
   );
 }
