@@ -140,6 +140,16 @@ export interface ComponentSpec {
   /** For attack/onHit components: fraction of item on-hit damage applied (Azir's soldiers, Akshan's E and R). */
   onHitEffectiveness?: Expr;
   /**
+   * A clone's attack (Shaco's Hallucination; with `onHit`). The clone has its own copies of the
+   * champion's items: the on-hit effects it applies are theirs, each with a state of its own from the
+   * cast on (stacks at none, cooldowns over; Spellblade and Energize as the champion had them then),
+   * so it takes nothing of the champion's (his Spellblade, his stacks) and gives him none. It applies
+   * none of the runes' on-hit effects and no on-attack effects, and `onHitEffectiveness` is the share
+   * of all the items' damage it deals. Its hits count toward what the champion's own began
+   * (Electrocute's three), and begin none. As in the practice tool (16.24).
+   */
+  clone?: boolean;
+  /**
    * Whether all hits share the cast (count once for "N separate hits" effects like Electrocute).
    * Default: true, except multi-hit `attack: true` components, whose hits are separate attacks.
    * On an empowered attack's hit (`empowerAttacks.components`), false makes it a cast instance of

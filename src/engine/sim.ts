@@ -35,7 +35,7 @@ import {
   type CritMode,
 } from "./combo.ts";
 import { getKit } from "../kits/index.ts";
-import { createItemEffect, energize, ENERGIZED_ITEMS, goUnseen, groupRivals, itemGroups, UNSEEN_ITEMS } from "./items.ts";
+import { copyItemState, createItemEffect, energize, ENERGIZED_ITEMS, goUnseen, groupRivals, itemGroups, UNSEEN_ITEMS } from "./items.ts";
 import { bonusSkillPoints, createRuneEffects } from "./runes.ts";
 import { runePageProblems } from "./rune-page.ts";
 import { createSummonerEffect } from "./summoners.ts";
@@ -278,6 +278,8 @@ export interface AttackHit {
   count?: number;
   /** An ability's hit that counts as a ranged champion's (ComponentSpec.ranged). */
   ranged?: boolean;
+  /** A clone's attack (ComponentSpec.clone): the cast that made the clone, whose copies of the items it has. */
+  cloneOf?: number;
 }
 
 /**
@@ -466,6 +468,7 @@ export class Sim {
     if (boots > 1) this.warn("more than one pair of boots");
     const legendaryCount = this.items.filter((i) => isLegendary(i)).length;
     const setup: SetupCtx = { level: this.level, ranged: this.champ.attackType === "ranged", opt: this.opt, champion: this.champ.id, legendaryCount };
+    this.setup = setup;
 
     // Effects: kit hooks, items, runes, summoners.
     if (this.kit.hooks) this.effects.push({ id: "kit", label: this.champ.name, source: "kit", ...this.kit.hooks });
@@ -1784,13 +1787,14 @@ export class Sim {
       amount *= factor;
       crit = c.crit;
     }
+    const castId = comp.sameCast === false ? this.newCastId() : ctx.castId;
     this.deal({
       source,
       sourceLabel: comp.source ?? ctx.sourceLabel,
       label: comp.label,
       type: comp.type,
       amount,
-      castId: comp.sameCast === false ? this.newCastId() : ctx.castId,
+      castId,
       hitId: ctx.hitId,
       ...(comp.penPercent !== undefined ? { penPercent: this.evalExpr(comp.penPercent, ectx) } : {}),
       ...(comp.ranged ? { ranged: true } : {}),
@@ -1799,9 +1803,10 @@ export class Sim {
       ...(comp.note ? { note: comp.note } : {}),
     });
     if (comp.onHit) {
-      // Ability that applies on-hit effects (no base attack damage).
+      // Ability that applies on-hit effects (no base attack damage). A clone's attack is a cast
+      // instance of its own with them, where it is one (sameCast: false).
       this.performAttackHit({
-        castId: ctx.castId,
+        castId: comp.clone ? castId : ctx.castId,
         hitId: ctx.hitId,
         amount: 0,
         comp: { ...comp, attack: true },
@@ -1810,6 +1815,7 @@ export class Sim {
         fromAbility: ctx.slot,
         onHitOnly: true,
         ...(comp.ranged ? { ranged: true } : {}),
+        ...(comp.clone ? { cloneOf: ctx.castId } : {}),
       });
     }
   }
@@ -2000,13 +2006,64 @@ export class Sim {
     if (atk.replacedBy && critting.length) atk.replacedBy = [...critting, ...atk.replacedBy.filter((x) => !critting.includes(x))];
   }
 
+  /** What the items' effects are created with (the level, the options). */
+  private setup!: SetupCtx;
+
+  /** Each clone's own copies of the items' effects, by the cast that made it (ComponentSpec.clone),
+   *  and the simulation as they see it. */
+  private clones = new Map<number, { view: Sim; effects: Effect[] }>();
+
+  /**
+   * A clone's own copies of the build's item effects: created anew, so what they keep to themselves
+   * starts over (Kraken Slayer's stacks at none), and given the simulation with counters and cooldowns
+   * of their own (`view`), so what they keep there does too and the champion's stay his. Of his they
+   * have what a clone is made with (copyItemState). Only their on-hit effects are ever asked for.
+   */
+  private cloneItems(castId: number) {
+    const effects: Effect[] = [];
+    const own = (key: string) => `clone${castId}:${key}`;
+    const counters = {
+      get: (k: string) => this.counters.get(own(k)),
+      set: (k: string, v: number) => this.counters.set(own(k), v),
+      has: (k: string) => this.counters.has(own(k)),
+      delete: (k: string) => this.counters.delete(own(k)),
+    };
+    const theirs: Record<string | symbol, unknown> = {
+      effects,
+      counters,
+      counter: (k: string) => this.counter(own(k)),
+      setCounter: (k: string, v: number) => this.setCounter(own(k), v),
+      cooldownReadyAt: (k: string) => this.cooldownReadyAt(own(k)),
+      isReady: (k: string) => this.isReady(own(k)),
+      startCooldown: (k: string, seconds: number) => this.startCooldown(own(k), seconds),
+    };
+    // Everything else is the simulation's own, its methods called on it.
+    const view = new Proxy(this, {
+      get(sim, prop) {
+        if (prop in theirs) return theirs[prop];
+        const value = Reflect.get(sim, prop, sim);
+        return typeof value === "function" ? value.bind(sim) : value;
+      },
+    });
+    for (const item of this.items) {
+      const e = createItemEffect(item, this.setup, view);
+      if (e && !effects.some((x) => x.id === e.id)) effects.push(e);
+    }
+    copyItemState(this, view);
+    this.clones.set(castId, { view, effects });
+  }
+
   /** Resolve a basic attack (or an attack-like ability hit) landing on the target: launched now,
    *  unless launchAttack launched it. */
   performAttackHit(o: AttackHit): void {
     // A hit that counts as a ranged champion's: so do the on-hit effects it applies, as they're worked out and as they land.
     if (o.ranged && !this.hit.ranged) return this.sharing({ ...this.hit, ranged: true }, () => this.performAttackHit(o));
     const off = !o.fromAbility && this.offTarget(o.variant);
-    const effects = this.attackEffects(!!o.fromAbility, off);
+    // A clone's attack applies the on-hit effects of its own copies of the items, and no others.
+    const clone = o.cloneOf !== undefined ? this.clones.get(o.cloneOf) : undefined;
+    const effects = clone ? clone.effects : this.attackEffects(!!o.fromAbility, off);
+    /** The simulation as those effects see it. */
+    const sim: Sim = clone ? clone.view : this;
     const hitId = o.hitId ?? this.newHitId();
     /** A basic attack that is an ability (Zeri's): spell damage, no on-hit or on-attack effects. */
     const abilityAttack = !o.fromAbility && !!this.kit.attack?.ability;
@@ -2016,7 +2073,7 @@ export class Sim {
       for (const e of this.effects) e.onCast?.(this, { castId: o.castId, slot: "P", hitsTarget: true, isUltimate: false, label: "Basic attack", castTime: 0 });
     if (!o.launch && (!o.fromAbility || o.comp?.onAttack)) {
       const launch: AttackLaunch = { castId: o.castId, ...(o.fromAbility ? { fromAbility: o.fromAbility } : {}) };
-      for (const e of effects) e.onLaunch?.(this, launch);
+      for (const e of effects) e.onLaunch?.(sim, launch);
     }
     const st = this.stats;
     // The number a basic attack takes (Graves's pellets), which the kit's attack reads as `count`.
@@ -2114,7 +2171,7 @@ export class Sim {
     let spellOf: Slot | undefined;
     /** The attack is the kit's every-Nth one. */
     let nth = false;
-    if (!o.onHitOnly || o.fromAbility) {
+    if ((!o.onHitOnly || o.fromAbility) && !clone) {
       if (kitAtk?.onHit && !o.fromAbility) pushComps(kitAtk.onHit, this.champ.passive.name);
       if (kitAtk?.everyNth && !o.fromAbility) {
         const key = "kit.nth";
@@ -2160,14 +2217,14 @@ export class Sim {
       for (const p of parts) if (p.empower && !((this.buffs.get(p.id)?.charges ?? 1) > 0)) this.removeBuff(p.id);
     }
 
-    for (const e of effects) e.preAttack?.(this, atk);
+    for (const e of effects) e.preAttack?.(sim, atk);
     if (atk.forcedCrit && atk.canCrit) {
       // Guaranteed crits (Sundered Sky, Fiendhunter Bolts): the natural roll picks the modifier.
       const f = atk.forcedCrit;
       atk.critFactor = atk.critMultiplier * (atk.naturalCrit * f.naturalModifier + (1 - atk.naturalCrit) * f.modifier);
       atk.crit = true;
     }
-    for (const e of effects) e.onAttack?.(this, atk);
+    for (const e of effects) e.onAttack?.(sim, atk);
     const repeats = Math.max(0, Math.round(atk.repeatOnHit ?? 0));
     for (let i = 0; i < repeats; i++) {
       // Extra application of on-hit effects (no base damage, no passive every-Nth counting), a hit of
@@ -2177,7 +2234,7 @@ export class Sim {
       if (kitAtk?.onHit && !o.fromAbility) pushCompsTo(again, kitAtk.onHit, this.champ.passive.name);
       if (nth && kitAtk?.everyNth?.onRepeats) pushCompsTo(again, kitAtk.everyNth.components, kitAtk.everyNth.label);
       for (const b of this.buffs.values()) if (b.expires >= this.time && b.spec?.onHit) pushCompsTo(again, b.spec.onHit, b.label, b.slot, false, b.distance);
-      for (const e of effects) e.onAttack?.(this, again);
+      for (const e of effects) e.onAttack?.(sim, again);
       const repeated = this.newHitId();
       atk.extra.push(...again.extra.map((x) => ({ ...x, hitId: x.hitId ?? repeated })));
     }
@@ -2201,7 +2258,9 @@ export class Sim {
     const eff = o.comp?.onHitEffectiveness !== undefined ? this.evalExpr(o.comp.onHitEffectiveness, { slot: o.fromAbility ?? "P" }) : (empoweredEff ?? 1);
     // Its on-hit effects, items' too, are part of the attack: not what it sets off.
     const dealExtra = (x: DamageRequest) => {
-      const scaled = eff !== 1 && x.flags?.onHit && x.flags.kind !== "ability" && !x.flags.fullOnHit ? { ...x, amount: x.amount * eff } : x;
+      // A clone deals its share of all its items' damage.
+      const shared = clone ? x.flags?.kind === "item" : x.flags?.onHit && x.flags.kind !== "ability" && !x.flags.fullOnHit;
+      const scaled = eff !== 1 && shared ? { ...x, amount: x.amount * eff } : x;
       this.apply({ ...scaled, castId: x.castId ?? o.castId, hitId: x.hitId ?? hitId });
     };
     const attack = () => {
@@ -2712,6 +2771,8 @@ export class Sim {
     if (hitsTarget) this.engaged = true;
     // A P step is a passive proc, not an ability cast: only the kit's own hooks see it.
     for (const e of this.effects) if (isCast || e.source === "kit") e.onCast?.(this, cast);
+    // A clone it makes has its own copies of the items from here on, with what this cast readied (Spellblade).
+    if ((variant?.components ?? spec.components ?? []).some((c) => c.clone)) this.cloneItems(castId);
 
     // Cooldown starts on cast (recastable ultimates start it on the first cast).
     if (isCast) {
@@ -3319,6 +3380,7 @@ function componentFlags(comp: ComponentSpec, slot: Slot): Partial<DamageFlags> {
     dot: !!comp.dot,
     pet: !!comp.pet,
     ...(comp.ultimate ? { ultimate: true } : {}),
+    ...(comp.clone ? { clone: true } : {}),
     ...(comp.harvest ? { harvest: true } : {}),
     ...(comp.execute ? { execute: true } : {}),
   };

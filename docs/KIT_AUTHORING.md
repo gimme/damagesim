@@ -146,6 +146,7 @@ cast's icon, and its own row and block in the results.
 | `basic: true` | its damage is basic damage as well as spell damage (the wiki's "deals basic damage, but also triggers spell effects": Parrrley): what goes by basic damage takes it (Hexoptics C44) |
 | `spell: true` | spell damage where the hit otherwise isn't: a passive's part of an attack (Diana's Moonsilver Blade), which is default damage unless marked |
 | `slot` | in the kit's `attack`: the basic ability whose passive deals the hit (Ekko W's Parallel Convergence, Teemo's Toxic Shot), shown under that ability, its `calc.`/`dv.` that ability's |
+| `clone: true` | with `onHit`: a clone's attack (Shaco's Hallucination). The clone has its own copies of the champion's items: their on-hit effects for `onHitEffectiveness` of their damage, each with a state of its own from the cast on (stacks from none, its own Spellblade where the champion's was ready, his Energize), nothing of the champion's taken; no on-attack effects, none of the runes'. Its hits count toward what the champion's own began (Electrocute), and begin none. With `sameCast: false` each attack is a hit of its own for that |
 | `min`, `max` | clamp the amount (e.g. Darius R cap) |
 | `condition`, `note` | short text shown in UIs |
 
@@ -442,7 +443,10 @@ other on-hit effects apply, but Guinsoo's and Lethal Tempo don't stack.
 `maxHits` for the longest, on an ability with `variableDuration: 'target'`: the step's seconds are how
 long the pet is on the target (`Q{10s}`). Document the default. One that attacks as the champion does
 takes its interval from the champion's attack speed (`interval: '1 / as'`, Shaco's clone), and what
-it does as it dies is `atEnd`; a variant leaves that out where it survives (`R:alive`).
+it does as it dies is `atEnd`; a variant leaves that out where it survives (`R:alive`). A pet's
+attacks that apply on-hit effects are `onHit` (Daisy), with the champion's own items; a clone's, with
+copies of them, `clone` too. Its damage is `pet` where it's spell damage (Tibbers), not where the wiki
+has it as basic damage (the clone's attacks: no Liandry's from them).
 
 ### More building blocks
 

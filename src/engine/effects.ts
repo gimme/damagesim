@@ -47,6 +47,9 @@ export interface DamageFlags {
   championSource?: boolean;
   /** Ultimate damage that isn't the ultimate's slot's own (ComponentSpec.ultimate). See Sim.isUltimateDamage. */
   ultimate?: boolean;
+  /** A clone's attack (ComponentSpec.clone): it counts toward what the champion's own hits began
+   *  (Electrocute's three), and begins none of it. */
+  clone?: boolean;
 }
 
 export interface DamageInstance {

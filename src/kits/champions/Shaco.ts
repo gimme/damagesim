@@ -31,8 +31,10 @@ const box = (delay: ComponentSpec["delay"]): ComponentSpec => ({
   pet: true,
 });
 
-// The clone attacks as Shaco does, for R.dv.CloneAADamagePercent of his damage (pet damage), from its
-// first windup after he reappears.
+// The clone attacks as Shaco does, for R.dv.CloneAADamagePercent of his damage, from its first windup
+// after he reappears: basic damage (wiki), so no ability's for items (Liandry's, Voltaic Cyclosword's
+// Galvanize). It has copies of his items, whose on-hit effects its attacks apply for the same share,
+// with a state of their own (`clone`): as measured in the practice tool.
 const clone: ComponentSpec = {
   id: "clone",
   label: "Clone attack",
@@ -44,7 +46,11 @@ const clone: ComponentSpec = {
   delay: `${VANISH} + windup`,
   canCrit: true,
   noProc: true,
-  pet: true,
+  onHit: true,
+  onHitEffectiveness: "dv.CloneAADamagePercent",
+  clone: true,
+  // Each attack of its own, for what counts separate hits.
+  sameCast: false,
 };
 
 const kit: ChampionKit = {
@@ -149,7 +155,8 @@ const kit: ChampionKit = {
       notes: [
         "The clone attacks the target at Shaco's attack speed for 60% of his attack damage, for 4s by default or the step's seconds (R{10s}, up to its 18), and then dies there: its explosion and three mini boxes (fear; 6 single-target shots ≈ 3 boxes × 1s). R{0.5s}: it dies as it appears.",
         "R:alive when the clone isn't killed near the target: its attacks alone, no explosion or boxes.",
-        "The clone's attacks are pet damage; the on-hit effects they apply (wiki) and its own Backstab aren't modeled.",
+        "The clone has copies of Shaco's items: its attacks apply their on-hit effects for the same 60% (no on-attack effects, none of his runes'), each with a state of its own from the cast on: stacks from none, its own Spellblade where his was ready, his Energize. Shaco's stay his. Its attacks count toward Electrocute once a hit of his own has begun it. As measured in the practice tool.",
+        "From behind the clone deals 60% of Backstab's bonus too (practice tool), which isn't modeled: it's taken to strike from the front. Its Spellblade readied again by the Two-Shiv Poison it feigns when it isn't attacking isn't either.",
       ],
       // How long the clone is on the target, until it dies: it's there once Shaco reappears.
       variableDuration: "target",

@@ -284,9 +284,11 @@ const RUNES: Record<number, Factory> = {
     let windowStart = -Infinity;
     const casts = new Set<number>();
     const v = rune.values;
-    const stack = (sim: Sim, castId: number) => {
+    /** `follows`: a clone's hit, which counts toward the three once a hit of the champion's own has begun them. */
+    const stack = (sim: Sim, castId: number, follows = false) => {
       if (!sim.isReady(`rune:${rune.id}`)) return;
       if (sim.time - windowStart > v.WindowDuration) {
+        if (follows) return;
         windowStart = sim.time;
         casts.clear();
       }
@@ -310,7 +312,7 @@ const RUNES: Record<number, Factory> = {
     return base(rune, {
       description: "3 separate attacks/abilities within 3s strike for bonus damage after 0.25s (20s cooldown).",
       afterDamage(sim, inst) {
-        if (triggers(inst)) stack(sim, inst.castId);
+        if (triggers(inst)) stack(sim, inst.castId, !!inst.flags.clone);
       },
       onCrowdControl(sim, cc) {
         stack(sim, cc.castId);

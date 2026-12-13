@@ -1777,6 +1777,55 @@ test("Shaco strikes from behind where the step says so: AA:behind and E:behind, 
   assert.equal(fit("Q AA:behind E:behind W:placed", "Ahri"), "Q AA E W");
 });
 
+test("Shaco's clone applies the on-hit effects of its own copies of his items, for its 60%, as in the practice tool (16.24)", () => {
+  // Level 11 on a dummy without resistances, which the clone's hits leave at full health.
+  const full = { maxHp: 1e7, armor: 0, mr: 0 };
+  const run = (combo: string, o: Partial<Scenario> = {}) => simulate(data, { champion: "Shaco", level: 11, combo, target: full, ...o });
+  // What each of the clone's attacks deals in all, with what it applies on-hit, as the dummy shows it.
+  const clone = (r: ReturnType<typeof simulate>) =>
+    r.events.filter((e) => e.label === "Clone attack").map((a) => Math.round(r.events.filter((e) => e.hitId === a.hitId).reduce((s, e) => s + e.raw, 0)));
+  const of = (r: ReturnType<typeof simulate>, label: string) => r.events.filter((e) => e.label === label);
+  const sim = new Sim(data, { champion: "Shaco", level: 11, combo: [] });
+  // By itself, 54: 60% of his attack damage.
+  assert.deepEqual(clone(run("R:alive{1s}")), [54]);
+  // Wit's End's 45 on-hit, 27 from the clone: its share of an effect that doesn't go by attack damage too.
+  assert.equal(Math.round(of(run("R:alive{1s}", { items: ["Wit's End"] }), "Fray")[0].raw), 27);
+  // Sheen: the clone's first attack 107, with a Spellblade of its own (60% of his base AD), while
+  // Shaco's attack has his; the clone's isn't readied again.
+  const sheen = run("R:alive{2s} AA", { items: ["Sheen"] });
+  assert.deepEqual(clone(sheen), [107, 54]);
+  const [his, its] = of(sheen, "Spellblade");
+  near2(his.raw, sim.evalExpr("baseAd", { slot: "P" }));
+  near2(its.raw, his.raw * sim.evalExpr("R.dv.CloneAADamagePercent", { slot: "R" }));
+  assert.equal(his.hitId, bySource(sheen, "AA")[0].hitId);
+  // Its Spellblade is the one Shaco has as the clone is made: none while his is on cooldown.
+  assert.equal(of(run("E AA R:alive{2s}", { items: ["Sheen"] }), "Spellblade").length, 1);
+  // Kraken Slayer: the clone's third attack 180, by a count of its own from none, whatever Shaco's is.
+  const kraken = (combo: string) => run(combo, { items: ["Kraken Slayer"] });
+  assert.deepEqual(clone(kraken("R:alive{3.5s}")), [81, 81, 180, 81]);
+  const both = kraken("AA AA R:alive{3.5s} AA");
+  assert.deepEqual(clone(both), [81, 81, 180, 81]);
+  assert.deepEqual(
+    of(both, "Bring It Down").map((e) => e.hitId === bySource(both, "AA")[2].hitId),
+    [true, false],
+  );
+  // Voltaic Cyclosword: the clone is made with Shaco's Energize, and its first attack fires it by itself.
+  const firmament = (combo: string, options?: Record<string, number>) => of(run(combo, { items: ["Voltaic Cyclosword"], options }), "Firmament").length;
+  assert.deepEqual(
+    [firmament("R:alive{2s}"), firmament("R:alive{2s} AA"), firmament("AA R:alive{2s}"), firmament("R:alive{2s}", { "energized.ready": 0 })],
+    [1, 2, 1, 0],
+  );
+  // Electrocute: the clone's attacks count toward its three once a hit of Shaco's own has begun them, each for one.
+  const strikes = (combo: string) => of(run(combo, { runes: ["Electrocute"] }), "Strike").length;
+  assert.deepEqual([strikes("R:alive{4s}"), strikes("AA R:alive{3s}"), strikes("AA")], [0, 1, 0]);
+  // No on-attack effects (Guinsoo's stacks), and none of his runes' on-hit effects (Grasp of the Undying).
+  assert.equal(
+    of(run("R:alive{12s}", { items: ["Guinsoo's Rageblade"] }), "Wrath").length,
+    clone(run("R:alive{12s}", { items: ["Guinsoo's Rageblade"] })).length,
+  );
+  assert.equal(of(run("R:alive{4s}", { runes: ["Grasp of the Undying"], options: { "grasp.charged": 1 } }), "Grasp of the Undying").length, 0);
+});
+
 test("What was placed before the combo is a step and no cast: Shaco's boxes and Heimerdinger's turrets, as many as there are steps", () => {
   const run = (champion: string, combo: string, o: Partial<Scenario> = {}) => simulate(data, { champion, level: 11, combo, target: dummy, ...o });
   const count = (r: ReturnType<typeof simulate>, label: string) => r.events.filter((e) => e.label === label).length;

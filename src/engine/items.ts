@@ -99,18 +99,21 @@ function combatTimer(window: number) {
 // -----------------------------------------------------------------------------
 // Spellblade (Sheen family). Only one Spellblade item works at a time.
 
+/** Until when the next attack has Spellblade, once a cast has readied it. */
+const SPELLBLADE_UNTIL = "spellblade.until";
+const spellbladeReady = (sim: Sim) => timerEnd(sim, SPELLBLADE_UNTIL) >= sim.time && sim.isReady("spellblade");
+
 function spellblade(
   item: ItemData,
   dmg: (sim: Sim) => { type: "physical" | "magic"; amount: number },
   opts: { repeatOnHit?: boolean; onProc?: (sim: Sim, castId: number) => void; attackSpeedWhileReady?: number } = {},
 ): Effect {
-  let empoweredUntil = -Infinity;
   const cd = dv(item, "SpellbladeCooldown") || dv(item, "Cooldown") || 1.5;
-  const ready = (sim: Sim) => empoweredUntil >= sim.time && sim.isReady("spellblade");
+  const ready = spellbladeReady;
   /** Its hit, used up: none unless it's ready. */
   const take = (sim: Sim): DamageRequest | undefined => {
     if (!ready(sim)) return undefined;
-    empoweredUntil = -Infinity;
+    sim.setCounter(SPELLBLADE_UNTIL, -Infinity);
     sim.startCooldown("spellblade", cd);
     sim.invalidateStats();
     const d = dmg(sim);
@@ -127,7 +130,7 @@ function spellblade(
     onCast(sim, cast) {
       if (cast.item || cast.noSpellblade) return; // item actives (Rocketbelt) aren't abilities
       if (sim.isReady("spellblade")) {
-        empoweredUntil = sim.time + dvOr(item, "SpellBladeDuration", 10);
+        sim.setCounter(SPELLBLADE_UNTIL, sim.time + dvOr(item, "SpellBladeDuration", 10));
         sim.invalidateStats();
       }
     },
@@ -191,6 +194,16 @@ function fireEnergized(sim: Sim): DamageRequest[] {
   const hits: DamageRequest[] = [];
   for (const p of energizedProcs.get(sim) ?? []) p(sim, (r) => hits.push(r));
   return [...hits.filter((r) => r.beforeAttack), ...hits.filter((r) => !r.beforeAttack)];
+}
+
+/**
+ * What a clone's own copies of the items (`to`: ComponentSpec.clone) have as it's made, of the
+ * champion's (`from`): his Spellblade where it's ready, and his Energize. The rest starts anew, stacks
+ * at none (in the practice tool, 16.24: Shaco's Hallucination).
+ */
+export function copyItemState(from: Sim, to: Sim) {
+  if (spellbladeReady(from)) to.setCounter(SPELLBLADE_UNTIL, timerEnd(from, SPELLBLADE_UNTIL));
+  to.setCounter(ENERGY_KEY, from.counter(ENERGY_KEY));
 }
 
 /** The items with an effect that's ready once you've been unseen (the combo's `unseen` step, a stealth). */
