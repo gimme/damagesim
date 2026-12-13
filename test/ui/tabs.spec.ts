@@ -477,7 +477,8 @@ test("compared: a bar's row dragged up or down, or a column to a side, moves its
     () => ui.open(pageAddressOf({}, [{}, { items: [6655, 3020, 3089, null, null, null] }, { items: [3020, null, null, null, null, null], name: "Boots" }], 1)),
     async () => {
       expect(await orders()).toEqual(all(["Build 1", "Build 2", "Boots"]));
-      await expect(scale).toHaveText(/^0[\d,]+ HP$/);
+      // The health at its end, and nothing at its start.
+      await expect(scale).toHaveText(/^[1-9][\d,]* HP$/);
       tall = await heights();
       expect(new Set(tall).size).toBe(1);
       const [last, s] = [(await rows.nth(2).boundingBox())!, (await scale.boundingBox())!];

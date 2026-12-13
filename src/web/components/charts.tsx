@@ -239,7 +239,7 @@ export function HpBar({
   champion: string;
   /** Health lines the executes kill below, marked across the bar as the game's last hit indicator does. */
   executes?: ExecuteLine[];
-  /** 0 and the health under it, and after it the damage past it; without, bars over each other on one scale have it once, under them all (HpScale), each one's overkill named beside it. */
+  /** The health under its end, and after it the damage past it; without, bars over each other on one scale have it once, under them all (HpScale), each one's overkill named beside it. */
   axis?: boolean;
 }) {
   const tt = useTooltip();
@@ -439,14 +439,9 @@ export function HpBar({
           </g>
         ))}
         {axis && (
-          <>
-            <text x={0} y={H + 16} fontSize={12} fill="var(--text-muted)">
-              0
-            </text>
-            <text x={W} y={H + 16} fontSize={12} fill="var(--text-muted)" textAnchor="end">
-              {fmt(maxHp)} HP{overkill > 0 ? ` · overkill ${fmt(overkill)}` : ""}
-            </text>
-          </>
+          <text x={W} y={H + 16} fontSize={12} fill="var(--text-muted)" textAnchor="end">
+            {fmt(maxHp)} HP{overkill > 0 ? ` · overkill ${fmt(overkill)}` : ""}
+          </text>
         )}
       </svg>
       {tt.node}
@@ -454,13 +449,8 @@ export function HpBar({
   );
 }
 
-/** The scale of health bars over each other, once under them all: 0 and the health, as under a bar with its `axis`. */
-export const HpScale = ({ maxHp }: { maxHp: number }) => (
-  <div className="hp-scale">
-    <span>0</span>
-    <span>{fmt(maxHp)} HP</span>
-  </div>
-);
+/** The scale of health bars over each other, once under them all: the health at its end, as under a bar with its `axis`. */
+export const HpScale = ({ maxHp }: { maxHp: number }) => <div className="hp-scale">{fmt(maxHp)} HP</div>;
 
 /** An execute as its line's tooltip names it: "Living Battery (execute)", "The Collector: Execute". */
 const executeName = (l: ExecuteLine) => (l.label.includes(l.sourceLabel) ? l.label : `${l.sourceLabel}: ${l.label}`);

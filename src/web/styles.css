@@ -1081,9 +1081,8 @@ input.combo-text {
 }
 /* The scale of bars over each other, once under them all (HpScale) */
 .hp-scale {
-  display: flex;
-  justify-content: space-between;
   margin-top: 2px;
+  text-align: right;
   color: var(--text-muted);
   font-size: 12px;
   line-height: 16px;
