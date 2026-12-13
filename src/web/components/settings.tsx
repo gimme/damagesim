@@ -14,25 +14,41 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
         <label
           className="row small"
           style={{ justifyContent: "space-between" }}
-          title="DPS is the damage over the duration, or over a second where that's shorter. All the damage is counted either way: unchecked, the duration counts to the last of it landing (a burn's last tick, a hit on its way)."
+          title="When checked, the duration ends at the combo's last action, and damage that lands after it (e.g., a burn's remaining ticks) is counted without adding time. When unchecked, the duration runs until the last damage lands. DPS is the damage divided by the duration, or by 1 second if the duration is shorter."
         >
           “Duration” counts to the last cast
           <input type="checkbox" checked={st.castDuration} onChange={(e) => upd({ castDuration: e.target.checked })} />
         </label>
         {/* Burns and bleeds finish unless it's checked: the setting, finishDots, is that they do */}
-        <label className="row small" style={{ justifyContent: "space-between" }}>
+        <label
+          className="row small"
+          style={{ justifyContent: "space-between" }}
+          title="When checked, damage over time (e.g., Ignite's burn) stops when the combo ends, so ticks after that deal nothing; a wait at the end of the combo lets it run longer. When unchecked, burns and bleeds run their full duration."
+        >
           Stop burns and bleeds when the combo ends
           <input type="checkbox" checked={!st.finishDots} onChange={(e) => upd({ finishDots: !e.target.checked })} />
         </label>
-        <label className="row small" style={{ justifyContent: "space-between" }}>
+        <label
+          className="row small"
+          style={{ justifyContent: "space-between" }}
+          title="When checked, an execute (e.g., The Collector's) kills the target once their health is below its line, which is marked on the health bar. When unchecked, executes do nothing and no lines are marked."
+        >
           Executes kill below their health line
           <input type="checkbox" checked={st.executes} onChange={(e) => upd({ executes: e.target.checked })} />
         </label>
-        <label className="row small" style={{ justifyContent: "space-between" }}>
+        <label
+          className="row small"
+          style={{ justifyContent: "space-between" }}
+          title="When checked, every pair of boots is the tier 3 version the mid lane quest upgrades it to (e.g., Spellslinger's Shoes instead of Sorcerer's Shoes): in your builds, in the shop and in Item value."
+        >
           Tier 3 boots (mid lane quest)
           <input type="checkbox" checked={st.questBoots} onChange={(e) => setQuestBoots(e.target.checked)} />
         </label>
-        <label className="row small" style={{ justifyContent: "space-between" }}>
+        <label
+          className="row small"
+          style={{ justifyContent: "space-between" }}
+          title="When checked, Item value also ranks components (e.g., Serrated Dirk) next to finished items when it shows the next item to buy. Sets of several items never include components."
+        >
           Components in Item value
           <input type="checkbox" checked={st.components} onChange={(e) => upd({ components: e.target.checked })} />
         </label>
@@ -40,7 +56,7 @@ export function SettingsPanel({ state, set, setQuestBoots }: { state: UIState; s
         <label
           className="row small"
           style={{ justifyContent: "space-between" }}
-          title="Checked, an item is ranked with its active cast (Hextech Gunblade's Lightning Bolt), before the step of the combo where it adds the most, and bought from Item value its step goes there. Unchecked, an active counts only where the combo has its step."
+          title="When checked, items are ranked with their actives included (e.g., Hextech Gunblade's Lightning Bolt), automatically placed in the combo where they add the most."
         >
           Actives cast in Item value
           <input type="checkbox" checked={st.actives} onChange={(e) => upd({ actives: e.target.checked })} />
