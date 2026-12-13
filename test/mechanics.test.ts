@@ -9,6 +9,7 @@ import type { DamageInstance } from "../src/engine/effects.ts";
 import { findItem, findRune } from "../src/engine/gamedata.ts";
 import { clampCombo, fitCombo, formatCombo, parseCombo } from "../src/engine/combo.ts";
 import { rankItems } from "../src/engine/analysis.ts";
+import { levelForGold } from "../src/engine/presets.ts";
 import { getKit, curatedChampionIds } from "../src/kits/index.ts";
 
 const data = loadGameData();
@@ -816,6 +817,25 @@ test("Target presets follow the target level; levelDiff is relative to yours; nu
   assert.equal(over.mr, 30);
   const champ = simulate(data, { champion: "Ahri", level: 11, combo: "AA", target: { champion: "Jinx", levelDiff: -2 } }).target;
   assert.equal(champ.level, 9);
+});
+
+test("The level a build's gold is typically reached at: the typical build's clock, between its counts of items too", () => {
+  // A pair of boots at level 7, a legendary more at each count after: 9, 11, 14, 16, 18.
+  for (const [gold, level] of [
+    [1100, 7],
+    [4100, 9],
+    [7100, 11],
+    [10100, 14],
+    [13100, 16],
+    [16100, 18],
+  ])
+    assert.equal(levelForGold(gold), level);
+  // Evenly between them, from nothing at level 1, and past the last as fast as before it.
+  assert.equal(levelForGold(2600), 8);
+  assert.equal(levelForGold(8600), 12.5);
+  assert.equal(levelForGold(0), 1);
+  assert.equal(levelForGold(550), 4);
+  assert.equal(levelForGold(19100), 20);
 });
 
 test("A preset's items replace its typical build; only their stats count", () => {

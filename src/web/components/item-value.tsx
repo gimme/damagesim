@@ -25,7 +25,7 @@ import { ItemTip, useHoverCard } from "./hover.tsx";
 import { notByFinger, useItemSlots } from "./drag.tsx";
 import { Card, Chevron, fmt } from "./common.tsx";
 import { GoldScatter, useTooltip, type GoldPoint } from "./charts.tsx";
-import { CountPicker, Excluded, SetItems, setKey, setList, setName } from "./item-sets.tsx";
+import { boughtAt, buyOrder, CountPicker, Excluded, SetItems, setKey, setList, setName } from "./item-sets.tsx";
 import { activePlace, componentCandidates, defaultCandidates, withActiveSteps, type ActiveUse, type GainMetric, type ItemSet } from "../../engine/analysis.ts";
 import { formatCombo, parseCombo } from "../../engine/combo.ts";
 import type { Scenario, Sim } from "../../engine/sim.ts";
@@ -808,6 +808,7 @@ function RankList({
         e,
         <>
           <ItemTip id={id} sim={sim} />
+          {isSet(r) && <div className="tt-foot">{boughtAt(r, id)}</div>}
           {how === "tap" && !isSet(r) && buy}
           {exclude}
         </>,
@@ -1087,7 +1088,8 @@ function nearestColumn(e: PointerEvent<HTMLElement>): string {
  *  and say when it turns your adaptive force, which is often why; in DPS, both say how much sooner
  *  the damage is dealt, or how much longer it lasts, and what that's worth: what DPS has that damage
  *  hasn't; and name the actives the row is ranked with that the combo hasn't, and where they're cast:
- *  half of what a Hextech Gunblade adds. A set's card names its items, and its items' hits by their item. */
+ *  half of what a Hextech Gunblade adds. A set's card names its items, and its items' hits by their item,
+ *  and says they're in the order to buy them, and at what levels that's ranked. */
 function RowTip({
   row: r,
   metric,
@@ -1172,6 +1174,7 @@ function RowTip({
         </>
       )}
       {r.adaptive && <div className="tt-foot">Turns your adaptive force to {r.adaptive === "physical" ? "AD" : "AP"}</div>}
+      {isSet(r) && <div className="tt-foot">{buyOrder(r)}</div>}
       {usesOf(r).map((u) => (
         <div key={u.id} className="tt-foot">
           With {cast(u, steps)}

@@ -30,6 +30,7 @@ import {
   type ItemSet,
 } from "../src/engine/analysis.ts";
 import { findItem } from "../src/engine/gamedata.ts";
+import { levelForGold } from "../src/engine/presets.ts";
 import type { ItemData } from "../src/engine/data-types.ts";
 import { stackedStats } from "../src/engine/items.ts";
 import { formatNumber, itemText, renderTooltip, runeText } from "../src/engine/tooltip.ts";
@@ -1219,8 +1220,8 @@ test("item sets: a build of the other kind than the best smaller sets': Yunara's
   assert.equal(key([...res.sets].sort((a, b) => b.gainPerGold - a.gainPerGold)[0]), every.sort((a, b) => b.perGold - a.perGold)[0].key);
   near(res.sets[0].gain, gain(ap), 0.1);
   assert.ok(res.sets[0].gain > 1.05 * gain(ad));
-  // Under half of the 924 sets of six.
-  assert.ok(res.evaluated < every.length / 2, `${res.evaluated} simulations`);
+  // Under three fifths of the 924 sets of six, with the builds on the way to the sets returned at the levels they're bought at.
+  assert.ok(res.evaluated < 0.6 * every.length, `${res.evaluated} simulations`);
 });
 
 test("item sets: the best sets beside the best one, an item from another of the best: Yunara's ten best both ways of every set", () => {
@@ -1270,8 +1271,8 @@ test("item sets: the best sets beside the best one, an item from another of the 
       [],
       by,
     );
-  // A third of the sets.
-  assert.ok(res.evaluated < every.length / 3, `${res.evaluated} simulations`);
+  // Two fifths of the sets, with the builds on the way to those returned at the levels they're bought at.
+  assert.ok(res.evaluated < 0.4 * every.length, `${res.evaluated} simulations`);
 });
 
 test("item sets: the best set of the other kind where it comes near the best one: Ornn's AD items, a little behind his AP ones", () => {
@@ -1433,29 +1434,102 @@ test("item sets: their gain split as an item's is, their own hits by item; a set
   }
 });
 
-test("item sets: a set's items in the order to buy them, each adding the most damage per gold to those before it", () => {
-  const base = { champion: "Ahri", level: 11, items: ["Luden's Echo", "Sorcerer's Shoes"], combo: "E Q W R AA R", target: { preset: "squishy" as const } };
-  const candidates = ["Rabadon's Deathcap", "Shadowflame", "Stormsurge", "Void Staff", "Lich Bane", "Cosmic Drive", "Blackfire Torch", "Liandry's Torment"];
-  const { sets } = rankItemSets(data, base, { size: 3, candidates, limit: 5 });
-  const total = (items: number[]) => simulate(data, { ...base, items: [...base.items, ...items] }).totalDamage;
-  for (const s of sets) {
-    // The greedy pass, from scratch.
-    const order: number[] = [];
-    const rest = s.items.map((x) => x.id);
-    while (rest.length) {
-      const was = total(order);
-      const perGold = rest.map((id) => (total([...order, id]) - was) / data.items[id].gold.total);
-      const k = perGold.indexOf(Math.max(...perGold));
-      order.push(...rest.splice(k, 1));
-    }
-    assert.deepEqual(
-      s.items.map((x) => x.id),
-      order,
-      s.items.map((x) => x.item).join(" → "),
-    );
+/** A set's items in the order to buy them and the level each is bought at, from scratch: the greedy pass, each step at its level. */
+function buyOrder(base: Scenario & { level: number; items: string[] }, ids: number[]) {
+  const price = (id: number) => data.items[id].gold.total;
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  const owned = sum(base.items.map((q) => findItem(data, q).gold.total));
+  // The typical build's clock, later by as much as the scenario's level is past the level the whole set is bought by.
+  const late = Math.max(0, base.level - levelForGold(owned + sum(ids.map(price))));
+  const total = (items: number[], level: number) => simulate(data, { ...base, level, items: [...base.items, ...items] }).totalDamage;
+  const order: number[] = [];
+  const levels: number[] = [];
+  const rest = [...ids];
+  while (rest.length) {
+    // One level for the items left to choose from: that of the gold spent with one more of them, at their mean price.
+    const gold = owned + sum(order.map(price)) + sum(rest.map(price)) / rest.length;
+    const level = Math.round(Math.min(base.level, levelForGold(gold) + late));
+    const was = total(order, level);
+    const perGold = rest.map((id) => (total([...order, id], level) - was) / price(id));
+    order.push(...rest.splice(perGold.indexOf(Math.max(...perGold)), 1));
+    levels.push(level);
   }
+  return { order, levels };
+}
+
+test("item sets: a set's items in the order to buy them, each adding the most damage per gold to those before it at the level it's bought at", () => {
+  const candidates = ["Rabadon's Deathcap", "Shadowflame", "Stormsurge", "Void Staff", "Lich Bane", "Cosmic Drive", "Blackfire Torch", "Liandry's Torment"];
+  const ahri = { champion: "Ahri", items: ["Luden's Echo", "Sorcerer's Shoes"], combo: "E Q W R AA R", target: { preset: "squishy" as const } };
+  const ordered = (base: typeof ahri & { level: number }) => {
+    const { sets } = rankItemSets(data, base, { size: 3, candidates, limit: 5 });
+    for (const s of sets) {
+      const { order, levels } = buyOrder(
+        base,
+        s.items.map((x) => x.id),
+      );
+      assert.deepEqual(
+        s.items.map((x) => [x.id, x.level]),
+        order.map((id, k) => [id, levels[k]]),
+        s.items.map((x) => `${x.item} at ${x.level}`).join(" → "),
+      );
+    }
+    return sets;
+  };
+  // At level 11 the build is worth what the typical one is by then: three items more are sooner than
+  // its clock has them, so each is bought at the scenario's level.
+  const sooner = ordered({ ...ahri, level: 11 });
+  assert.ok(sooner.every((s) => s.items.every((x) => x.level === 11)));
   // Not the order the search found them in: Rabadon's Deathcap, best alone, multiplies the others' AP, so it's bought last.
-  assert.ok(sets.some((s) => s.items.at(-1)!.item === "Rabadon's Deathcap"));
+  assert.ok(sooner.some((s) => s.items.at(-1)!.item === "Rabadon's Deathcap"));
+  // At level 18 they're on the clock, the last at the scenario's level: at 13, 16 and 18.
+  const onTime = ordered({ ...ahri, level: 18 });
+  assert.ok(onTime.every((s) => s.items.at(-1)!.level === 18 && s.items.every((x, k) => k === 0 || s.items[k - 1].level <= x.level)));
+  assert.ok(onTime.some((s) => s.items[0].level < 18));
+});
+
+test("item sets: the order to buy a set in is each level's, not the last's: Gangplank's second item of five", () => {
+  const base = {
+    champion: "Gangplank",
+    level: 18,
+    skillOrder: "QEW",
+    items: [] as string[],
+    runes: ["Stormraider's Surge", "Nimbus Cloak", "Transcendence", "Scorch", "Legend: Haste", "Cut Down", 5008, 5008, 5011],
+    options: { "energized.ready": 1 },
+    combo: "Q:chain Q",
+    target: { preset: "squishy" as const },
+  };
+  const [reaver, voltaic, dominik] = ["Essence Reaver", "Voltaic Cyclosword", "Lord Dominik's Regards"];
+  const candidates = [reaver, voltaic, dominik, "Infinity Edge", "The Collector", "Bastionbreaker", "Mortal Reminder", "Trinity Force"];
+  // After Essence Reaver, Lord Dominik's Regards adds the most per gold at level 18, on a target with its
+  // items' health; at level 11, where the second item is bought, Voltaic Cyclosword does.
+  const second = (level: number) =>
+    rankItems(data, { ...base, level, items: [reaver] }, { candidates: [voltaic, dominik], metric: "damagePerGold" }).items[0].item;
+  assert.equal(second(18), dominik);
+  assert.equal(second(11), voltaic);
+  const { sets } = rankItemSets(data, base, { size: 5, candidates, limit: 3 });
+  assert.deepEqual(
+    sets[0].items.map((x) => [x.item, x.level]),
+    [
+      [reaver, 9],
+      [voltaic, 11],
+      [dominik, 13],
+      ["Infinity Edge", 16],
+      ["The Collector", 18],
+    ],
+  );
+  const { order, levels } = buyOrder(
+    base,
+    sets[0].items.map((x) => x.id),
+  );
+  assert.deepEqual(
+    sets[0].items.map((x) => [x.id, x.level]),
+    order.map((id, k) => [id, levels[k]]),
+  );
+  // Two items from nothing at level 18 are later than the clock has them, by as much as has the second
+  // at the scenario's level; five at level 11 sooner, none past it.
+  const levelsOf = (level: number, size: number) => rankItemSets(data, { ...base, level }, { size, candidates, limit: 1 }).sets[0].items.map((x) => x.level);
+  assert.deepEqual(levelsOf(18, 2), [16, 18]);
+  assert.deepEqual(levelsOf(11, 5), [8, 10, 11, 11, 11]);
 });
 
 test("item sets: progress, one simulation at a time, its total a guess near the end's", () => {

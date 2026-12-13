@@ -65,6 +65,29 @@ export function levelForItems(count: number): number | undefined {
   return level > 0 ? level : undefined;
 }
 
+/** What the typical build's items cost: its pair of boots, and each legendary after them. */
+const BOOTS_GOLD = 1100;
+const LEGENDARY_GOLD = 3000;
+
+/** The typical build's worth in gold at the level it reaches each count of items, from nothing at level 1. */
+const GOLD_BY_LEVEL: [level: number, gold: number][] = [
+  [1, 0],
+  ...Array.from({ length: 6 }, (_, k): [number, number] => [levelForItems(k + 1)!, BOOTS_GOLD + k * LEGENDARY_GOLD]),
+];
+
+/**
+ * The level a build worth `gold` is typically reached at, between levels too (8.3), by the income of
+ * {@link itemsAtLevel}: its build is worth a pair of boots at level 7 and a legendary more at each
+ * count of items after (4,100 gold at 9, 16,100 at 18), and as much between those as is evenly on the
+ * way; from nothing at level 1, and past the last as fast as before it.
+ */
+export function levelForGold(gold: number): number {
+  const above = GOLD_BY_LEVEL.findIndex(([, g]) => g >= gold);
+  const k = Math.max(1, above < 0 ? GOLD_BY_LEVEL.length - 1 : above);
+  const [[l0, g0], [l1, g1]] = [GOLD_BY_LEVEL[k - 1], GOLD_BY_LEVEL[k]];
+  return Math.max(1, l0 + ((l1 - l0) * (gold - g0)) / (g1 - g0));
+}
+
 export function isTargetPreset(s: unknown): s is TargetPreset {
   return typeof s === "string" && s in TARGET_PRESETS;
 }

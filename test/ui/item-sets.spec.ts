@@ -87,14 +87,17 @@ test("sets of items, and items left out of the ranking", async ({ ui }) => {
     },
     async () => {
       await expect(ui.tooltip).toContainText(`${set.join(" + ")} · `);
+      // With the page's two items, three more are sooner than the typical build has them: each bought at the page's level.
+      await expect(ui.tooltip).toContainText("Bought in this order, at level 11");
       await expect(ui.tooltip).toContainText("Click to buy all 3");
     },
   );
   await step(
-    "hover its first item: its card, a click leaves it out",
+    "hover its first item: its card, when it's bought, a click leaves it out",
     () => items(rows.first()).first().hover(),
     async () => {
       await expect(ui.tooltip).toContainText(set[0]);
+      await expect(ui.tooltip).toContainText("Bought 1st, at level 11");
       await expect(ui.tooltip).toContainText("Click to leave it out of the ranking");
     },
   );
@@ -291,6 +294,36 @@ test("sets awaited: the list's skeleton, not the last sets, of another size; a c
     expect(await attrs(items(rows.first()), "aria-label")).toEqual(top);
     expect(await jobsSent(page)).toBe(ran);
   });
+});
+
+test("a set's items in the order to buy them, each at the level it's bought at on the way to the page's", async ({ ui }) => {
+  const { step } = ui;
+  const { rows, items } = parts(ui);
+  // Three items from nothing at level 18, later than the typical build has them: the last at the page's
+  // level, the others as many levels before it as their gold takes.
+  let levels: number[] = [];
+  await step(
+    "load at level 18 with no items, for 3: the set's card says at what levels they're bought",
+    async () => {
+      await ui.open({ level: 18, items: [null, null, null, null, null, null], next: 3 });
+      await rows.first().locator(".iv-track").hover();
+    },
+    async () => {
+      await expect(ui.tooltip).toContainText(/Bought in this order, at levels \d+, \d+ and 18/);
+      levels = /at levels (\d+), (\d+) and (\d+)/
+        .exec((await ui.tooltip.textContent())!)!
+        .slice(1)
+        .map(Number);
+      expect(levels[0]).toBeLessThan(levels[1]);
+      expect(levels[1]).toBeLessThan(18);
+    },
+  );
+  for (const [k, place] of ["1st", "2nd", "3rd"].entries())
+    await step(
+      `hover its ${place} item: bought ${place}, at its level`,
+      () => items(rows.first()).nth(k).hover(),
+      () => expect(ui.tooltip).toContainText(`Bought ${place}, at level ${levels[k]}`),
+    );
 });
 
 test("sets of as many items as each add, fewer than asked for where the boots slot's pair would add nothing; none where no item adds anything", async ({
