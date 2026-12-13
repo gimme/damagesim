@@ -575,7 +575,8 @@ const ITEMS: Record<number, Factory> = {
   },
   // Nightstalker is ready once you've been out of the enemies' sight for a second: as the combo starts
   // (an option, off: a fight mostly starts in sight), after each `unseen` step, and after a stealth of
-  // your abilities' that lasted the second (Sim.enterStealth). The enemies see you again as a stealth
+  // your abilities' that lasted the second (Sim.enterStealth; a camouflage cast ahead of the fight
+  // has, by then: StealthSpec.camouflage). The enemies see you again as a stealth
   // ends, so what it readied lasts 4s from then; the step doesn't say when they do, and what it readied
   // stays. Like an Energized attack, it's the attack launched while it's ready, or an ability's that
   // applies on-hit as it hits.
@@ -587,7 +588,7 @@ const ITEMS: Record<number, Factory> = {
     return effect(item, {
       description: "After being unseen briefly, the next attack against a champion deals bonus true damage.",
       limitations: [
-        `Only your abilities' stealth is simulated as being out of the enemies' sight: ${unseenFor}s of invisibility or camouflage readies it, until ${readyFor}s after the stealth ends. Out of their sight otherwise (brush, fog of war) is an unseen step in the combo, or the option as the combo starts.`,
+        `Only your abilities' stealth is simulated as being out of the enemies' sight: ${unseenFor}s of invisibility or camouflage readies it, until ${readyFor}s after the stealth ends, and a camouflage cast before the fight has begun has lasted that long already. Out of their sight otherwise (brush, fog of war) is an unseen step in the combo, or the option as the combo starts.`,
       ],
       options: [
         {

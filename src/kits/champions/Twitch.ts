@@ -45,7 +45,7 @@ const kit: ChampionKit = {
     "Deadly Venom: every attack adds a stack (max 6, 6s, refreshing); ticks every second for true damage per stack.",
     "Venom Cask: 1 stack on impact + 1 per second for 3s (target assumed to stay in the cloud).",
     "Contaminate deals its per-stack damage for the current Venom stacks (stacks are not consumed); no damage without Venom.",
-    "Ambush: cast before the fight; its attack speed buff is assumed to start at the cast. Spray and Pray: single target (no pierce falloff).",
+    "Ambush: cast before the fight, he is camouflaged already; cast in it, after the 1s it takes. Its attack speed buff is assumed to start at the cast. Spray and Pray: single target (no pierce falloff).",
   ],
   hooks: {
     onAttack(sim, atk) {
@@ -65,7 +65,7 @@ const kit: ChampionKit = {
       noTarget: true,
       buff: { id: "ambush", label: "Ambush", duration: "dv.AttackSpeedDuration", stats: { attackSpeed: "dv.AttackSpeedMod" } },
       // Wiki: camouflaged after a 1s delay; attacking, Venom Cask or Contaminate ends it.
-      stealth: { duration: "dv.StealthDuration", delay: "dv.MaxFadeTime", keeps: ["R"] },
+      stealth: { camouflage: true, duration: "dv.StealthDuration", delay: "dv.MaxFadeTime", keeps: ["R"] },
       components: [],
     },
     W: {

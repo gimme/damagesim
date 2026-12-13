@@ -44,7 +44,7 @@ const kit: ChampionKit = {
     // attacks or casts.
     W: {
       noTarget: true,
-      stealth: { duration: "dv.WallGracePeriod" },
+      stealth: { camouflage: true, duration: "dv.WallGracePeriod" },
       notes: ["Going Rogue: camouflage / revive only. The camouflage lasts 2s, as it does away from terrain and brush."],
     },
     E: {

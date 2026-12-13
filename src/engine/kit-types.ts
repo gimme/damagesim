@@ -275,11 +275,20 @@ export interface CCSpec {
  * Stealth a cast gives: invisibility or camouflage, the enemies not seeing you while it lasts
  * (camouflage at any distance: who stands near enough to see through it isn't simulated). An attack
  * ends it, and a cast other than those it names. What waits on your having been unseen reads it
- * (Umbral Glaive's Nightstalker), as it would the combo's `unseen` step.
+ * (Umbral Glaive's Nightstalker), as it would the combo's `unseen` step, and what waits on your
+ * leaving stealth (Sudden Impact).
  */
 export interface StealthSpec {
   /** Seconds it lasts once it has begun; none at 0 or less (Vayne's Tumble outside Final Hour). */
   duration: Expr;
+  /**
+   * Camouflage, the wiki's word for it, where not invisibility: the stealth to come to a fight in.
+   * Cast before the fight has begun (no attack yet, no cast at the target, no active, no seconds
+   * already in combat), it's taken as cast ahead of it: you're in it as the step is taken and have
+   * been for long, its fade-in over (Twitch's "Q AA", Rengar's "R AA"). Cast in a fight it begins when
+   * it does, as invisibility always.
+   */
+  camouflage?: boolean;
   /** Seconds from the cast's start until it begins, where not the cast time: a fade-in (Twitch's
    *  Ambush), a hop to complete (Aurora's). An attack or a cast before then doesn't end it. */
   delay?: Expr;

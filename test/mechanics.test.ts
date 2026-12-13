@@ -121,12 +121,21 @@ test("Umbral Glaive's Nightstalker after a stealth: ready once an ability's invi
   assert.deepEqual(procs("Khazix", "R wait{0.5s} ignite wait{0.5s} AA"), []);
   assert.deepEqual(procs("Khazix", "R wait{0.5s} item:tiamat wait{0.5s} AA", {}, ["Umbral Glaive", "Tiamat"]), []);
   assert.deepEqual(procs("Khazix", "R wait{0.5s} P wait{0.5s} AA"), [0]);
-  // A fade-in comes first: Twitch's Ambush camouflages him 1s after the cast, Rengar's Thrill of the
-  // Hunt after 2s, where Savagery doesn't end it.
-  assert.deepEqual(procs("Twitch", "Q wait{1.5s} AA"), []);
-  assert.deepEqual(procs("Twitch", "Q wait{2s} AA AA"), [0]);
-  assert.deepEqual(procs("Rengar", "R wait{2.5s} AA"), []);
-  assert.deepEqual(procs("Rengar", "R wait{3s} Q AA"), [0]);
+  // A camouflage cast before the fight has begun is cast ahead of it, faded in and lasting already:
+  // Twitch's Ambush, Rengar's Thrill of the Hunt, which Savagery doesn't end, before or after it.
+  assert.deepEqual(procs("Twitch", "Q AA AA"), [0]);
+  assert.deepEqual(procs("Rengar", "R AA"), [0]);
+  assert.deepEqual(procs("Rengar", "R Q AA"), [0]);
+  assert.deepEqual(procs("Rengar", "Q R AA"), [0]);
+  // Not once it has: after a cast at the target, or with seconds already in combat. Cast in a fight, a
+  // fade-in comes first, Ambush camouflaging him 1s after the cast, Thrill of the Hunt after 2s.
+  assert.deepEqual(procs("Rengar", "W R AA"), []);
+  assert.deepEqual(procs("Twitch", "Q AA", { "combat.seconds": 2 }), []);
+  assert.deepEqual(procs("Twitch", "AA Q wait{1.5s} AA"), []);
+  assert.deepEqual(procs("Twitch", "AA Q wait{2s} AA"), [1]);
+  assert.deepEqual(procs("Rengar", "AA R wait{2.5s} AA"), []);
+  assert.deepEqual(procs("Rengar", "AA R wait{3s} Q AA"), [1]);
+  // Invisibility isn't: Kha'Zix's first cast is as any.
   // Akali's shroud: an attack breaks her invisibility, which is back 0.825s after its windup started
   // at level 11, and ready again a second after that: for an attack 1.875s after the first.
   assert.deepEqual(procs("Akali", "W wait{1s} AA wait{1.5s} AA"), [0]);
@@ -1163,6 +1172,25 @@ test("Summon Aery: ability damage over time sends her (Malzahar E); persistent p
 test("Sudden Impact: a dash during its cooldown does not arm it", () => {
   const r = simulate(data, { champion: "Riven", level: 18, runes: ["Sudden Impact"], combo: "Q wait{8s} E wait{2.5s} AA", target: dummy });
   assert.equal(bySource(r, "rune:8143").length, 1);
+});
+
+test("Sudden Impact: leaving a stealth arms it, as a dash does, and not during its cooldown", () => {
+  const procs = (champion: string, combo: string, options: Record<string, number> = {}) =>
+    bySource(simulate(data, { champion, level: 11, runes: ["Sudden Impact"], options, combo, target: dummy }), "rune:8143").map((e) => +e.time.toFixed(2));
+  // Kha'Zix's Void Assault, no dash: the cast that breaks its invisibility deals the bonus damage.
+  assert.equal(procs("Khazix", "R Q").length, 1);
+  assert.equal(procs("Khazix", "Q").length, 0);
+  // Armed for 4s from when the stealth ended: as it ran out, at 1.25s.
+  assert.equal(procs("Khazix", "R wait{5s} Q").length, 1);
+  assert.equal(procs("Khazix", "R wait{6s} Q").length, 0);
+  // The attack out of a camouflage, cast ahead of the fight or in it, and out of Teemo's.
+  assert.equal(procs("Twitch", "Q AA AA").length, 1);
+  assert.equal(procs("Twitch", "AA AA").length, 0);
+  assert.equal(procs("Rengar", "AA R wait{3s} AA").length, 1);
+  assert.equal(procs("Teemo", "AA AA", { fromStealth: 1 }).length, 1);
+  // A stealth left during the cooldown, 10s from the bonus damage, doesn't arm it: after Leap's.
+  assert.equal(procs("Khazix", "E R Q").length, 1);
+  assert.equal(procs("Khazix", "E wait{11s} R Q").length, 2);
 });
 
 test("Triple Tonic: Elixir of Skill's extra skill point from level 9", () => {

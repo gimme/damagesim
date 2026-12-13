@@ -48,8 +48,6 @@ const kit: ChampionKit = {
     },
     R: {
       noTarget: true,
-      // Not a dash: flagged so that Sudden Impact (which also triggers on leaving stealth) arms.
-      dash: true,
       recasts: 2,
       recastDelay: "dv.RecastCD",
       buff: unseenThreat,

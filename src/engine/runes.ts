@@ -693,18 +693,24 @@ const RUNES: Record<number, Factory> = {
     let armedUntil = -Infinity;
     const v = rune.values;
     const key = `rune:${rune.id}`;
-    // Dashes don't arm it again until the cooldown after the bonus damage has run out (wiki).
+    // Dashes and stealths left don't arm it again until the cooldown after the bonus damage has run
+    // out (wiki).
     const arm = (sim: Sim) => {
       if (sim.isReady(key)) armedUntil = sim.time + v.ArmedDuration;
     };
     return base(rune, {
-      description: "After a dash/blink (or Flash), the next damage within 4s deals bonus true damage (10s cooldown; dashes during it do nothing).",
+      description:
+        "After a dash/blink (or Flash), or leaving a stealth of your abilities', the next damage within 4s deals bonus true damage (10s cooldown; dashes and stealths left during it do nothing).",
       options: [{ key: "suddenImpact.armed", label: "Sudden Impact armed at start (Flash/dash in)", default: 0, min: 0, max: 1, step: 1 }],
       onStart(sim) {
         if (sim.opt["suddenImpact.armed"]) arm(sim);
       },
       onCast(sim, cast) {
         if (cast.dash) arm(sim);
+      },
+      // Leaving stealth, however long it lasted: an attack or a cast broke it, or it ran out.
+      onStealthEnd(sim) {
+        arm(sim);
       },
       afterDamage(sim, inst) {
         if (inst.source === key || sim.time > armedUntil) return;

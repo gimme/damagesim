@@ -249,8 +249,10 @@ Q: {
   silences/blinds/grounds/polymorph/disarm as `impair`. The tooltip's `<status>` tags tell you.
 * **Dashes/blinks**: `dash: true` (Sudden Impact).
 * **Stealth**: `stealth: { duration }` for a cast that makes the champion invisible or camouflaged
-  (Umbral Glaive's Nightstalker is ready after a second of it). It begins as the cast time ends, or
-  `delay` seconds after the cast's start (a fade-in: Twitch Q, Rengar R), and an attack or a cast
+  (Umbral Glaive's Nightstalker is ready after a second of it, Sudden Impact armed as it ends). It
+  begins as the cast time ends, or `delay` seconds after the cast's start (a fade-in: Twitch Q, Rengar
+  R). `camouflage: true` where the wiki says camouflage, not invisibility: cast before the fight has
+  begun, the champion is in it already, and has been (Twitch's "Q AA"). An attack or a cast
   ends it, as the wiki's page says: `keeps` lists the abilities whose cast doesn't (Shaco's W and R in
   Deceive; a spell whose cast does has `mCastingBreaksStealth` in the game's data, data/raw),
   `untilLaunch: true` is its "breaks the stealth at the end of the attack windup" (at the

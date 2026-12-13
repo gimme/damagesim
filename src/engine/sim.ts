@@ -401,6 +401,9 @@ export class Sim {
   private castLockedUntil = new Map<Slot, number>();
   /** The stealth you're in, or will be once it has faded in or is regained (see enterStealth). */
   private stealth: Stealth | undefined;
+  /** The fight has begun: you've attacked, cast at the target or used an active, or the combo starts
+   *  with seconds already in combat. A camouflage cast before is taken as cast ahead of it (StealthSpec). */
+  private engaged = false;
   combatStart = 0;
   /** When the combo's last action is over; Infinity until then. */
   comboEnd = Infinity;
@@ -1830,12 +1833,12 @@ export class Sim {
     if (Number.isFinite(until)) this.scheduleAt(until, () => this.endStealth(s));
   }
 
-  /** The stealth a cast gives, from its spec. */
+  /** The stealth a cast gives, from its spec: a camouflage from long before, where the fight hasn't begun. */
   private castStealth(spec: StealthSpec, start: number, ctx: CastCtx) {
     const lasts = this.evalExpr(spec.duration, ctx);
     if (!(lasts > 0)) return;
     const from = start + (spec.delay !== undefined ? this.evalExpr(spec.delay, ctx) : (ctx.castTime ?? 0));
-    this.enterStealth(from, from + lasts, {
+    this.enterStealth(spec.camouflage && !this.engaged ? -Infinity : from, from + lasts, {
       ...(spec.keeps ? { keeps: spec.keeps } : {}),
       ...(spec.untilLaunch ? { untilLaunch: true } : {}),
       ...(spec.regain !== undefined ? { regain: this.evalExpr(spec.regain, ctx) } : {}),
@@ -2693,6 +2696,7 @@ export class Sim {
     };
     // A cast breaks stealth as its cast time starts (wiki); a P step is no cast.
     if (slot !== "P") this.breakStealth(slot);
+    if (hitsTarget) this.engaged = true;
     // A P step is a passive proc, not an ability cast: only the kit's own hooks see it.
     for (const e of this.effects) if (slot !== "P" || e.source === "kit") e.onCast?.(this, cast);
 
@@ -3046,6 +3050,7 @@ export class Sim {
       const castId = this.newCastId();
       this.action = castId;
       this.breakStealth("attack");
+      this.engaged = true;
       this.freeAt = start + windup;
       this.acted();
       this.attackReadyAt = start + period;
@@ -3074,6 +3079,7 @@ export class Sim {
     const castId = this.newCastId();
     this.action = castId;
     if (active.breaksStealth) this.breakStealth("active");
+    this.engaged = true;
     const castTime = active.castTime ?? 0;
     this.cooldownReady.set(key, start + active.cooldown);
     this.freeAt = start + castTime;
@@ -3088,6 +3094,7 @@ export class Sim {
     const timeline: SimResult["timeline"] = [];
     const initialStats = this.stats;
     this.combatStart = -(this.opt[IN_COMBAT.key] ?? 0);
+    this.engaged = this.combatStart < 0;
     // A combo of no steps is no time beside the target: an aura reaches it from the start of one that has any.
     if (!steps.length) this.lastCastEnd = -Infinity;
     for (const e of this.effects) e.onStart?.(this);

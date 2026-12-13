@@ -46,7 +46,7 @@ const kit: ChampionKit = {
   notes: [
     "Ferocity is not tracked: use Q:emp / W:emp / E:emp for the empowered (4 Ferocity) casts.",
     'Savagery replaces the next attack\'s damage; it is assumed to crit like a normal attack (the wiki says it "will critically strike … based on crit chance" without a formula).',
-    'Thrill of the Hunt: "R AA" = the leap attack out of camouflage (add wait{2s} for the fade-in if needed). The leap adds bonus damage and shreds flat armor.',
+    'Thrill of the Hunt: "R AA" = the leap attack out of camouflage: cast before the fight, he is camouflaged already; cast in it, 2s later (wait{2s}). The leap adds bonus damage and shreds flat armor.',
     "Bonetooth Necklace AD from takedowns is not modeled.",
   ],
   abilities: {
@@ -84,7 +84,7 @@ const kit: ChampionKit = {
       noTarget: true,
       // Wiki: he prowls for the duration, camouflaged after a 2s delay; attacking or casting abilities
       // other than Savagery ends it.
-      stealth: { duration: "dv.StealthDuration - dv.FadeTime", delay: "dv.FadeTime", keeps: ["Q"] },
+      stealth: { camouflage: true, duration: "dv.StealthDuration - dv.FadeTime", delay: "dv.FadeTime", keeps: ["Q"] },
       notes: ["The next attack (the leap) deals bonus physical damage and shreds armor, then ends the ultimate."],
       buff: {
         id: "rengarRLeap",
