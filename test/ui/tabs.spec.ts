@@ -8,7 +8,7 @@
 // opening its build, a fade where the columns scroll; or, the comparison turned off, the one on
 // screen alone. A bar's row or a column dragged to another place moves its build as its tab's drag
 // does, a column held at an edge of the table scrolling the others in; the drag marks no text, a
-// double-click does. A build alone has its tab, to name.
+// double-click does, a figure or a row's name. A build alone has its tab, to name.
 
 import { test, expect, attrs, num, pageAddressOf, texts, type UI } from "./ui.ts";
 
@@ -648,6 +648,18 @@ test("compared: a bar's row dragged up or down, or a column to a side, moves its
       await page.mouse.up();
     },
     async () => expect(await orders()).toEqual(all(["Build 2", "Boots", "Build 1"])),
+  );
+  const boots = rows.nth(1).getByRole("button", { name: "Boots", exact: true });
+  await step(
+    "a double-click on a row's name marks it as it does a figure: Boots', which its first click opens; on screen, again",
+    () => boots.dblclick(),
+    async () => {
+      expect(await marked()).toBe("Boots");
+      expect(await tabs(ui)).toEqual(["Build 2", "Boots *", "Build 1"]);
+      await page.evaluate(() => getSelection()!.removeAllRanges());
+      await boots.dblclick();
+      expect(await marked()).toBe("Boots");
+    },
   );
   await step(
     "a click in Build 1's column still opens it",

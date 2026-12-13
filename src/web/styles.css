@@ -1125,6 +1125,8 @@ input.combo-text {
   color: var(--text-primary);
   font-weight: 600;
   cursor: inherit;
+  -webkit-user-select: text;
+  user-select: text;
   -webkit-tap-highlight-color: transparent;
 }
 .compare-name[aria-pressed="true"] {
