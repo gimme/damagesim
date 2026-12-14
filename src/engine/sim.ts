@@ -1960,11 +1960,19 @@ export class Sim {
   // Basic attacks
 
   /** What the buffs add to an attack launched now, in their order; an ability's hit isn't empowered. */
-  private takeBuffParts(fromAbility: boolean): BuffPart[] {
+  private takeBuffParts(fromAbility: boolean, variant?: string): BuffPart[] {
     const out: BuffPart[] = [];
+    /** The groups of empowerments it has one of (empowerAttacks.group), its variant's first. */
+    const taken = new Set<string>();
+    const group = variant !== undefined ? this.kit.attack?.variants?.[variant]?.group : undefined;
+    if (group !== undefined) taken.add(group);
     for (const b of this.buffs.values()) {
       if (b.expires < this.time || !b.spec) continue;
-      const empower = !fromAbility && (b.charges ?? 0) > 0 ? b.spec.empowerAttacks : undefined;
+      let empower = !fromAbility && (b.charges ?? 0) > 0 ? b.spec.empowerAttacks : undefined;
+      if (empower?.group !== undefined) {
+        if (taken.has(empower.group)) empower = undefined;
+        else taken.add(empower.group);
+      }
       if (!b.spec.onHit && !empower) continue;
       out.push({
         id: b.id,
@@ -2000,7 +2008,7 @@ export class Sim {
     const off = this.offTarget(o.variant);
     for (const e of this.attackEffects(false, off)) e.onLaunch?.(this, launch);
     // An attack on something else uses up none of what empowers the next one.
-    const buffParts = off ? [] : this.takeBuffParts(false);
+    const buffParts = off ? [] : this.takeBuffParts(false, o.variant);
     const travel = this.attackTravel();
     if (travel > 0) {
       const launched = this.time;
@@ -2298,6 +2306,8 @@ export class Sim {
     let nth = false;
     if ((!o.onHitOnly || o.fromAbility) && !clone) {
       if (kitAtk?.onHit && !o.fromAbility) pushComps(kitAtk.onHit, this.champ.passive.name);
+      const variant = o.variant !== undefined && !o.fromAbility ? kitAtk?.variants?.[o.variant] : undefined;
+      if (variant?.components) pushComps(variant.components, variant.label);
       if (kitAtk?.everyNth && !o.fromAbility) {
         const key = "kit.nth";
         const n = this.counter(key) + 1;
@@ -2307,7 +2317,7 @@ export class Sim {
           pushComps(kitAtk.everyNth.components, kitAtk.everyNth.label);
         } else this.setCounter(key, n);
       }
-      const parts = o.buffParts ?? this.takeBuffParts(!!o.fromAbility);
+      const parts = o.buffParts ?? this.takeBuffParts(!!o.fromAbility, o.fromAbility ? undefined : o.variant);
       for (const { onHit, empower, label, slot, distance } of parts) {
         if (onHit) pushComps(onHit, label, slot, false, distance);
         if (!empower) continue;
@@ -3154,6 +3164,12 @@ export class Sim {
     }
   }
 
+  /** Seconds from an attack's start to the next one's, and of its windup, at the attack speed now. */
+  attackTiming(): { period: number; windup: number } {
+    const period = 1 / Math.max(0.2, this.stats.attackSpeed);
+    return { period, windup: period * windupFraction(this.champ) };
+  }
+
   /** No attack starts before `until` (attack resets don't change that). */
   lockAttacks(until: number) {
     this.attackLockedUntil = Math.max(this.attackLockedUntil, until);
@@ -3247,14 +3263,19 @@ export class Sim {
     for (let i = 0; i < count; i++) {
       const attackFree = () => Math.max(this.freeAt, this.attackReadyAt, this.attackLockedUntil);
       let start = Math.max(this.time, attackFree());
+      // What happens before it, event by event, can let it come sooner (Caitlyn's net landing, which
+      // refunds her attack timer)…
+      while (this.queue.length && this.queue[0].time < start - 1e-9) {
+        this.processUntil(this.queue[0].time);
+        start = Math.max(this.time, attackFree());
+      }
       this.processUntil(start);
-      // What happened meanwhile can hold it longer (Jhin's reload after his 4th shot lands).
+      // …or hold it longer (Jhin's reload after his 4th shot lands).
       while (attackFree() > start + 1e-9) {
         start = attackFree();
         this.processUntil(start);
       }
-      const period = 1 / Math.max(0.2, this.stats.attackSpeed);
-      const windup = period * windupFraction(this.champ);
+      const { period, windup } = this.attackTiming();
       const castId = this.newCastId();
       this.action = castId;
       this.breakStealth("attack");

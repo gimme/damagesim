@@ -294,7 +294,10 @@ Inside buffs/marks/attack hooks, refer to formulas with an explicit slot (`Q.cal
 **An attack only the combo can tell** (`kit.attack.variants`): where which attack is the special one
 goes by what came before the combo (the shots Jhin had left), don't count the attacks: declare a
 variant, `variants: { '4th': { label: '4th shot' } }`, which an attack step names (`AA:4th`) and the
-Combo card offers on the step, and make it what it is in a hook that reads `atk.variant`. An ability
+Combo card offers on the step, and make it what it is in a hook that reads `atk.variant`, or, where it
+only adds damage, with the variant's `components` (Caitlyn's `AA:headshot`). A variant's `group`
+keeps it from taking the empowerments of its group (`empowerAttacks.group`, of which an attack takes
+one, the first applied): `AA:headshot` takes no trap or net Headshot, which wait for the next attack. An ability
 whose casts are told apart the same way has an ordinary variant (`R:4th`, each R step one shot of
 Curtain Call; Corki's `R:big`); one that is always the last of its recasts sets `endsRecasts`.
 

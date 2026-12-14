@@ -5,7 +5,7 @@ import { findItem, isUpgraded } from "./gamedata.ts";
 import type { Sim } from "./sim.ts";
 import { maxRanks } from "./sim.ts";
 import type { Slot } from "./effects.ts";
-import type { ComponentSpec } from "./kit-types.ts";
+import type { BuffSpec, ComponentSpec } from "./kit-types.ts";
 import { renderTooltip } from "./tooltip.ts";
 import { getKit } from "../kits/index.ts";
 import { hasItemModel, itemGroups } from "./items.ts";
@@ -63,13 +63,19 @@ export function describeChampion(sim: Sim) {
     const cdSpell = spell.cooldown?.some((x) => x > 0) ? spell : (sim.siblingsOf(spell).find((x) => x.cooldown?.some((y) => y > 0)) ?? spell);
     const maxRank = slot === "P" ? 1 : max[slot as "Q"];
     const haste = st.abilityHaste + (slot === "R" ? st.ultimateHaste : st.basicAbilityHaste);
-    const comps = [...(spec.components ?? [])];
     const abilitySpell = spec.spell;
     const buffs = Array.isArray(spec.buff) ? spec.buff : spec.buff ? [spec.buff] : [];
-    for (const b of buffs) {
-      if (b.empowerAttacks) comps.push(...b.empowerAttacks.components.map((c) => ({ ...c, label: `${c.label} (empowered attack)` })));
-      if (b.onHit) comps.push(...b.onHit.map((c) => ({ ...c, label: `${c.label} (on-hit while active)` })));
-    }
+    /** A cast's hits, and what its buffs add to attacks. */
+    const castComps = (own: ComponentSpec[], buff: BuffSpec | BuffSpec[] | undefined) => [
+      ...own,
+      ...[buff ?? []]
+        .flat()
+        .flatMap((b) => [
+          ...(b.empowerAttacks?.components ?? []).map((c) => ({ ...c, label: `${c.label} (empowered attack)` })),
+          ...(b.onHit ?? []).map((c) => ({ ...c, label: `${c.label} (on-hit while active)` })),
+        ]),
+    ];
+    const comps = castComps(spec.components ?? [], spec.buff);
     if (slot === "P") {
       for (const m of kit.marks ?? []) {
         for (const c of [...(m.onStack ?? []), ...(m.dot?.components ?? []), ...(m.atMax?.components ?? [])])
@@ -78,6 +84,8 @@ export function describeChampion(sim: Sim) {
       for (const c of kit.attack?.onHit ?? []) comps.push({ ...c, label: `${c.label} (on-hit)` });
       if (kit.attack?.everyNth)
         for (const c of kit.attack.everyNth.components) comps.push({ ...c, label: `${c.label} (every ${kit.attack.everyNth.n} attacks)` });
+      for (const [key, v] of Object.entries(kit.attack?.variants ?? {}))
+        for (const c of v.components ?? []) comps.push({ ...c, label: `${c.label} (AA:${key})` });
     }
     return {
       slot,
@@ -103,7 +111,7 @@ export function describeChampion(sim: Sim) {
         ...(v.placed ? { placed: true } : {}),
         ...(v.name ? { name: v.name } : {}),
         note: v.note,
-        components: v.components.map((c) => componentInfo(sim, slot, c, v.spell ?? spec.spell)),
+        components: castComps(v.components, v.buff).map((c) => componentInfo(sim, slot, c, v.spell ?? spec.spell)),
       })),
       buffs: buffs.map((b) => ({ id: b.id, label: b.label, stats: b.stats ?? {} })),
       debuff: spec.debuff ? { id: spec.debuff.id, label: spec.debuff.label } : null,

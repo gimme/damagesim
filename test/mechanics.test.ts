@@ -3036,3 +3036,72 @@ test("Gangplank: Spellblade is used up on the keg and dealt with its explosion a
   assert.equal(Math.round(gangplank("Q:chain!", ["Essence Reaver"]).totalDamage), 675);
   assert.equal(Math.round(gangplank("Q:chain!", ["Essence Reaver", "Voltaic Cyclosword"], { options: { "energized.ready": 0 } }).totalDamage), 815);
 });
+
+// Caitlyn at 18 with two adaptive force shards against the practice tool's 1000 health dummy, as the
+// dummy shows each of her shots, an attack and its Headshot one hit.
+const caitlyn = (combo: string, items: string[] = []) =>
+  simulate(data, { champion: "Caitlyn", level: 18, items, runes: [5008, 5008], combo, target: { maxHp: 1000, armor: 0, mr: 0 } });
+const caitlynShots = (r: ReturnType<typeof simulate>) => {
+  const shots = new Map<number, number>();
+  for (const e of r.events) if (e.source === "AA" || e.label.startsWith("Headshot")) shots.set(e.castId, (shots.get(e.castId) ?? 0) + e.final!);
+  return [...shots.values()].map(Math.round);
+};
+
+test("Caitlyn's passive Headshot is the step's (AA:headshot): nothing counts her stacks (practice tool: 137, then 247)", () => {
+  assert.deepEqual(caitlynShots(caitlyn("AA*7")), [137, 137, 137, 137, 137, 137, 137]);
+  assert.deepEqual(caitlynShots(caitlyn("AA*5 AA:headshot AA")), [137, 137, 137, 137, 137, 247, 137]);
+});
+
+test("Caitlyn: a trap springing (W:snap) and the net (E) each give a Headshot of their own, one an attack, the trap's first, the passive's (AA:headshot) taking neither (practice tool)", () => {
+  // The trap's deals Yordle Snap Trap's extra damage, the net's doesn't, the target trapped or not.
+  assert.deepEqual(caitlynShots(caitlyn("W W:snap E AA AA AA")), [466, 247, 137]);
+  // With the passive's ready too, her next three are Headshots.
+  assert.deepEqual(caitlynShots(caitlyn("W:snap E AA AA AA:headshot AA")), [466, 247, 247, 137]);
+  assert.deepEqual(caitlynShots(caitlyn("W:snap E AA:headshot AA AA AA")), [247, 466, 247, 137]);
+  // Placing a trap does nothing until one springs; the net's Headshot is fired within 1.8s of its hit.
+  assert.deepEqual(caitlynShots(caitlyn("W AA")), [137]);
+  assert.deepEqual(caitlynShots(caitlyn("E wait{2.2s} AA")), [137]);
+  // A Headshot is a basic attack's damage, not an ability's.
+  assert.ok(
+    caitlyn("W:snap E AA AA:headshot")
+      .events.filter((e) => e.label.startsWith("Headshot"))
+      .every((e) => !e.flags.ability),
+  );
+  // A trapped target can't spring another trap for 3s.
+  assert.ok(caitlyn("W:snap AA W:snap AA").warnings.some((w) => w.includes("can't spring another")));
+});
+
+test("Caitlyn with Infinity Edge, as the practice tool shows it: only the attack crits, the Headshot's crit scaling is in its bonus, Ace in the Hole never crits", () => {
+  const ie = (combo: string) => caitlynShots(caitlyn(combo, ["Infinity Edge"]));
+  assert.deepEqual(ie("AA? AA! AA:headshot? AA:headshot!"), [212, 489, 438, 714]);
+  assert.deepEqual(ie("W:snap AA?"), [678]);
+  assert.deepEqual(ie("W:snap AA!"), [954]);
+  assert.equal(Math.round(caitlyn("R", ["Infinity Edge"]).totalDamage), 808);
+});
+
+test("Caitlyn: a trap springing or the net landing on her target refunds part of her attack timer (practice tool: sooner than usual, not at once)", () => {
+  const starts = (combo: string) =>
+    caitlyn(combo)
+      .timeline.filter((t) => t.step === "AA")
+      .map((t) => t.start);
+  const [, plain] = starts("AA AA");
+  // The wiki's estimate: half the attack timer (at 18, sooner than 0.5s after the last attack's windup).
+  const [, trapped] = starts("AA W:snap AA");
+  assert.ok(Math.abs(trapped - plain / 2) < 1e-6, `${trapped} vs ${plain}`);
+  // The net lands after half of it: her next attack starts then, as her recoil ends.
+  const net = caitlyn("AA E AA");
+  const [, netted] = net.timeline.filter((t) => t.step === "AA").map((t) => t.start);
+  assert.ok(Math.abs(netted - bySource(net, "E")[0].time) < 1e-6 && netted < plain - 0.1, `${netted} vs ${plain}`);
+});
+
+test("Caitlyn's Piltover Peacemaker fires as its cast time ends (practice tool), the attack after it starting then, as its bolt flies or not (its hit cancelling it, a bug, isn't modeled)", () => {
+  const at = (distance: number, combo: string) =>
+    simulate(data, { champion: "Caitlyn", level: 18, runes: [5008, 5008], options: { distance }, combo, target: { maxHp: 5000, armor: 0, mr: 0 } });
+  const q = at(650, "Q");
+  const castTime = q.timeline[0].end;
+  assert.ok(Math.abs(bySource(q, "Q")[0].time - (castTime + 650 / 2200)) < 1e-6);
+  for (const distance of [650, 300]) {
+    const r = at(distance, "Q AA");
+    assert.ok(Math.abs(r.timeline[1].start - castTime) < 1e-6, `${distance}: ${r.timeline[1].start}`);
+  }
+});

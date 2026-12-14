@@ -197,6 +197,12 @@ export interface BuffSpec {
     onHitRepeats?: Expr;
     /** Crowd control applied when the empowered attack lands (TF gold card, Trundle Q slow). */
     cc?: CCSpec[];
+    /**
+     * Of the empowerments of a group an attack takes one, the one applied first, and none where it's
+     * an attack variant of the group (AttackVariantSpec.group): Caitlyn's trap and net Headshots,
+     * one Headshot an attack, AA:headshot her passive's.
+     */
+    group?: string;
   };
   /** Extra components on every basic attack while active. */
   onHit?: ComponentSpec[];
@@ -390,6 +396,10 @@ export interface VariantSpec {
 export interface AttackVariantSpec {
   label: string;
   note?: string;
+  /** What it adds to the attack, as the kit's own on-hit components (attack.onHit): Caitlyn's AA:headshot. */
+  components?: ComponentSpec[];
+  /** It's one of a group's empowered attacks: it takes none of the group's empowerments (empowerAttacks.group). */
+  group?: string;
   /**
    * The attack lands on something else than the target (one of Gangplank's Powder Kegs): it deals the
    * target nothing by itself and applies no on-hit or on-attack effects of items, runes or buffs to it.
