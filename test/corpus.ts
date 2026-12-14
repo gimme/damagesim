@@ -11,7 +11,7 @@ export function cases(data: GameData): Record<string, Omit<Scenario, "champion">
   const { champion: _, ...app } = toScenario(data, DEMO_STATE);
   return {
     ...SNAPSHOT_CASES,
-    // The page as it opens: Luden's Echo and Sorcerer's Shoes, Electrocute, a squishy of the same level.
+    // The page as it opens: Malignance and Sorcerer's Shoes, Electrocute, a squishy of the same level.
     "app default": app,
     "L13 crit + Lethal Tempo": {
       level: 13,

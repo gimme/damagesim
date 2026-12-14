@@ -124,12 +124,18 @@ test("rune page rules", async ({ ui }) => {
     },
     () => expect(group("Keystone").getByRole("button").last()).toHaveAttribute("aria-pressed", "true"),
   );
-  for (const row of ["Offense", "Flex", "Defense"])
+  for (const row of ["Offense", "Flex", "Defense"]) {
+    let other = "";
     await step(
       `${row} shard: another replaces it`,
-      () => group(`${row} shard`).getByRole("button").nth(1).click(),
-      async () => expect(await picked(`${row} shard`)).toEqual([(await attrs(group(`${row} shard`).getByRole("button"), "aria-label"))[1]]),
+      async () => {
+        const button = group(`${row} shard`).locator("button:not([aria-pressed=true])").first();
+        other = (await button.getAttribute("aria-label"))!;
+        await button.click();
+      },
+      async () => expect(await picked(`${row} shard`)).toEqual([other]),
     );
+  }
   await step(
     "hover the keystone: its card names it",
     () => group("Keystone").getByRole("button").first().hover(),

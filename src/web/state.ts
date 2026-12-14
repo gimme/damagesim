@@ -96,10 +96,11 @@ export const RESET_STATE: UIState = {
 /** The page a first visit shows, so there's something in action: Ahri with a build, a page of runes and a combo. A state like any other. */
 export const DEMO_STATE: UIState = {
   ...RESET_STATE,
-  items: [6655, 3020, null, null, null, null],
-  // Electrocute, Cheap Shot, Grisly Mementos, Ultimate Hunter; Absolute Focus, Scorch.
-  runes: { primary: "Domination", secondary: "Sorcery", picks: [8106, 8112, 8126, 8140, 8233, 8237], shards: [5008, 5008, 5001] },
-  combo: "E Q W R AA R",
+  // Malignance, Sorcerer's Shoes.
+  items: [3118, 3020, null, null, null, null],
+  // Electrocute, Taste of Blood, Grisly Mementos, Ultimate Hunter; Manaflow Band, Scorch; attack speed, adaptive force, health.
+  runes: { primary: "Domination", secondary: "Sorcery", picks: [8106, 8112, 8139, 8140, 8226, 8237], shards: [5005, 5008, 5001] },
+  combo: "E Q W R AA wait{2s} R AA",
 };
 
 /** A build's items from its slots, by id: where an item sits changes nothing (the engine takes them

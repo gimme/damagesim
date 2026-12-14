@@ -63,23 +63,23 @@ test("builds", async ({ ui }) => {
     },
   );
   await step(
-    "Luden's Echo sold in it: Build 1 as it was",
+    "Malignance sold in it: Build 1 as it was",
     async () => {
       const slot = ui.card("Items").locator(".slots > .slot:not(.vacated)").nth(0);
       await slot.hover();
-      await slot.getByRole("button", { name: "Sell Luden's Echo" }).click();
+      await slot.getByRole("button", { name: "Sell Malignance" }).click();
       await ui.settle();
       expect(await ui.total()).toBeLessThan(at11);
       await tab(ui, "Build 1").click();
     },
     async () => {
       expect(await tabs(ui)).toEqual(["Build 1 *", "Build 2"]);
-      expect((await ui.state()).items[0]).toBe(6655);
+      expect((await ui.state()).items[0]).toBe(3118);
       expect(await ui.total()).toBe(at11);
     },
   );
   await step(
-    "level 16 and a combo of Q in Build 1: Build 2's too, and still without Luden's Echo",
+    "level 16 and a combo of Q in Build 1: Build 2's too, and still without Malignance",
     async () => {
       await level(ui, 5);
       await combo.getByRole("button", { name: "Clear" }).click();
@@ -200,7 +200,7 @@ test("compared", async ({ ui }) => {
     await search.press("Enter");
   };
   // The demo's page with Dark Harvest in Electrocute's place.
-  const harvest = { primary: "Domination", secondary: "Sorcery", picks: [8106, 8126, 8128, 8140, 8233, 8237], shards: [5008, 5008, 5001] };
+  const harvest = { primary: "Domination", secondary: "Sorcery", picks: [8106, 8128, 8139, 8140, 8226, 8237], shards: [5005, 5008, 5001] };
 
   await step(
     "a link to three builds, Build 2 with Rabadon's on screen",
@@ -244,8 +244,13 @@ test("compared", async ({ ui }) => {
       expect(totals[2]).toBeLessThan(totals[0]);
       const shown = await bars(ui).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!));
       expect(shown.map((b) => num(/: ([\d,]+) damage/.exec(b)![1]))).toEqual(totals);
-      await expect(row("Total damage").getByRole("cell").nth(1)).toContainText(`+${(totals[1] - totals[0]).toLocaleString("en-US")}`);
-      await expect(row("Total damage").getByRole("cell").nth(2)).toContainText(`−${(totals[0] - totals[2]).toLocaleString("en-US")}`);
+      // Each against Build 1's: the difference of the totals as dealt, within 1 of the rounded ones'.
+      const against = async (k: number) => {
+        const [, sign, n] = /([+−])([\d,]+)$/.exec((await texts(row("Total damage").getByRole("cell").nth(k)))[0])!;
+        return (sign === "−" ? -1 : 1) * num(n);
+      };
+      expect(Math.abs((await against(1)) - (totals[1] - totals[0]))).toBeLessThanOrEqual(1);
+      expect(Math.abs((await against(2)) - (totals[2] - totals[0]))).toBeLessThanOrEqual(1);
     },
   );
   await step(
@@ -372,15 +377,15 @@ test("compared: over each bar its build's total, duration, DPS and gold, and at 
   const cells = (label: string) => texts(row(label).getByRole("cell"));
   const group = (name: string) => card.getByRole("group", { name });
   const fmt = (n: number) => n.toLocaleString("en-US");
-  const HP = 1400;
+  const HP = 1300;
   let totals: number[] = [];
 
   await step(
-    "three builds against 1,400 health, the table shown whole: Boots leaves some, the other two kill",
+    "three builds against 1,300 health, the table shown whole: Boots leaves some, the other two kill",
     async () => {
       await ui.open(
         pageAddressOf(
-          { target: { mode: "custom", base: { hp: 1100, armor: 40, mr: 30 }, bonus: { hp: 300, armor: 0, mr: 0 } } },
+          { target: { mode: "custom", base: { hp: 1000, armor: 40, mr: 30 }, bonus: { hp: 300, armor: 0, mr: 0 } } },
           [{ items: [3020, null, null, null, null, null], name: "Boots" }, {}, { items: [6655, 3020, 3089, null, null, null] }],
           1,
         ),
@@ -433,12 +438,12 @@ test("compared: over each bar its build's total, duration, DPS and gold, and at 
   await step(
     "the scale under the last bar: the health alone, each build's overkill being its own; the build on screen alone, its overkill there",
     async () => {
-      await expect(card.getByText(/^1,400 HP/)).toHaveText("1,400 HP");
+      await expect(card.getByText(/^1,300 HP/)).toHaveText("1,300 HP");
       await card.getByRole("button", { name: "3 builds" }).click();
     },
     async () => {
       await expect(card.locator(".compare-head")).toHaveCount(0);
-      await expect(card.getByText(/^1,400 HP/)).toHaveText(/^1,400 HP · overkill [\d,]+$/);
+      await expect(card.getByText(/^1,300 HP/)).toHaveText(/^1,300 HP · overkill [\d,]+$/);
     },
   );
 });
@@ -754,7 +759,7 @@ test("+ at the end, and Delete from tab to tab", async ({ ui }) => {
     async () => {
       expect(await tabs(ui)).toEqual(["Build 1 *"]);
       await expect(tab(ui, "Build 1")).toBeFocused();
-      expect((await ui.state()).items[0]).toBe(6655);
+      expect((await ui.state()).items[0]).toBe(3118);
       await page.keyboard.press("Delete");
       await ui.settle();
       expect(await tabs(ui)).toEqual(["Build 1 *"]);

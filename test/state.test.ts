@@ -224,8 +224,8 @@ test("what a code holds is settled as it's read: the boots of the tier the setti
   // With the tier 3 boots setting, the build's pair is the tier 3, the item to replace and those
   // excluded too; without, the pair a tier 3 is upgraded from.
   const shod = roundTrip({ ...DEMO_STATE, settings: { ...DEMO_STATE.settings, questBoots: true }, replace: 3020, excluded: [3020, 3006, 3175] });
-  assert.deepEqual([shod?.items, shod?.replace, shod?.excluded], [[6655, 3175, null, null, null, null], 3175, [3175, 3172]]);
-  const bare = roundTrip({ ...DEMO_STATE, items: [6655, 3175, null, null, null, null], excluded: [3172, 3089] });
+  assert.deepEqual([shod?.items, shod?.replace, shod?.excluded], [[3118, 3175, null, null, null, null], 3175, [3175, 3172]]);
+  const bare = roundTrip({ ...DEMO_STATE, items: [3118, 3175, null, null, null, null], excluded: [3172, 3089] });
   assert.deepEqual([bare?.items, bare?.excluded], [DEMO_STATE.items, [3006, 3089]]);
   assert.equal(roundTrip({ ...DEMO_STATE, replace: 3020 })?.replace, 3020);
   assert.equal(roundTrip({ ...DEMO_STATE, replace: 3089 })?.replace, null);

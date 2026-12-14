@@ -50,7 +50,7 @@ test("the state survives a reload, and a link that isn't a page's has a page of 
     },
     async () => {
       changed = await ui.state();
-      expect(changed).toMatchObject({ level: 20, items: [6655, 3020, 3089, null, null, null], combo: "Q E W R AA", target: { mode: "tank" } });
+      expect(changed).toMatchObject({ level: 20, items: [3118, 3020, 3089, null, null, null], combo: "Q E W R AA", target: { mode: "tank" } });
       expect(address(ui)).toMatch(/^\/ahri\/#[0-9A-Za-z]+\+[0-9A-Za-z]+$/);
     },
   );
@@ -172,7 +172,7 @@ test("the champion is in the code too: a link to the site's root with a code ope
       await ui.settle();
     },
     async () => {
-      const build = { ...RESET_STATE, champion: "Zed", items: [6655, 3020, null, null, null, null], runes: (await ui.state()).runes };
+      const build = { ...RESET_STATE, champion: "Zed", items: [3118, 3020, null, null, null, null], runes: (await ui.state()).runes };
       expect(await ui.state()).toEqual(build);
       expect(build.runes.picks).toHaveLength(6);
       expect(address(ui)).toBe(addressOf(build));
@@ -263,7 +263,12 @@ test("a link entered in the address bar on the page loads, as Back and Forward d
       await option.click();
     },
     async () => {
-      expect(await ui.state()).toEqual({ ...RESET_STATE, champion: "Lux", combo: "E Q W R AA R", target: { ...RESET_STATE.target, mode: "bruiser" } });
+      expect(await ui.state()).toEqual({
+        ...RESET_STATE,
+        champion: "Lux",
+        combo: "E Q W R AA wait{2s} R AA",
+        target: { ...RESET_STATE.target, mode: "bruiser" },
+      });
       expect(address(ui)).toBe(
         addressOf({ champion: "Lux", items: [null, null, null, null, null, null], runes: RESET_STATE.runes, target: { mode: "bruiser" } }),
       );

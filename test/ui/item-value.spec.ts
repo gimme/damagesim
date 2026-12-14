@@ -722,7 +722,11 @@ test("the boots slot", async ({ ui }) => {
   );
 });
 
-// Ornn's second attack, sped up by Berserker's Greaves, lands before his R and so not on the Brittle it leaves.
+/** Electrocute, Cheap Shot, Grisly Mementos, Ultimate Hunter; Absolute Focus, Scorch; two adaptive force shards and health
+ *  scaling: the runes of the two tests below, whose losses are of their adaptive force and attack speed. */
+const FORCE_RUNES = { primary: "Domination", secondary: "Sorcery", picks: [8106, 8112, 8126, 8140, 8233, 8237], shards: [5008, 5008, 5001] };
+
+// Ornn's second attack, sped up by Berserker's Greaves (with no attack speed shard), lands before his R and so not on the Brittle it leaves.
 test("a pair of boots that takes damage away, for the boots slot", async ({ ui }) => {
   const { step } = ui;
   const { card, slots, perGold, damage, bars } = parts(ui);
@@ -732,7 +736,7 @@ test("a pair of boots that takes damage away, for the boots slot", async ({ ui }
   await step(
     "Ornn without items, his empty boots slot clicked: a pair last, a loss per gold and in all, its bar left of the zero line",
     async () => {
-      await ui.open({ champion: "Ornn", combo: "Q W E R AA AA", items: [null, null, null, null, null, null, null] });
+      await ui.open({ champion: "Ornn", combo: "Q W E R AA AA", items: [null, null, null, null, null, null, null], runes: FORCE_RUNES });
       await slots.nth(6).click();
     },
     async () => {
@@ -765,14 +769,14 @@ test("a pair of boots that takes damage away, for the boots slot", async ({ ui }
 });
 
 // With a Long Sword, Aatrox's adaptive force is AD; Rabadon's Deathcap turns it AP, so his attacks and abilities lose the runes'
-// adaptive AD, more than Electrocute, magic now, gains.
+// adaptive AD (two shards' and Absolute Focus'), more than Electrocute, magic now, gains.
 test("an item that adds some and takes away more: its bar across the zero line", async ({ ui }) => {
   const { step } = ui;
   const { card, rows, damage, bars, caption } = parts(ui);
 
   await step(
     "Aatrox with a Long Sword, in place of Rabadon's Deathcap: a loss, its bar struck from its number left of the zero line to what it adds right of it",
-    () => ui.open({ champion: "Aatrox", combo: "Q W E R AA AA", items: [1036, 3089, null, null, null, null], replace: 3089 }),
+    () => ui.open({ champion: "Aatrox", combo: "Q W E R AA AA", items: [1036, 3089, null, null, null, null], replace: 3089, runes: FORCE_RUNES }),
     async () => {
       await expect(caption).toHaveText("In place of Rabadon's Deathcap");
       const i = (await attrs(rows, "aria-current")).indexOf("true");
@@ -1088,7 +1092,7 @@ test("a row's item dragged onto a slot is bought there alone", async ({ ui }) =>
     async () => expect(await build()).toEqual([...was.slice(0, 4), name, null]),
   );
   await step(
-    "drag the top row's item onto slot 1: bought in place of Luden's Echo",
+    "drag the top row's item onto slot 1: bought in place of Malignance",
     async () => {
       was = await build();
       name = (await names())[0];
@@ -1178,12 +1182,12 @@ test("an item's icon leaves it out of the ranking; that, putting it back, the it
     "click slot 1: ranked in place of its item, for the build without it, which is ranked; its own row has no button to leave it out",
     () => slots.nth(0).click(),
     async () => {
-      await expect(caption).toHaveText("In place of Luden's Echo");
+      await expect(caption).toHaveText("In place of Malignance");
       await expect(card.locator("[role=row][aria-current=true]").getByRole("button")).toHaveCount(0);
       expect(await jobsSent(page)).toBeGreaterThan(ran);
       ran = await jobsSent(page);
       listed = await names();
-      expect(listed).toContain("Luden's Echo");
+      expect(listed).toContain("Malignance");
     },
   );
   await step(
@@ -1197,7 +1201,7 @@ test("an item's icon leaves it out of the ranking; that, putting it back, the it
       expect(await ranked()).toBe(0);
       expect(await names()).toEqual(listed);
       await expect(card.locator("[role=row][aria-current=true]")).toHaveCount(0);
-      await expect(rows.getByRole("button", { name: "Buy Luden's Echo in slot 1" })).toHaveCount(1);
+      await expect(rows.getByRole("button", { name: "Buy Malignance in slot 1" })).toHaveCount(1);
       expect(await jobsSent(page)).toBe(ran);
     },
   );
@@ -1207,7 +1211,7 @@ test("an item's icon leaves it out of the ranking; that, putting it back, the it
     async () => {
       expect(await ranked()).toBe(3);
       expect(await names()).toEqual(listed);
-      await expect(rows.getByRole("button", { name: "Buy Luden's Echo in slot 4" })).toHaveCount(1);
+      await expect(rows.getByRole("button", { name: "Buy Malignance in slot 4" })).toHaveCount(1);
       expect(await jobsSent(page)).toBe(ran);
     },
   );

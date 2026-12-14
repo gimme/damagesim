@@ -89,7 +89,7 @@ test("adaptive force goes to the higher of bonus AD and AP, ties to champion typ
 });
 
 test("adaptive force's choice counts what items' passives give but Manamune's and Staff of Flowing Water's (wiki, Adaptive_force)", () => {
-  // Katarina on the page's default runes (two adaptive force shards), combo R, no items: no bonus AD or AP, her type, AP.
+  // Katarina on the page's default runes (an adaptive force shard), combo R, no items: no bonus AD or AP, her type, AP.
   const kat = toScenario(data, { ...DEMO_STATE, champion: "Katarina", items: [null, null, null, null, null, null], combo: "R" });
   const stats = (items: string[]) => simulate(data, { ...kat, items }).stats;
   assert.equal(stats([]).adaptiveType, "magic");

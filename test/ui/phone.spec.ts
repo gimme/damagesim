@@ -202,7 +202,7 @@ test("phone width", async ({ ui }) => {
       const m = await middle(slot);
       await f.down(m.x, m.y);
     },
-    () => expect(ui.hovercard).toContainText("Luden's Echo"),
+    () => expect(ui.hovercard).toContainText("Malignance"),
   );
   await step(
     "the touch cancelled: closed, no shop",
@@ -241,7 +241,7 @@ test("phone width", async ({ ui }) => {
       await ui.settle();
       await f.up();
     },
-    async () => expect((await ui.state()).combo).toBe("Q W E R AA R"),
+    async () => expect((await ui.state()).combo).toBe("Q W E R AA wait{2s} R AA"),
   );
   await step(
     "tap the key for the boots slot: seven slots, and the page still fits",

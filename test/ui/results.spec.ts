@@ -150,7 +150,8 @@ test("details tabs", async ({ ui }) => {
       await expect(own.locator("h3")).toContainText("Ahri level 11");
       await expect(own.locator(".stat")).toHaveCount(12);
       await expect(target.locator(".stat")).toHaveCount(3);
-      expect(num(await value(own, "Ability power"))).toBeGreaterThan(100);
+      // Malignance, and an adaptive force shard
+      expect(num(await value(own, "Ability power"))).toBeGreaterThan(90);
       // Sorcerer's Shoes
       expect(await value(own, "Magic pen")).toBe("12 | 0%");
       await expect(tile(own, "Magic pen")).not.toHaveClass(/none/);

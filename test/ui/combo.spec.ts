@@ -287,7 +287,7 @@ test("crits and shorthand", async ({ ui }) => {
     () => ui.open(),
     async () => {
       await expect(crits("expected")).toHaveAttribute("aria-pressed", "true");
-      expect(await attacks()).toEqual(["AA"]);
+      expect(await attacks()).toEqual(["AA", "AA"]);
     },
   );
   await step(
@@ -295,23 +295,23 @@ test("crits and shorthand", async ({ ui }) => {
     () => crits("always").click(),
     async () => {
       await expect(crits("always")).toHaveAttribute("aria-pressed", "true");
-      expect(await attacks()).toEqual(["AA!"]);
+      expect(await attacks()).toEqual(["AA!", "AA!"]);
     },
   );
   await step(
     "never: marked not to",
     () => crits("never").click(),
-    async () => expect(await attacks()).toEqual(["AA?"]),
+    async () => expect(await attacks()).toEqual(["AA?", "AA?"]),
   );
   await step(
     "a new attack follows",
     () => key("AA").click(),
-    async () => expect(await attacks()).toEqual(["AA?", "AA?"]),
+    async () => expect(await attacks()).toEqual(["AA?", "AA?", "AA?"]),
   );
   await step(
     "expected: plain again",
     () => crits("expected").click(),
-    async () => expect(await attacks()).toEqual(["AA", "AA"]),
+    async () => expect(await attacks()).toEqual(["AA", "AA", "AA"]),
   );
   const combo = (await ui.state()).combo;
   let total = 0;
