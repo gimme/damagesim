@@ -1,8 +1,8 @@
 // A phone: one column that fits the screen, the top bar's end on the title's line, the shards inside
 // their column, Item value's phone layout and its tapped cards, a row's item bought or excluded from
 // its card and a set's excluded from its own, a finger held on an item for its card, an item dragged
-// out of the slots by a finger to sell it, and a step dragged by one; the compared builds' rows and
-// columns, which a finger scrolls by.
+// out of the slots by a finger to sell it, and a step dragged by one; a tap on an item's corner, where
+// its ✕ comes up under the finger; the compared builds' rows and columns, which a finger scrolls by.
 
 import type { Locator } from "@playwright/test";
 import { test, expect, pageAddressOf, type UI } from "./ui.ts";
@@ -250,6 +250,45 @@ test("phone width", async ({ ui }) => {
       await expect(ui.card("Items").locator(".slots > .slot:not(.vacated)")).toHaveCount(7);
       await expect(ui.card("Item value").locator(".slots > .slot:not(.vacated)")).toHaveCount(7);
       await fits();
+    },
+  );
+});
+
+// A finger sets hover as it touches, which brings a slot's ✕ up under it: a tap there, the ✕ not
+// showing before, is the item's.
+test("a tap on an item's corner, its ✕ not showing, is the item's", async ({ ui }) => {
+  const { step } = ui;
+  const f = await finger(ui);
+  /** A tap on slot i of a card at its ✕'s place, 4px in from its top right corner. */
+  const tapCorner = async (card: string, i: number) => {
+    const slot = ui.card(card).locator(".slots > .slot").nth(i);
+    await slot.scrollIntoViewIfNeeded();
+    const b = (await slot.boundingBox())!;
+    await f.down(b.x + b.width - 4, b.y + 4);
+    await f.up();
+  };
+  const iv = ui.card("Item value").locator(".slots > .slot").first();
+  await step("load", () => ui.open());
+  await step(
+    "Item value: tap slot 1's item at its corner, its ✕ not showing: ranked in place of, not sold",
+    () => tapCorner("Item value", 0),
+    async () => {
+      const s = await ui.state();
+      expect([s.items[0], s.replace]).toEqual([3118, 3118]);
+      await expect(iv.getByRole("button", { name: "Sell Malignance" })).toBeVisible();
+    },
+  );
+  await step(
+    "its ✕ showing now: tapped, sold",
+    () => tapCorner("Item value", 0),
+    async () => expect((await ui.state()).items[0]).toBeNull(),
+  );
+  await step(
+    "Items: tap slot 2's item at its corner, its ✕ not showing: the shop for it, not sold",
+    () => tapCorner("Items", 1),
+    async () => {
+      expect((await ui.state()).items[1]).toBe(3020);
+      await expect(ui.card("Items").locator(".item-picker")).toBeVisible();
     },
   );
 });

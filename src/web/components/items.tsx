@@ -160,23 +160,7 @@ export function ItemsPanel({ state, set, gold, sim, buildName }: { state: UIStat
                   })}
                 >
                   {id ? <ItemIcon id={id} /> : boots ? <BootsGlyph /> : "+"}
-                  {boots && !id ? (
-                    <button
-                      className="remove"
-                      aria-label="Remove the boots slot"
-                      title="Remove the boots slot"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeSlot();
-                      }}
-                    >
-                      <svg viewBox="0 0 10 10" aria-hidden>
-                        <path d="M3 3 7 7M7 3 3 7" />
-                      </svg>
-                    </button>
-                  ) : (
-                    slots.remove(i)
-                  )}
+                  {boots && !id ? slots.corner(i, "Remove the boots slot", removeSlot) : slots.remove(i)}
                 </div>
               );
             })}

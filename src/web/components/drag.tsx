@@ -441,13 +441,17 @@ type Slots = (number | null)[];
  * Dropped on an item, the two swap; on an empty slot, it moves there. Dragged out of the slots, more
  * than half a slot from them all, it's marked as sold, and let go there it is, fading away; back over
  * them, or with Escape, it isn't. Arrow keys swap a focused item with its neighbour; its ✕ in the
- * corner, or Delete, sells it. With the boots slot, the boots stay in it and the other items out of
- * it (slotFits). An item dragged in from outside (Item value's rankings) is bought in the slot it's
- * dropped on, in place of what's there, where the shop would put it: boots in the boots slot or in
- * place of the build's, an upgrade in place of what it's built from.
+ * corner, or Delete, sells it. The ✕ shows while its slot is hovered or focused, and a click on it is
+ * its own only if it showed as the press began: a finger sets hover as it touches, so the ✕ comes up
+ * under it, and the tap is then the slot's. With the boots slot, the boots stay in it and the other
+ * items out of it (slotFits). An item dragged in from outside (Item value's rankings) is bought in
+ * the slot it's dropped on, in place of what's there, where the shop would put it: boots in the boots
+ * slot or in place of the build's, an upgrade in place of what it's built from.
  *
  * - `slot(i, own)`: props for slot i, the box's child i, with the panel's own merged in.
  * - `remove(i)`: slot i's ✕, when it has an item.
+ * - `corner(i, label, act)`: a ✕ for slot i that does something else (the Items card's empty boots
+ *   slot's, removing it).
  * - `more`: what else the box has, to render after the slots: the item dragged in to buy, the empty
  *   slot a dragged item left, and an item sold by its drag, as it fades.
  * - `source(id)`: props for what, dragged, brings item `id` in to buy; `bringing`, whether one is.
@@ -514,6 +518,8 @@ export function useItemSlots(
     onPick,
   });
   const landing = order.drag && order.drag.to !== order.drag.from ? order.drag.to : null;
+  // The slot whose ✕ showed as the last press on a slot began.
+  const shown = useRef<number | null>(null);
   const sell = (i: number) => {
     onSell?.(i);
     change((xs) => xs.map((x, j) => (j === i ? null : x)));
@@ -527,6 +533,9 @@ export function useItemSlots(
           e.preventDefault();
           sell(i);
         },
+        onPointerDown: (e: PointerEvent<HTMLElement>) => {
+          shown.current = e.currentTarget.querySelector(":scope > .remove")?.checkVisibility() ? i : null;
+        },
       },
       own,
     ),
@@ -534,24 +543,27 @@ export function useItemSlots(
     role: "button",
     tabIndex: 0,
   });
+  const corner = (i: number, label: string, act: () => void, title = label) => (
+    <button
+      className="remove"
+      aria-label={label}
+      title={title}
+      onClick={(e) => {
+        // One that came up under the press goes on to the slot; a keyboard's (detail 0) is its own.
+        if (e.detail > 0 && shown.current !== i) return;
+        shown.current = null;
+        e.stopPropagation();
+        act();
+      }}
+    >
+      <svg viewBox="0 0 10 10" aria-hidden>
+        <path d="M3 3 7 7M7 3 3 7" />
+      </svg>
+    </button>
+  );
   const remove = (i: number) => {
     const id = items[i];
-    if (id == null) return null;
-    return (
-      <button
-        className="remove"
-        aria-label={`Sell ${DATA.items[id]?.name}`}
-        title="Sell"
-        onClick={(e) => {
-          e.stopPropagation();
-          sell(i);
-        }}
-      >
-        <svg viewBox="0 0 10 10" aria-hidden>
-          <path d="M3 3 7 7M7 3 3 7" />
-        </svg>
-      </button>
-    );
+    return id == null ? null : corner(i, `Sell ${DATA.items[id]?.name}`, () => sell(i), "Sell");
   };
   const vacated = order.drag && order.drag.from < n && (
     <div className="slot vacated" aria-hidden style={{ gridColumn: `${order.drag.from + 1} / span 1` }}>
@@ -575,5 +587,5 @@ export function useItemSlots(
       )}
     </>
   );
-  return { box: order.box, drag: order.drag, slot, remove, more, source, bringing: incoming != null, focusLater: order.focusLater };
+  return { box: order.box, drag: order.drag, slot, remove, corner, more, source, bringing: incoming != null, focusLater: order.focusLater };
 }
