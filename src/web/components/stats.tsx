@@ -31,13 +31,12 @@ const split = (base: string, bonus: string) => (
   </span>
 );
 
-/** Two numbers of one stat side by side, as the game's own panel shows penetration: 18 | 30%. */
+/** Two numbers of one stat side by side, as the game's own panel shows penetration: 18 | 30%. One run of
+ *  text, spaces about the bar, so the pointer is over text all across it and a copy of it reads so. */
 const pair = (a: string, b: string) => (
-  <>
-    {a}
-    <span className="sep">|</span>
-    {b}
-  </>
+  <span>
+    {a} <span className="sep">|</span> {b}
+  </span>
 );
 
 interface Tile {
@@ -45,6 +44,8 @@ interface Tile {
   label: string;
   value: ReactNode;
   detail?: ReactNode;
+  /** What the value and its detail show on hover. */
+  title?: string;
   /** Whether the champion has any of it: a stat it has none of is dimmed. */
   has: boolean;
 }
@@ -55,7 +56,6 @@ function tiles(s: SimResult["stats"]): Tile[] {
   // The haste of the basic abilities and of the ultimate: one number, or the two where haste of their own sets them apart.
   const [basic, ult] = [s.abilityHaste + s.basicAbilityHaste, s.abilityHaste + s.ultimateHaste];
   const cdr = (haste: number) => `${pct(1 - 100 / (100 + haste), 0)} CDR`;
-  const cdrs = `${cdr(basic)} | ${cdr(ult)}`;
   const ofBonus = (v: number, resist: string) => (v ? ` · ${pct(v)} of bonus ${resist}` : "");
   return [
     { icon: "scalead", label: "Attack damage", value: num(s.ad), detail: split(part(s.baseAd), part(s.bonusAd)), has: true },
@@ -85,8 +85,9 @@ function tiles(s: SimResult["stats"]): Tile[] {
     {
       icon: "scaleah",
       label: "Ability haste",
-      value: basic === ult ? num(basic) : <span title={cdrs}>{pair(num(basic), num(ult))}</span>,
-      detail: basic !== ult ? <span title={cdrs}>basic | ultimate</span> : basic ? cdr(basic) : undefined,
+      value: basic === ult ? num(basic) : pair(num(basic), num(ult)),
+      detail: basic !== ult ? "basic | ultimate" : basic ? cdr(basic) : undefined,
+      title: basic !== ult ? `${cdr(basic)} | ${cdr(ult)}` : undefined,
       has: basic > 0 || ult > 0,
     },
     {
@@ -184,7 +185,7 @@ export function Stats({ r }: { r: SimResult }) {
                 <StatIcon name={tile.icon} />
                 {tile.label}
               </dt>
-              <dd>
+              <dd title={tile.title}>
                 <div className="stat-value num">{tile.value}</div>
                 {tile.detail && <div className="stat-detail num">{tile.detail}</div>}
               </dd>

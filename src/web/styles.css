@@ -2356,7 +2356,6 @@ table.data th.r {
   letter-spacing: -0.01em;
 }
 .stat-value .sep {
-  margin: 0 0.3em;
   font-weight: 400;
   color: var(--text-muted);
 }

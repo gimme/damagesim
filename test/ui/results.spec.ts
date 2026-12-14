@@ -140,6 +140,8 @@ test("details tabs", async ({ ui }) => {
   const target = details.getByRole("region", { name: "The target's stats" });
   const tile = (of: Locator, label: string) => of.locator(".stat").filter({ has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) });
   const value = async (of: Locator, label: string) => (await texts(tile(of, label).locator(".stat-value")))[0];
+  /** A tile's value as a copy of it has it: two numbers one run of text, spaces about the bar, no gap between them that isn't text. */
+  const copied = async (of: Locator, label: string) => (await tile(of, label).locator(".stat-value").textContent())!;
 
   await step(
     "load: Stats, the first tab: the champion's twelve, those it has none of dimmed, and the target's three",
@@ -153,13 +155,14 @@ test("details tabs", async ({ ui }) => {
       // Malignance, and an adaptive force shard
       expect(num(await value(own, "Ability power"))).toBeGreaterThan(90);
       // Sorcerer's Shoes
-      expect(await value(own, "Magic pen")).toBe("12 | 0%");
+      expect(await copied(own, "Magic pen")).toBe("12 | 0%");
       await expect(tile(own, "Magic pen")).not.toHaveClass(/none/);
       await expect(tile(own, "Armor pen")).toHaveClass(/none/);
       await expect(tile(own, "Crit chance")).toHaveClass(/none/);
       // Ultimate Hunter: the ultimate's haste beside the basic abilities', what each takes off a cooldown on hover
-      expect(await value(own, "Ability haste")).toMatch(/^\d+ \| \d+$/);
-      await expect(tile(own, "Ability haste").getByText("basic | ultimate")).toHaveAttribute("title", /^\d+% CDR \| \d+% CDR$/);
+      expect(await copied(own, "Ability haste")).toMatch(/^\d+ \| \d+$/);
+      await expect(tile(own, "Ability haste").locator(".stat-detail")).toHaveText("basic | ultimate");
+      await expect(tile(own, "Ability haste").locator("dd")).toHaveAttribute("title", /^\d+% CDR \| \d+% CDR$/);
     },
   );
   await step(
