@@ -1,4 +1,4 @@
-import type { BuffSpec, ChampionKit } from "../../engine/kit-types.ts";
+import type { ChampionKit } from "../../engine/kit-types.ts";
 import type { Sim } from "../../engine/sim.ts";
 
 // Zeri — patch 16.20.
@@ -6,24 +6,12 @@ import type { Sim } from "../../engine/sim.ts";
 // Attacks deal magic damage and are treated as Abilities"; the wiki: spell damage that applies spell
 // effects and triggers on-cast effects, can't crit, applies and triggers no on-hit or on-attack
 // effects). It deals Q.calc.MinDamage magic damage and executes low-health targets; a fully charged
-// one (P) deals PassiveMaxDamage + %max health instead. Charging isn't modeled.
+// one (AA:charged) deals PassiveMaxDamage + %max health instead, and doesn't. Charging isn't modeled:
+// the step says which is charged.
 // Burst Fire (Q) is her real attack (wiki: "treated as a basic attack"): basic damage without spell
 // effects, can crit, applies on-hit and on-attack effects. It counts as an ability cast for on-cast
 // effects except Spellblade, so her right-click (as it hits) and W/E/R arm Spellblade and Burst Fire
 // uses it with its first round to hit (AA Q; in Q AA that round lands before the attack).
-// The P step: the attack it empowers is her next, made at once.
-const charged: BuffSpec = {
-  id: "zeriCharged",
-  label: "Living Battery (charged)",
-  duration: 999,
-  empowerAttacks: {
-    count: 1,
-    replaceBase: true,
-    components: [
-      { id: "charged", label: "Charged attack", type: "magic", amount: "Q.calc.PassiveMaxDamage + Q.calc.PassiveMaxChargePercentHealth * target.maxHp" },
-    ],
-  },
-};
 
 // Burst Fire's rounds fly at 2600 (the data's), 3400 while Overcharged (wiki, not in the data).
 // They're 40 wide (ZeriQMis mMissileWidth) and hit as their edge reaches the target's: 40 short of
@@ -50,12 +38,29 @@ const kit: ChampionKit = {
   status: "curated",
   notes: [
     "Basic attacks (AA) are Zeri's right-click, an ability with an attack's timing (a windup of 15.6% of the attack timer, then the hit, no missile): Q.calc.MinDamage magic damage that executes below PassiveExecuteThreshold health (marked on the health bar; Settings turn executes off). They are spell damage (Liandry's, Luden's…) and count as a cast as they hit (arming Spellblade then), but can't crit and apply no on-hit or on-attack effects (Spellblade's hit, Kraken Slayer, Energize charges…).",
-    "P is her fully charged attack (PassiveMaxDamage + % max health), an attack in timing like AA. The charge it takes isn't modeled: AA is always uncharged, and P is where the combo has her at full charge.",
+    "AA:charged is her fully charged attack: PassiveMaxDamage + % max health in place of the attack's damage, and no execute. The charge it takes isn't modeled: a plain AA is uncharged, and AA:charged is where the combo has her at full charge.",
     "Burst Fire (Q) is her attack in all but timing: basic damage without spell effects, can crit, applies on-hit and on-attack effects (it uses an armed Spellblade: AA Q, not Q AA, where the attack arms it as it lands, after Burst Fire's first round). It is an ability cast that doesn't arm Spellblade. Its cast time is her attack windup (80% while Overcharged); its 7 rounds (3 while Overcharged) fire over it, the first as it starts, but at most one a server tick (1/30s: 0.2s for 7 at 1.5 attack speed), and she can't attack until the last is fired; they fly to the target, each with its share of the damage; the first to hit applies the on-hit and on-attack effects (and uses Spellblade), so an attack after Burst Fire comes too late for that one, and lands about as the last rounds do. Its cooldown is its own attack timer, separate from the AA's: max(MinCooldown, 1 / attack speed), not shortened by haste, Navori or Actualizer; Spark Surge resets it.",
     "Her attack speed cap is Q.dv.AttackSpeedCap (1.5), raised only by Overcharged's attack speed, by as much as it adds (not Hail of Blades); she gains Q.dv.ExcessAttackSpeedToADMult (0.6) bonus AD per 1% bonus attack speed past it, Overcharged's not counted.",
     "Spark Surge adds its magic damage to Burst Fire casts for 5s; charged attacks and Burst Fire shorten its cooldown by 0.5s (1.5s on a Burst Fire crit, its expected value by default). Lightning Crash: champion hits by abilities and charged attacks extend Overcharge by 2.5s (up to 5s remaining); chain damage to other enemies is ignored.",
   ],
-  attack: { type: "magic", canCrit: false, damageMult: "Q.calc.MinDamage / ad", ability: true },
+  attack: {
+    type: "magic",
+    canCrit: false,
+    damageMult: "Q.calc.MinDamage / ad",
+    ability: true,
+    variants: {
+      charged: {
+        label: "charged",
+        note: "Her fully charged attack: PassiveMaxDamage + % max health in place of the attack's damage, and no execute. Nothing charges her attacks: a plain AA is uncharged.",
+        empower: {
+          replaceBase: true,
+          components: [
+            { id: "charged", label: "Charged attack", type: "magic", amount: "Q.calc.PassiveMaxDamage + Q.calc.PassiveMaxChargePercentHealth * target.maxHp" },
+          ],
+        },
+      },
+    },
+  },
   // Burst Fire: her attack speed cap is 1.5 (raised by Overcharged's attack speed only), and 0.6 AD
   // per 1% bonus attack speed past it (wiki: calculated before Overcharged's).
   stats: ({ evalExpr }) => ({
@@ -64,9 +69,9 @@ const kit: ChampionKit = {
   }),
   hooks: {
     onAttack(sim, atk) {
-      // Spark Surge's cooldown: Burst Fire and charged attacks (P).
+      // Spark Surge's cooldown: Burst Fire and charged attacks (AA:charged).
       const q = atk.fromAbility === "Q";
-      if (atk.phantom || !(q || (!atk.fromAbility && atk.replaceBase)) || sim.rankOf("E") <= 0) return;
+      if (atk.phantom || !(q || atk.variant === "charged") || sim.rankOf("E") <= 0) return;
       const per = sim.evalExpr("E.dv.CDReductionPerHit", { slot: "E" });
       const crit = sim.evalExpr("E.dv.CritCDReductionPerHit", { slot: "E" });
       // A guaranteed crit (Fiendhunter Bolts, Sundered Sky) is one.
@@ -95,7 +100,6 @@ const kit: ChampionKit = {
     },
   },
   abilities: {
-    P: { attack: true, buff: charged },
     Q: {
       // Wiki: her attack windup, 80% of it while Overcharged.
       castTime: "buff.zeriR ? 0.8 * windup : windup",

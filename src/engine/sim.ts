@@ -7,7 +7,19 @@ import { evalCalcNode, STAT, type CalcEnv } from "./calc.ts";
 import { compile, type Resolver } from "./expr.ts";
 import { computeStats, emptyMods, hasteCooldown, itemStatsToMods, mergeMods, type BaseStatsInput, type Stats, type StatMods, GAME } from "./stats.ts";
 import { effectiveResist, resistMultiplier, type DamageType } from "./damage.ts";
-import type { AbilitySpec, BuffSpec, ChampionKit, ComponentSpec, DebuffSpec, Expr, KitOption, MarkSpec, StealthSpec, VariantSpec } from "./kit-types.ts";
+import type {
+  AbilitySpec,
+  BuffSpec,
+  ChampionKit,
+  ComponentSpec,
+  DebuffSpec,
+  EmpowerAttacks,
+  Expr,
+  KitOption,
+  MarkSpec,
+  StealthSpec,
+  VariantSpec,
+} from "./kit-types.ts";
 import {
   addOnHitRepeat,
   DISTANCE,
@@ -332,7 +344,7 @@ interface BuffPart {
   label: string;
   slot?: Slot;
   onHit?: ComponentSpec[];
-  empower?: NonNullable<BuffSpec["empowerAttacks"]>;
+  empower?: Omit<EmpowerAttacks, "count">;
   distance?: number;
 }
 
@@ -1964,7 +1976,7 @@ export class Sim {
     const out: BuffPart[] = [];
     /** The groups of empowerments it has one of (empowerAttacks.group), its variant's first. */
     const taken = new Set<string>();
-    const group = variant !== undefined ? this.kit.attack?.variants?.[variant]?.group : undefined;
+    const group = variant !== undefined ? this.kit.attack?.variants?.[variant]?.empower?.group : undefined;
     if (group !== undefined) taken.add(group);
     for (const b of this.buffs.values()) {
       if (b.expires < this.time || !b.spec) continue;
@@ -2306,8 +2318,6 @@ export class Sim {
     let nth = false;
     if ((!o.onHitOnly || o.fromAbility) && !clone) {
       if (kitAtk?.onHit && !o.fromAbility) pushComps(kitAtk.onHit, this.champ.passive.name);
-      const variant = o.variant !== undefined && !o.fromAbility ? kitAtk?.variants?.[o.variant] : undefined;
-      if (variant?.components) pushComps(variant.components, variant.label);
       if (kitAtk?.everyNth && !o.fromAbility) {
         const key = "kit.nth";
         const n = this.counter(key) + 1;
@@ -2317,7 +2327,12 @@ export class Sim {
           pushComps(kitAtk.everyNth.components, kitAtk.everyNth.label);
         } else this.setCounter(key, n);
       }
-      const parts = o.buffParts ?? this.takeBuffParts(!!o.fromAbility, o.fromAbility ? undefined : o.variant);
+      // What empowers it: its variant (AttackVariantSpec.empower), then the buffs.
+      const variant = o.variant !== undefined && !o.fromAbility ? kitAtk?.variants?.[o.variant] : undefined;
+      const parts: BuffPart[] = [
+        ...(variant?.empower ? [{ id: `variant:${o.variant}`, label: this.champ.passive.name, slot: "P" as Slot, empower: variant.empower }] : []),
+        ...(o.buffParts ?? this.takeBuffParts(!!o.fromAbility, o.fromAbility ? undefined : o.variant)),
+      ];
       for (const { onHit, empower, label, slot, distance } of parts) {
         if (onHit) pushComps(onHit, label, slot, false, distance);
         if (!empower) continue;
@@ -3240,8 +3255,8 @@ export class Sim {
     }
   }
 
-  /** Attack `count` times; as `ability`, a step that is an attack its buff empowers (AbilitySpec.attack). */
-  attack(step: Extract<ComboStep, { type: "attack" }>, timeline: SimResult["timeline"], ability?: AbilityStep) {
+  /** Attack `count` times. */
+  attack(step: Extract<ComboStep, { type: "attack" }>, timeline: SimResult["timeline"]) {
     const count = Math.max(1, step.count ?? 1);
     // The step's variant of the champion's attack, and the number its attacks take, within what they allow.
     const shown = (s: typeof step) => formatCombo([{ ...s, count: undefined }]);
@@ -3250,7 +3265,7 @@ export class Sim {
       this.warn(`Basic attacks have no variant "${step.variant}" (available: ${Object.keys(this.kit.attack?.variants ?? {}).join(", ") || "none"})`);
       variant = undefined;
     }
-    const setting = ability ? null : this.attackSetting();
+    const setting = this.attackSetting();
     let number: number | undefined;
     if (setting && step.number !== undefined) {
       number = Math.max(setting.min, Math.min(Math.round(step.number), setting.max));
@@ -3283,13 +3298,8 @@ export class Sim {
       this.freeAt = start + windup;
       this.acted();
       this.attackReadyAt = start + period;
-      if (ability) {
-        const buffs = this.abilitySpec(ability.slot).buff;
-        for (const b of Array.isArray(buffs) ? buffs : buffs ? [buffs] : [])
-          this.applyBuff(b, ability.slot, this.spellFor(ability.slot), this.abilityRank(ability.slot));
-      }
       // As it ran: without a variant the champion hasn't.
-      const label = ability ? formatCombo([ability]) : shown({ ...step, variant: variant || undefined, number });
+      const label = shown({ ...step, variant: variant || undefined, number });
       timeline.push({ step: label, start, end: start + windup });
       this.scheduleAt(start + windup, () => this.launchAttack({ castId, ...(variant ? { variant } : {}), ...(number !== undefined ? { count: number } : {}) }));
     }
@@ -3354,8 +3364,7 @@ export class Sim {
       this.setStepCrit(crits ? step.crit : undefined);
       switch (step.type) {
         case "ability":
-          if (this.abilitySpec(step.slot).attack) this.attack({ type: "attack", crit: step.crit }, timeline, step);
-          else this.castAbility(step, timeline);
+          this.castAbility(step, timeline);
           break;
         case "attack":
           this.attack(step, timeline);

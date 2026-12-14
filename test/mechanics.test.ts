@@ -2443,13 +2443,13 @@ test("An execute's line shows in the results whether it's reached or not; settin
   assert.ok(!pyke.events.some((e) => e.flags.execute));
 });
 
-test("Zeri's P is her fully charged attack: an attack in timing, a cast as it hits, no execute; her AAs are uncharged", () => {
+test("Zeri's AA:charged is her fully charged attack: an attack, a cast as it hits, no execute; her AAs are uncharged", () => {
   const zeri = (combo: string, o: object = {}) => simulate(data, { champion: "Zeri", level: 11, items: ["Sheen"], combo, target: dummy, ...o });
   // It waits for the attack timer and restarts it.
-  const r = zeri("AA P AA");
+  const r = zeri("AA AA:charged AA");
   const [aa, p, aa2] = r.timeline;
   const period = 1 / r.stats.attackSpeed;
-  assert.equal(p.step, "P");
+  assert.equal(p.step, "AA:charged");
   assert.ok(Math.abs(p.start - aa.start - period) < 1e-6 && Math.abs(aa2.start - p.start - period) < 1e-6);
   const max = new Sim(data, { champion: "Zeri", level: 11, combo: [], target: dummy }).evalExpr(
     "Q.calc.PassiveMaxDamage + Q.calc.PassiveMaxChargePercentHealth * target.maxHp",
@@ -2460,10 +2460,10 @@ test("Zeri's P is her fully charged attack: an attack in timing, a cast as it hi
   assert.equal(r.events.filter((e) => e.label === "Charged attack").length, 1);
   assert.ok(Math.abs(r.events.filter((e) => e.castId === bySource(r, "P")[0].castId).reduce((s, e) => s + e.raw, 0) - max) < 1e-6);
   // It arms Spellblade as it hits, for the Burst Fire after it.
-  const pq = zeri("P Q");
+  const pq = zeri("AA:charged Q");
   assert.equal(pq.events.find((e) => e.label === "Spellblade")?.castId, bySource(pq, "Q")[0].castId);
   // Below the execute line, it doesn't execute.
-  assert.ok(!zeri("P", { target: { maxHp: 150, armor: 30, mr: 30 } }).events.some((e) => e.flags.execute));
+  assert.ok(!zeri("AA:charged", { target: { maxHp: 150, armor: 30, mr: 30 } }).events.some((e) => e.flags.execute));
 });
 
 test("Black Cleaver: a Carve stack from each of Burst Fire's rounds (in game)", () => {

@@ -162,6 +162,37 @@ export interface ComponentSpec {
   max?: Expr;
 }
 
+/** What empowers an attack: a buff's next attacks (BuffSpec.empowerAttacks), an attack variant's (AttackVariantSpec.empower). */
+export interface EmpowerAttacks {
+  count: Expr;
+  components: ComponentSpec[];
+  /**
+   * The empowered attack's own physical damage is replaced by the components. The results credit
+   * the basic attack with what it would have dealt and the ability with the rest (Garen Q). That
+   * part is the attack's, which crits; the rest crits only where a component says canCrit.
+   */
+  replaceBase?: boolean;
+  /** With replaceBase: someone else attacks instead (Azir's soldiers), so all of it is the ability's. */
+  otherAttacker?: boolean;
+  /**
+   * The attack itself is also the ability's spell damage, the wiki's "basic damage and spell
+   * damage" (Wukong Q, Kayle E): like an attack the components replace (Garen Q).
+   */
+  spell?: boolean;
+  /** Attack resets the auto-attack timer. */
+  resetsAttack?: boolean;
+  /** Extra times on-hit effects apply with each empowered attack (Renekton W: 1 or 2). */
+  onHitRepeats?: Expr;
+  /** Crowd control applied when the empowered attack lands (TF gold card, Trundle Q slow). */
+  cc?: CCSpec[];
+  /**
+   * Of the empowerments of a group an attack takes one: its variant's (AttackVariantSpec.empower),
+   * else the one applied first (Caitlyn's Headshots, one an attack: AA:headshot, her passive's, or a
+   * trap's or the net's).
+   */
+  group?: string;
+}
+
 export interface BuffSpec {
   id: string;
   label: string;
@@ -175,35 +206,7 @@ export interface BuffSpec {
   bonusArmorPenPercent?: Expr;
   bonusMagicPenPercent?: Expr;
   /** Empowers the next N basic attacks with extra components. */
-  empowerAttacks?: {
-    count: Expr;
-    components: ComponentSpec[];
-    /**
-     * The empowered attack's own physical damage is replaced by the components. The results credit
-     * the basic attack with what it would have dealt and the ability with the rest (Garen Q). That
-     * part is the attack's, which crits; the rest crits only where a component says canCrit.
-     */
-    replaceBase?: boolean;
-    /** With replaceBase: someone else attacks instead (Azir's soldiers), so all of it is the ability's. */
-    otherAttacker?: boolean;
-    /**
-     * The attack itself is also the ability's spell damage, the wiki's "basic damage and spell
-     * damage" (Wukong Q, Kayle E): like an attack the components replace (Garen Q).
-     */
-    spell?: boolean;
-    /** Attack resets the auto-attack timer. */
-    resetsAttack?: boolean;
-    /** Extra times on-hit effects apply with each empowered attack (Renekton W: 1 or 2). */
-    onHitRepeats?: Expr;
-    /** Crowd control applied when the empowered attack lands (TF gold card, Trundle Q slow). */
-    cc?: CCSpec[];
-    /**
-     * Of the empowerments of a group an attack takes one, the one applied first, and none where it's
-     * an attack variant of the group (AttackVariantSpec.group): Caitlyn's trap and net Headshots,
-     * one Headshot an attack, AA:headshot her passive's.
-     */
-    group?: string;
-  };
+  empowerAttacks?: EmpowerAttacks;
   /** Extra components on every basic attack while active. */
   onHit?: ComponentSpec[];
   /** Multiplies outgoing damage while active (e.g. 0.1 for +10%). */
@@ -396,10 +399,11 @@ export interface VariantSpec {
 export interface AttackVariantSpec {
   label: string;
   note?: string;
-  /** What it adds to the attack, as the kit's own on-hit components (attack.onHit): Caitlyn's AA:headshot. */
-  components?: ComponentSpec[];
-  /** It's one of a group's empowered attacks: it takes none of the group's empowerments (empowerAttacks.group). */
-  group?: string;
+  /**
+   * It empowers the attack, as a buff's next attacks are (BuffSpec.empowerAttacks): Zeri's AA:charged,
+   * which replaces it, Caitlyn's AA:headshot.
+   */
+  empower?: Omit<EmpowerAttacks, "count">;
   /**
    * The attack lands on something else than the target (one of Gangplank's Powder Kegs): it deals the
    * target nothing by itself and applies no on-hit or on-attack effects of items, runes or buffs to it.
@@ -524,11 +528,6 @@ export interface AbilitySpec {
   noTarget?: boolean;
   /** An ability cast for on-cast effects, but not for Spellblade (Zeri's Burst Fire, wiki). */
   noSpellblade?: boolean;
-  /**
-   * The step is the champion's attack, with an attack's timing (it waits for the attack timer and
-   * restarts it), that the ability's `buff` empowers (Zeri's P: her fully charged attack).
-   */
-  attack?: boolean;
   /**
    * Its cooldown (`cooldown`) is an attack timer (Zeri's Burst Fire, "1 / attack speed"): ability
    * haste, Navori's Transcendence and Actualizer's faster cooldowns don't shorten it, and attack

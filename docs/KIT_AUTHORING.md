@@ -295,9 +295,10 @@ Inside buffs/marks/attack hooks, refer to formulas with an explicit slot (`Q.cal
 goes by what came before the combo (the shots Jhin had left), don't count the attacks: declare a
 variant, `variants: { '4th': { label: '4th shot' } }`, which an attack step names (`AA:4th`) and the
 Combo card offers on the step, and make it what it is in a hook that reads `atk.variant`, or, where it
-only adds damage, with the variant's `components` (Caitlyn's `AA:headshot`). A variant's `group`
-keeps it from taking the empowerments of its group (`empowerAttacks.group`, of which an attack takes
-one, the first applied): `AA:headshot` takes no trap or net Headshot, which wait for the next attack. An ability
+only empowers it, with the variant's `empower`, as a buff's `empowerAttacks` would (Zeri's
+`AA:charged`, which replaces her attack's damage; Caitlyn's `AA:headshot`). An attack takes one
+empowerment of a `group`, its variant's before any buff's: `AA:headshot` takes no trap or net
+Headshot, which wait for the next attack. An ability
 whose casts are told apart the same way has an ordinary variant (`R:4th`, each R step one shot of
 Curtain Call; Corki's `R:big`); one that is always the last of its recasts sets `endsRecasts`.
 
@@ -428,10 +429,6 @@ keeps the attack's timing (attack timer, windup, range) but casts it as an abili
 trigger as it hits (it arms Spellblade then), all it deals is spell damage, and it applies no
 on-hit or on-attack effects of items or runes (it doesn't use Spellblade). What the kit's own buffs
 add to it (an empowered attack) and its hooks still apply.
-
-**A step that is an empowered attack** (Zeri's P, her fully charged attack): `attack: true` on the
-ability makes its step the champion's attack, waiting for the attack timer and restarting it, with
-the ability's `buff` (`empowerAttacks`) empowering it.
 
 **On-hit vs on-attack.** The wiki's [Attack effects](https://wiki.leagueoflegends.com/en-us/Attack_effects)
 page lists which abilities apply on-hit effects and which also trigger on-attack effects (with

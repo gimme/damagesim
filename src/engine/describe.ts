@@ -85,7 +85,7 @@ export function describeChampion(sim: Sim) {
       if (kit.attack?.everyNth)
         for (const c of kit.attack.everyNth.components) comps.push({ ...c, label: `${c.label} (every ${kit.attack.everyNth.n} attacks)` });
       for (const [key, v] of Object.entries(kit.attack?.variants ?? {}))
-        for (const c of v.components ?? []) comps.push({ ...c, label: `${c.label} (AA:${key})` });
+        for (const c of v.empower?.components ?? []) comps.push({ ...c, label: `${c.label} (AA:${key})` });
     }
     return {
       slot,

@@ -50,8 +50,7 @@ const kit: ChampionKit = {
       [HEADSHOT]: {
         label: "headshot",
         note: "The passive's Headshot, every 6th attack (in brush, the 3rd): the attack at 5 stacks, which uses them. Not a trap's or the net's, which the next attack takes.",
-        components: [headshot],
-        group: HEADSHOT,
+        empower: { components: [headshot], group: HEADSHOT },
       },
     },
   },
