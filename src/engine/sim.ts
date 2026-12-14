@@ -1146,9 +1146,10 @@ export class Sim {
   /** Periods in which basic ability cooldowns progress faster (Actualizer): rate 0.3 = 30% faster. */
   private cooldownSpeedups: { from: number; until: number; rate: number }[] = [];
 
-  /** When a cooldown of `seconds` that starts at `from` ends, with basic-ability speed-ups for Q/W/E. */
+  /** When a cooldown of `seconds` that starts at `from` ends, with basic-ability speed-ups for Q/W/E
+   *  (not for one that's an attack timer: AbilitySpec.attackTimer). */
   private cooldownEnd(slot: Slot, from: number, seconds: number): number {
-    if (slot !== "Q" && slot !== "W" && slot !== "E") return from + seconds;
+    if ((slot !== "Q" && slot !== "W" && slot !== "E") || this.kit.abilities[slot]?.attackTimer) return from + seconds;
     let t = from;
     let left = seconds;
     for (const s of [...this.cooldownSpeedups].sort((a, b) => a.from - b.from)) {

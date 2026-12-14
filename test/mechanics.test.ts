@@ -2353,10 +2353,11 @@ test("An attack that is an ability (Zeri's right-click) arms Spellblade, is spel
   assert.equal(q.events.filter((e) => e.label === "Mist's Edge").length, 3);
 });
 
-test("An ability whose cooldown is an attack timer (Zeri's Burst Fire): attack resets reset it, haste and Navori don't shorten it", () => {
+test("An ability whose cooldown is an attack timer (Zeri's Burst Fire): attack resets reset it, haste, Navori and Actualizer don't shorten it", () => {
   const run = (combo: string, items: string[] = []) => {
     const r = simulate(data, { champion: "Zeri", level: 11, items, combo, target: dummy });
-    return { starts: r.timeline.map((t) => t.start), period: 1 / r.stats.attackSpeed };
+    const qs = r.timeline.filter((t) => t.step === "Q").map((t) => t.start);
+    return { starts: r.timeline.map((t) => t.start), qs, period: 1 / r.stats.attackSpeed };
   };
   // Spark Surge resets it: the next Burst Fire comes as the dash ends (it can't be cast during it).
   const reset = run("Q E Q");
@@ -2364,6 +2365,11 @@ test("An ability whose cooldown is an attack timer (Zeri's Burst Fire): attack r
   for (const items of [["Navori Flickerblade"], ["Ionian Boots of Lucidity"]]) {
     const { starts, period } = run("Q Q", items);
     assert.ok(Math.abs(starts[1] - period) < 1e-6, `${items}: ${starts[1]} vs ${period}`);
+  }
+  // Mana Made Real's faster cooldowns, used before Burst Fire or while it's on cooldown.
+  for (const combo of ["item:actualizer Q Q", "Q item:actualizer Q"]) {
+    const { qs, period } = run(combo, ["Actualizer"]);
+    assert.ok(Math.abs(qs[1] - qs[0] - period) < 1e-6, `${combo}: ${qs[1] - qs[0]} vs ${period}`);
   }
 });
 

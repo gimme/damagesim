@@ -521,7 +521,8 @@ export interface AbilitySpec {
   attack?: boolean;
   /**
    * Its cooldown (`cooldown`) is an attack timer (Zeri's Burst Fire, "1 / attack speed"): ability
-   * haste and Navori's Transcendence don't shorten it, and attack resets reset it.
+   * haste, Navori's Transcendence and Actualizer's faster cooldowns don't shorten it, and attack
+   * resets reset it.
    */
   attackTimer?: boolean;
   /** Sets off a hit that can crit outside its components (Viego R's second strike), so a crit mark (R!) applies to it. */
