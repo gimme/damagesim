@@ -13,6 +13,7 @@ const parts = (ui: UI) => {
     slots: card.locator(".slots > .slot:not(.vacated)"),
     search: shop.getByRole("searchbox", { name: "Search items" }),
     names: () => texts(shop.locator(".item-option .name")),
+    prices: async () => (await texts(shop.locator(".item-option .muted"))).map(num),
     filter: (f: string) => shop.locator(":scope > .row").nth(1).getByRole("button", { name: f, exact: true }),
     /** The build's cost, in the card's heading. */
     gold: async () => num(await card.locator("h2 .num").innerText()),
@@ -23,7 +24,7 @@ const parts = (ui: UI) => {
 
 test("shop and categories", async ({ ui }) => {
   const { page, step } = ui;
-  const { card, shop, slots, search, names, filter, gold } = parts(ui);
+  const { card, shop, slots, search, names, prices, filter, gold } = parts(ui);
   let all: string[] = [];
   let before = { gold: 0, total: 0 };
 
@@ -41,14 +42,17 @@ test("shop and categories", async ({ ui }) => {
       await expect(shop).toBeVisible();
       await expect(search).toBeFocused();
       expect(await attrs(slots, "aria-expanded")).toEqual(["false", "false", "true", "false", "false", "false"]);
-      // Every item, the completed ones before what they're built from; its categories, none of them on, and no tiers to choose.
+      // Every item, the dearest first, then by name; its categories, none of them on, and no tiers to choose.
       for (const f of ["AP", "Haste", "Boots"]) await expect(filter(f)).toHaveAttribute("aria-pressed", "false");
       await expect(filter("All")).toHaveCount(0);
       await expect(shop.getByRole("button", { name: "Completed" })).toHaveCount(0);
       all = await names();
       expect(all.length).toBeGreaterThan(150);
-      expect(all.indexOf("Serrated Dirk")).toBeGreaterThan(all.indexOf("Rabadon's Deathcap"));
+      const price = await prices();
+      expect(price).toEqual([...price].sort((a, b) => b - a));
+      expect(all.slice(0, 2)).toEqual(["Infinity Edge", "Rabadon's Deathcap"]);
       expect(all.indexOf("Serrated Dirk")).toBeGreaterThan(all.indexOf("Sorcerer's Shoes"));
+      expect(all.indexOf("Serrated Dirk")).toBeLessThan(all.indexOf("Boots"));
       // A price, and nothing about what the simulator models: that's in the item's card.
       await expect(shop.locator(".item-option .muted").first()).toHaveText(/^\d+g$/);
       await expect(shop).not.toContainText("stats only");
@@ -688,14 +692,14 @@ test("the tier 3 boots setting swaps every build's pair of boots for its counter
 
 test("boots bought upgrade the build's, for the difference in gold", async ({ ui }) => {
   const { step } = ui;
-  const { shop, slots, search, names, filter, gold } = parts(ui);
+  const { shop, slots, search, names, prices, filter, gold } = parts(ui);
   const items = async () => (await ui.state()).items;
   const price = (name: string) => shop.locator(".item-option").filter({ hasText: name }).locator(".muted");
   let before = 0;
 
   // Luden's Echo and Boots.
   await step(
-    "load Luden's Echo and Boots; the shop on slot 4: Sorcerer's Shoes for 800g, less the Boots, Rabadon's Deathcap at its price",
+    "load Luden's Echo and Boots; the shop on slot 4: Sorcerer's Shoes for 800g, less the Boots, and listed at that, after Serrated Dirk's 1000g; Rabadon's Deathcap at its price",
     async () => {
       await ui.open({ items: [6655, 1001, null, null, null, null] });
       before = await gold();
@@ -704,6 +708,10 @@ test("boots bought upgrade the build's, for the difference in gold", async ({ ui
     async () => {
       await expect(price("Sorcerer's Shoes")).toHaveText("800g");
       await expect(price("Rabadon's Deathcap")).toHaveText("3500g");
+      const all = await names();
+      expect(all.indexOf("Sorcerer's Shoes")).toBeGreaterThan(all.indexOf("Serrated Dirk"));
+      const shown = await prices();
+      expect(shown).toEqual([...shown].sort((a, b) => b - a));
     },
   );
   await step(

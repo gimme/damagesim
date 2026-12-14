@@ -6,7 +6,7 @@ import { ChampIcon, ItemIcon } from "./icons.tsx";
 import { ItemTip, useHoverCard } from "./hover.tsx";
 import type { ItemData } from "../../engine/data-types.ts";
 import type { Sim } from "../../engine/sim.ts";
-import { builtFrom, isComponent } from "../../engine/analysis.ts";
+import { builtFrom } from "../../engine/analysis.ts";
 import { isUpgraded } from "../../engine/gamedata.ts";
 import { stackedStats } from "../../engine/items.ts";
 import { search } from "../search.ts";
@@ -143,16 +143,17 @@ const ITEM_FILTERS: { label: string; test: (i: ItemData) => boolean }[] = [
   { label: "Boots", test: isBoots },
 ];
 
-/** What the shop sells, in its order: the completed items and boots, then what items are built from. */
-export const SHOP_ITEMS: ItemData[] = Object.values(DATA.items)
-  .filter((i) => (i.inStore || isUpgraded(i.id)) && !i.requiredChampion && i.gold.total > 0 && !i.tags.includes("Consumable") && !i.tags.includes("Trinket"))
-  .sort((a, b) => Number(isComponent(a)) - Number(isComponent(b)) || b.depth - a.depth || a.name.localeCompare(b.name));
+/** What the shop sells. */
+const SHOP_ITEMS: ItemData[] = Object.values(DATA.items).filter(
+  (i) => (i.inStore || isUpgraded(i.id)) && !i.requiredChampion && i.gold.total > 0 && !i.tags.includes("Consumable") && !i.tags.includes("Trinket"),
+);
 
 /**
- * The shop: every item, the completed ones first. `bootsOnly`: for the boots slot, which lists boots
- * alone, without categories; `offers`: which of the items it sells, as the tier 3 boots setting has
- * it; `build`: the items an item's price leaves out, those it's built from; `searchRef`: its search
- * field, which has the focus as it opens, for what gives it the focus again.
+ * The shop: every item, the dearest first at the price it shows, then by name. `bootsOnly`: for the
+ * boots slot, which lists boots alone, without categories; `offers`: which of the items it sells, as
+ * the tier 3 boots setting has it; `build`: the items an item's price leaves out, those it's built
+ * from; `searchRef`: its search field, which has the focus as it opens, for what gives it the focus
+ * again.
  */
 export function ItemPicker({
   onPick,
@@ -176,13 +177,16 @@ export function ItemPicker({
   const [on, setOn] = useState<readonly number[]>([]);
   const toggle = (k: number) => setOn((was) => (was.includes(k) ? was.filter((x) => x !== k) : [...was, k]));
   const price = (i: ItemData) => i.gold.total - (build ? builtFrom(DATA, build, i.id).reduce((sum, k) => sum + DATA.items[build[k]!].gold.total, 0) : 0);
+  // A search keeps this order among its equally good matches.
   const list = search(
-    SHOP_ITEMS.filter((i) => (!bootsOnly || isBoots(i)) && offers(i.id) && on.every((k) => ITEM_FILTERS[k].test(i))),
-    (i) => i.name,
+    SHOP_ITEMS.filter((i) => (!bootsOnly || isBoots(i)) && offers(i.id) && on.every((k) => ITEM_FILTERS[k].test(i)))
+      .map((item) => ({ item, price: price(item) }))
+      .sort((a, b) => b.price - a.price || a.item.name.localeCompare(b.item.name)),
+    (o) => o.item.name,
     q,
   );
   // Enter buys the top match, marked while there's a search.
-  const top = q.trim() ? list[0]?.id : undefined;
+  const top = q.trim() ? list[0]?.item.id : undefined;
   // It drops down over what's below its parent, which holds what opens it; a click outside that,
   // or Escape, closes it.
   const ref = useRef<HTMLDivElement>(null);
@@ -222,7 +226,7 @@ export function ItemPicker({
       )}
       {list.length ? (
         <div className="item-grid">
-          {list.map((i) => (
+          {list.map(({ item: i, price }) => (
             <button
               key={i.id}
               className={`item-option${i.id === top ? " top" : ""}`}
@@ -232,7 +236,7 @@ export function ItemPicker({
               <ItemIcon id={i.id} size="sm" />
               <span className="stack" style={{ gap: 0, minWidth: 0 }}>
                 <span className="name">{i.name}</span>
-                <span className="muted small">{price(i)}g</span>
+                <span className="muted small">{price}g</span>
               </span>
             </button>
           ))}
