@@ -630,13 +630,15 @@ const ITEMS: Record<number, Factory> = {
   6610: (item) =>
     effect(item, {
       description:
-        "The first attack against a champion (10s cooldown) is a guaranteed critical strike for 80% of your crit damage, and heals. The 80% also scales the bonus of an attack an ability replaces (Trundle Q), not other empowered bonuses or on-hit effects.",
+        "The first attack against a champion (10s cooldown) is a guaranteed critical strike for 80% of your crit damage, and heals. The 80% also scales the bonus of an attack an ability replaces (Trundle Q), not other empowered bonuses or on-hit effects. What the crit adds to the attack's damage is shown as Lightshield Strike (crit).",
       preAttack(sim, atk) {
-        // Attacks that can't crit (Pick a Card, Camille's Q, Fiora's first Bladework) don't use it;
-        // Ashe's crit for no extra damage, so it deals 80% of hers (practice tool).
-        if (atk.fromAbility || atk.phantom || !atk.canCrit || !sim.isReady(`item:${item.id}`)) return;
+        // Basic attacks, Zeri's Burst Fire too (one, "treated as a basic attack", wiki), not abilities
+        // that apply on-hit effects. Attacks that can't crit (Pick a Card, Camille's Q, Fiora's first
+        // Bladework) don't use it; Ashe's crit for no extra damage, so it deals 80% of hers (practice tool).
+        if (atk.onHitOnly || atk.phantom || !atk.canCrit || !sim.isReady(`item:${item.id}`)) return;
         sim.startCooldown(`item:${item.id}`, dv(item, "Cooldown"));
-        forceCrit(atk, dv(item, "CritModifier"));
+        const modifier = dv(item, "CritModifier");
+        forceCrit(atk, { modifier, naturalModifier: modifier, credit: { id: `item:${item.id}`, source: item.name, label: "Lightshield Strike (crit)" } });
       },
     }),
   2512: (item) => {
@@ -644,7 +646,7 @@ const ITEMS: Record<number, Factory> = {
     let until = -Infinity;
     return effect(item, {
       description:
-        "+30 ultimate haste. After your ultimate, the next 3 attacks gain 50% attack speed and crit for 80% damage (or deal +15% true damage if they would crit anyway).",
+        "+30 ultimate haste. After your ultimate, the next 3 attacks gain 50% attack speed and crit for 80% damage (or deal +15% true damage if they would crit anyway). What the crit adds to the attack's damage is shown as Opening Barrage (crit).",
       stats: () => ({ ultimateHaste: dv(item, "UltimateHaste") }),
       dynamicStats(sim) {
         if (charges > 0 && sim.time <= until) return { attackSpeed: dv(item, "BonusAS") };
@@ -657,16 +659,19 @@ const ITEMS: Record<number, Factory> = {
         sim.invalidateStats();
       },
       preAttack(sim, atk) {
-        // Attacks that can't crit don't use a charge.
-        if (atk.fromAbility || atk.phantom || !atk.canCrit || charges <= 0 || sim.time > until) return;
+        // Basic attacks, Zeri's Burst Fire too (one, all its rounds), not abilities that apply on-hit
+        // effects. Attacks that can't crit don't use a charge.
+        if (atk.onHitOnly || atk.phantom || !atk.canCrit || charges <= 0 || sim.time > until) return;
         charges--;
         sim.invalidateStats();
         // Natural crits keep full crit damage and add 15% of the attack as true damage; others crit
         // for 80%. Guaranteed crits (Sundered Sky) don't count as natural.
-        forceCrit(atk, dv(item, "CritModifier"), 1);
-        const natural = atk.naturalCrit;
-        if (natural > 0)
-          atk.extra.push(hit(item, "Opening Barrage", "true", natural * dv(item, "BonusTrueDamage") * sim.stats.ad * atk.critMultiplier, { onHit: true }));
+        forceCrit(atk, {
+          modifier: dv(item, "CritModifier"),
+          naturalModifier: 1,
+          credit: { id: `item:${item.id}`, source: item.name, label: "Opening Barrage (crit)" },
+        });
+        if (atk.naturalCrit > 0) atk.extra.push({ ...hit(item, "Opening Barrage", "true", 0, { onHit: true }), ofNaturalCrit: dv(item, "BonusTrueDamage") });
       },
     });
   },

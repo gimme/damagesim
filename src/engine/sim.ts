@@ -280,7 +280,36 @@ export interface AttackHit {
   ranged?: boolean;
   /** A clone's attack (ComponentSpec.clone): the cast that made the clone, whose copies of the items it has. */
   cloneOf?: number;
+  /** The first of the rounds of one attack (ComponentSpec.onHitOnce: Zeri's Burst Fire), this many,
+   *  whose later ones crit as it does (Sim.roundCrits). */
+  rounds?: number;
 }
+
+/** How an attack fired as several rounds crit, by its first round, for the rest (Sim.roundCrits). */
+interface RoundCrit {
+  crit: boolean;
+  critFactor: number;
+  /** Its crit factor without its guaranteed crits (critFactor with them). */
+  rolledFactor: number;
+  /** What gave them, each with its share of what they add (Sim.creditsOf). */
+  by: CritShare[];
+}
+
+/** A guaranteed crit's source, with its share of what the attack's guaranteed crits add. */
+type CritShare = { id: string; source: string; label: string; share: number };
+
+/** An attack's guaranteed crits as they apply (Sim.resolveForcedCrit): what they scale its full crit
+ *  damage by, its crit factor without them, and what gave them. */
+interface ForcedResolved {
+  scale: number;
+  rolledFactor: number;
+  by: CritShare[];
+}
+
+/** What a guaranteed crit must add to a hit for a line of its own: more than rounding's noise. */
+const CREDIT_MIN = 1e-9;
+/** What guaranteed crits added to a hit (DamageRequest.credited), together. */
+const creditedOf = (req: DamageRequest) => (req.credited ?? []).reduce((s, c) => s + c.amount, 0);
 
 /**
  * What a hit passes on to what it sets off as it lands, the on-hit effects it applies and the procs
@@ -1428,17 +1457,17 @@ export class Sim {
 
   /** A hit as the results show it: what its multipliers recorded as hits of their own add (amps'
    *  `hit`: Shadowflame's Cinderbloom, Yunara's passive amping the crit) after it, under their sources,
-   *  and the hit in two when part of it is what a normal attack would have dealt (see attackPart).
-   *  Effects saw it whole. */
+   *  what guaranteed crits added likewise (see creditedParts), and the hit in two when part of it is
+   *  what a normal attack would have dealt (see attackPart). Effects saw it whole. */
   private recorded(inst: DamageInstance, req: DamageRequest): DamageInstance[] {
     const own = inst.amps.filter((a) => a.hit && a.id && a.kind === "multiplier");
-    if (!own.length) return this.attackPart(inst, req);
+    if (!own.length) return this.creditedParts(inst, req);
     // A part's raw damage is what its multiplier adds on top of those before it; the hit and its
     // parts are mitigated and amplified alike, by the rest of the amps.
     const amps = inst.amps.filter((a) => !own.includes(a));
     const perRaw = inst.raw > 0 ? (inst.final ?? 0) / inst.raw / own.reduce((m, a) => m * (1 + a.value), 1) : 0;
     let hp = (inst.targetHpBefore ?? 0) - inst.raw * perRaw;
-    const out = this.attackPart({ ...inst, amps, ampMult: combineAmps(amps), final: inst.raw * perRaw, targetHpAfter: hp }, req);
+    const out = this.creditedParts({ ...inst, amps, ampMult: combineAmps(amps), final: inst.raw * perRaw, targetHpAfter: hp }, req);
     const { note: _, ...same } = inst;
     let raw = inst.raw;
     for (const a of own) {
@@ -1467,12 +1496,50 @@ export class Sim {
     return out;
   }
 
+  /**
+   * A hit with what guaranteed crits added to it (DamageRequest.credited) after it, as hits of their
+   * own under the items that gave them: of its raw damage, their share of the request's amount. The
+   * rest is the hit, in two where attackPart splits it. All are mitigated and amplified alike.
+   */
+  private creditedParts(inst: DamageInstance, req: DamageRequest): DamageInstance[] {
+    const credits = req.credited ?? [];
+    if (!credits.length || !(req.amount > 0)) return this.attackPart(inst, req, req.amount);
+    const added = creditedOf(req);
+    const final = inst.final ?? 0;
+    const keep = 1 - added / req.amount;
+    let hp = (inst.targetHpBefore ?? 0) - final * keep;
+    const out = this.attackPart({ ...inst, raw: inst.raw * keep, final: final * keep, targetHpAfter: hp }, req, req.amount - added);
+    const { note: _, ...same } = inst;
+    for (const c of credits) {
+      const share = c.amount / req.amount;
+      const flags: DamageFlags = { ...inst.flags, kind: sourceKind(c.id), ability: false, attack: false, onHit: false, proc: true };
+      delete flags.slot;
+      delete flags.empowered;
+      if (flags.kind === "ability") flags.slot = c.id as Slot;
+      out.push({
+        ...same,
+        id: this.nextInstId++,
+        hitId: this.newHitId(),
+        source: c.id,
+        sourceLabel: c.source,
+        label: c.label,
+        raw: inst.raw * share,
+        flags,
+        final: final * share,
+        targetHpBefore: hp,
+        targetHpAfter: (hp -= final * share),
+      });
+    }
+    return out;
+  }
+
   /** A hit in two when part of it is what a normal attack would have dealt (DamageRequest.normalAttack):
-   *  the rest first, then that part as the attack's hit, still spell damage when the hit was (Garen Q). */
-  private attackPart(inst: DamageInstance, req: DamageRequest): DamageInstance[] {
+   *  the rest first, then that part as the attack's hit, still spell damage when the hit was (Garen Q).
+   *  `amount`: what of the request's amount the hit is (less what creditedParts took). */
+  private attackPart(inst: DamageInstance, req: DamageRequest, amount: number): DamageInstance[] {
     const normal = req.normalAttack;
-    if (!normal || !(normal.amount > 0) || !(req.amount > 0)) return [inst];
-    const share = Math.min(1, normal.amount / req.amount);
+    if (!normal || !(normal.amount > 0) || !(amount > 0)) return [inst];
+    const share = Math.min(1, normal.amount / amount);
     const final = inst.final ?? 0;
     const flags: DamageFlags = { ...inst.flags, kind: "attack", attack: true, onHit: false, crit: normal.crit };
     delete flags.slot;
@@ -1750,8 +1817,11 @@ export class Sim {
 
     if (!comp.attack && !comp.onHit && !(amount > 0)) return; // conditional components that evaluate to 0 deal nothing
     if (comp.attack && comp.onHitOnce && ctx.hit > 0) {
-      // A later hit of one attack fired as several (Zeri's Burst Fire rounds): its basic damage only.
-      const c = comp.canCrit !== false ? this.critFactor() : { crit: false, factor: 1 };
+      // A later hit of one attack fired as several (Zeri's Burst Fire rounds): its basic damage only,
+      // critting as the first did (one roll for all rounds, wiki), its guaranteed crits too.
+      const first = this.roundCrits.get(ctx.castId);
+      const c = first ? { crit: first.crit, factor: first.critFactor } : comp.canCrit !== false ? this.critFactor() : { crit: false, factor: 1 };
+      const added = first ? amount * (first.critFactor - first.rolledFactor) : 0;
       this.deal({
         source,
         sourceLabel: ctx.sourceLabel,
@@ -1761,6 +1831,7 @@ export class Sim {
         castId: ctx.castId,
         hitId: ctx.hitId,
         flags: { kind: "ability", slot: ctx.slot, ability: !comp.noProc, crit: c.crit, basic: true },
+        ...(added > CREDIT_MIN && first?.by.length ? { credited: this.creditsOf(first.by, added) } : {}),
       });
       return;
     }
@@ -1776,6 +1847,7 @@ export class Sim {
         sourceLabel: ctx.sourceLabel,
         fromAbility: ctx.slot,
         ...(comp.ranged ? { ranged: true } : {}),
+        ...(comp.onHitOnce ? { rounds: ctx.hits } : {}),
       });
       return;
     }
@@ -1980,31 +2052,82 @@ export class Sim {
    *   its bonus) × 80% (206; Garen's Decisive Strike too, but for a bug: see its kit), Nasus's
    *   Siphoning Strike (AD + its flat damage) × 160% (231),
    *   Jax's Empower AD × 160% + its bonus (234), Ashe's attack 80% of itself (85), and an attack
-   *   with Recurve Bow AD × 160% + 15 (199).
+   *   with Recurve Bow AD × 160% + 15 (199);
+   * - what a guaranteed crit adds to a part, beyond what it would have dealt by the attack's own roll
+   *   (`forced.rolledFactor`, in the step's crit mode), is credited to what gave it, where that has a
+   *   line (ForcedCrit.credit, DamageRequest.credited); where it adds nothing or takes away (Ashe's),
+   *   the part is all the hit's.
    * `later`: its parts that land later (bleeds), which crit with it but aren't its own damage.
+   * `rounds`: how many rounds the attack is (Zeri's Burst Fire's), for what's a share of all its damage.
    */
-  private critAttack(atk: AttackInfo, plain: number, later: DamageRequest[]) {
-    const f = atk.canCrit ? atk.forcedCrit : undefined;
-    const scale = f ? atk.naturalCrit * f.naturalModifier + (1 - atk.naturalCrit) * f.modifier : 1;
+  private critAttack(atk: AttackInfo, plain: number, later: DamageRequest[], forced: ForcedResolved | undefined, rounds = 1) {
+    const scale = forced?.scale ?? 1;
     const rolled = (m: number) => (!atk.canCrit || atk.naturalCrit === 0 ? 1 : atk.naturalCrit === 1 ? m : 1 + this.stats.critChance * (m - 1));
     const replaced = atk.replaceBase ? (atk.replacedBy ?? []) : [];
     const critting = replaced.filter((x) => x.critMultiplier !== undefined);
     const total = replaced.reduce((s, x) => s + x.amount, 0);
     // The attack's part of what replaces it, where none of it crits on its own.
     const own = critting.length ? 0 : Math.min(plain, total);
+    /** What the parts a guaranteed crit changes would have dealt by the attack's own roll. */
+    const byRoll = new Map<DamageRequest, number>();
     for (const x of [...atk.extra, ...later]) {
       const m = x.critMultiplier;
       if (m !== undefined) {
         const onHit = !!x.flags?.onHit && !x.flags.empowered;
-        x.amount *= !atk.canCrit ? 1 : onHit ? rolled(m) : m === atk.critMultiplier ? atk.critFactor : f ? m * scale : rolled(m);
+        if (forced && !onHit) byRoll.set(x, x.amount * (m === atk.critMultiplier ? forced.rolledFactor : rolled(m)));
+        x.amount *= !atk.canCrit ? 1 : onHit ? rolled(m) : m === atk.critMultiplier ? atk.critFactor : forced ? m * scale : rolled(m);
         x.flags = { ...x.flags, crit: atk.canCrit && (onHit ? atk.naturalCrit === 1 : atk.crit) };
         delete x.critMultiplier;
-      } else if (scale !== 1 && replaced.includes(x)) x.amount *= scale;
+      } else if (scale !== 1 && replaced.includes(x)) {
+        byRoll.set(x, x.amount);
+        x.amount *= scale;
+      }
+      if (x.ofNaturalCrit !== undefined) {
+        x.amount = atk.naturalCrit * x.ofNaturalCrit * plain * rounds * atk.critMultiplier;
+        delete x.ofNaturalCrit;
+      }
     }
-    if (own > 0 && atk.critFactor !== scale) replaced[0].amount += own * (atk.critFactor - scale);
+    if (own > 0) {
+      if (forced) byRoll.set(replaced[0], (byRoll.get(replaced[0]) ?? replaced[0].amount) + own * (forced.rolledFactor - 1));
+      if (atk.critFactor !== scale) replaced[0].amount += own * (atk.critFactor - scale);
+    }
+    if (forced?.by.length)
+      for (const [x, r] of byRoll) {
+        const added = x.amount - r;
+        if (added > CREDIT_MIN) x.credited = this.creditsOf(forced.by, added);
+      }
     // The attack is recorded as the parts that crit with it first (Zaahen Q's AD halves), then in order.
     if (atk.replacedBy && critting.length) atk.replacedBy = [...critting, ...atk.replacedBy.filter((x) => !critting.includes(x))];
   }
+
+  /**
+   * An attack's guaranteed crits (AttackInfo.forcedCrit), once its preAttack effects have given them:
+   * its crit factor with them, and what it was without; none where it can't crit. Of what they add,
+   * each source's share is what it would add alone, of what they would add alone together; those
+   * with a line (ForcedCrit.credit) are `by`.
+   */
+  private resolveForcedCrit(atk: AttackInfo): ForcedResolved | undefined {
+    const all = atk.forcedCrit;
+    if (!atk.canCrit || !all?.length) return undefined;
+    const p = atk.naturalCrit;
+    const scaleOf = (f: { modifier: number; naturalModifier: number }) => p * f.naturalModifier + (1 - p) * f.modifier;
+    const scale = scaleOf({ modifier: Math.max(...all.map((f) => f.modifier)), naturalModifier: Math.max(...all.map((f) => f.naturalModifier)) });
+    const rolledFactor = atk.critFactor;
+    const alone = all.map((f) => Math.max(0, atk.critMultiplier * scaleOf(f) - rolledFactor));
+    const sum = alone.reduce((s, x) => s + x, 0);
+    const by = all.flatMap((f, i) => (f.credit && (sum > 0 ? alone[i] > 0 : true) ? [{ ...f.credit, share: sum > 0 ? alone[i] / sum : 1 / all.length }] : []));
+    atk.critFactor = atk.critMultiplier * scale;
+    atk.crit = true;
+    return { scale, rolledFactor, by };
+  }
+
+  /** What guaranteed crits added to a hit (`added`), as DamageRequest.credited: each source its share. */
+  private creditsOf(by: CritShare[], added: number): NonNullable<DamageRequest["credited"]> {
+    return by.map((b) => ({ id: b.id, source: b.source, label: b.label, amount: added * b.share }));
+  }
+
+  /** How the rounds of an attack fired as several crit, by its cast, as its first did (AttackHit.rounds). */
+  private roundCrits = new Map<number, RoundCrit>();
 
   /** What the items' effects are created with (the level, the options). */
   private setup!: SetupCtx;
@@ -2099,6 +2222,7 @@ export class Sim {
       extra: [],
       baseMult: 1,
       ...(o.fromAbility ? { fromAbility: o.fromAbility } : {}),
+      ...(o.onHitOnly ? { onHitOnly: true } : {}),
       onAttack: o.fromAbility ? !!o.comp?.onAttack : !abilityAttack,
       ...(o.comp?.areaOnHit ? { areaOnHit: true } : {}),
       ...(o.launched !== undefined ? { launched: o.launched } : {}),
@@ -2218,12 +2342,9 @@ export class Sim {
     }
 
     for (const e of effects) e.preAttack?.(sim, atk);
-    if (atk.forcedCrit && atk.canCrit) {
-      // Guaranteed crits (Sundered Sky, Fiendhunter Bolts): the natural roll picks the modifier.
-      const f = atk.forcedCrit;
-      atk.critFactor = atk.critMultiplier * (atk.naturalCrit * f.naturalModifier + (1 - atk.naturalCrit) * f.modifier);
-      atk.crit = true;
-    }
+    // Guaranteed crits (Sundered Sky, Fiendhunter Bolts): the natural roll picks the modifier.
+    const rolledCrit = atk.crit;
+    const forced = this.resolveForcedCrit(atk);
     for (const e of effects) e.onAttack?.(sim, atk);
     const repeats = Math.max(0, Math.round(atk.repeatOnHit ?? 0));
     for (let i = 0; i < repeats; i++) {
@@ -2240,16 +2361,24 @@ export class Sim {
     }
 
     const plain = (o.amount ?? st.ad * (kitAtk?.damageMult !== undefined ? this.evalExpr(kitAtk.damageMult, { slot: "P", count }) : 1)) * atk.baseMult;
-    this.critAttack(atk, o.onHitOnly ? 0 : plain, later);
+    this.critAttack(atk, o.onHitOnly ? 0 : plain, later, forced, o.rounds);
     const base = plain * atk.critFactor;
-    const label = o.label ?? (atk.crit ? "Attack (crit)" : expected && st.critChance > 0 && st.critChance < 1 && atk.canCrit ? "Attack (avg. crit)" : "Attack");
+    // What guaranteed crits add to the attack's own damage, theirs (DamageRequest.credited); where
+    // they do, the attack is shown as its own roll would have had it (Attack (avg. crit)).
+    const added = forced?.by.length && !o.onHitOnly && !atk.replaceBase ? plain * (atk.critFactor - forced.rolledFactor) : 0;
+    const credited = added > CREDIT_MIN || (!!forced && !!atk.replacedBy?.some((x) => x.credited?.length));
+    const shownCrit = credited ? rolledCrit : atk.crit;
+    const label =
+      o.label ?? (shownCrit ? "Attack (crit)" : expected && st.critChance > 0 && st.critChance < 1 && atk.canCrit ? "Attack (avg. crit)" : "Attack");
+    if (o.rounds !== undefined)
+      this.roundCrits.set(o.castId, { crit: atk.crit, critFactor: atk.critFactor, rolledFactor: forced?.rolledFactor ?? atk.critFactor, by: forced?.by ?? [] });
     if (!o.onHitOnly && atk.replaceBase && atk.replacedBy?.length) {
       // What replaced the attack is recorded as the attack for what it would have dealt (crediting
       // the ability only with the extra), taken from its first hits (those that crit first, see
-      // critAttack): one attack, one Attack.
-      let left = base;
+      // critAttack): one attack, one Attack. Of what guaranteed crits add, none: that's theirs.
+      let left = credited && forced ? plain * forced.rolledFactor : base;
       for (const x of atk.replacedBy) {
-        const amount = Math.min(left, Math.max(0, x.amount));
+        const amount = Math.min(left, Math.max(0, x.amount - creditedOf(x)));
         left -= amount;
         if (amount > 0) x.normalAttack = { amount, source: o.fromAbility ?? "AA", sourceLabel: o.sourceLabel ?? "Basic attack", label, crit: atk.crit };
       }
@@ -2260,7 +2389,10 @@ export class Sim {
     const dealExtra = (x: DamageRequest) => {
       // A clone deals its share of all its items' damage.
       const shared = clone ? x.flags?.kind === "item" : x.flags?.onHit && x.flags.kind !== "ability" && !x.flags.fullOnHit;
-      const scaled = eff !== 1 && shared ? { ...x, amount: x.amount * eff } : x;
+      const scaled =
+        eff !== 1 && shared
+          ? { ...x, amount: x.amount * eff, ...(x.credited ? { credited: x.credited.map((c) => ({ ...c, amount: c.amount * eff })) } : {}) }
+          : x;
       this.apply({ ...scaled, castId: x.castId ?? o.castId, hitId: x.hitId ?? hitId });
     };
     const attack = () => {
@@ -2289,6 +2421,7 @@ export class Sim {
                 crit: atk.crit,
                 ...(o.fromAbility ? { basic: true } : {}),
               },
+        ...(forced && added > CREDIT_MIN ? { credited: this.creditsOf(forced.by, added) } : {}),
       });
     };
     const onHits = () => {

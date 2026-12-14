@@ -456,8 +456,10 @@ Stats plus permanent Ghosting. No damage passive.
   - **Guaranteed crits:** these (Sundered Sky, Fiora) don't count as natural crits.
   - **Ultimate cast:** shared with Experimental Hexplate and Zeke's Convergence (wiki: Template:Ultimate cast item info). On Udyr, who has no ultimate, an Awakened cast of any stance triggers them; casting his R does not. Yunara's Arc of Ruin and Untouchable Shadow do not either.
   - **Attacks that cannot crit:** they don't use up a charge.
+  - **Zeri's Burst Fire:** "treated as a basic attack" and it "rolls critical strike for all rounds" (wiki), so one charge crits every round of a cast, and in game it gets the crit. The simulator deals the natural-crit true damage once per cast, as 15% of all its rounds.
   - **Turrets:** attacking turrets removes the charges.
 - **Activation timing:** for some ultimates the trigger is delayed; see the wiki "Ultimate cast item info" table.
+- **In the results:** what the forced crit adds to the attack, beyond what the attack's own crit roll would have dealt in the step's crit mode, is its own line, *Opening Barrage (crit)*. Under expected crits that is the attack × (1 − crit chance) × (0.8 × crit damage − 1); with `AA!` it is nothing (the attack would have crit anyway), with `AA?` the attack × (0.8 × crit damage − 1). The attack's line keeps what its roll would have dealt. Where the crit takes damage away (Ashe, whose crits deal no more), there is no line.
 
 #### Hexoptics C44 (2523), H/M
 - **Magnification:** basic damage × (1 + `MaxDamageAmp` 0.10 × min(edge-to-edge distance / `MaxRange` 500, 1)), which is 1% per 50 units.
@@ -584,7 +586,8 @@ Not in items.txt. The wiki records it as **removed in V26.09**.
 #### Sundered Sky (6610), H/M
 - **Lightshield Strike:** your next **basic attack** on a champion (per-target `Cooldown` 10 s) is a guaranteed crit at `CritModifier` 0.8 × crit damage (160% base, 184% with IE).
 - **Heal:** 0.9 × base AD (ranged ×0.5) + `MissingHealthHeal` 4% missing HP. Overheal becomes bonus HP for 8 s, stacking up to 5 times.
-- **Crit status:** it counts as a crit for everything. On-hit abilities don't get it.
+- **Crit status:** it counts as a crit for everything. On-hit abilities don't get it; Zeri's Burst Fire, "treated as a basic attack", does (all its rounds, as for Fiendhunter Bolts).
+- **In the results:** what the crit adds is its own line, *Lightshield Strike (crit)*, by the rule Fiendhunter Bolts' line follows. Where the 80% takes damage away from part of an attack (Nasus Q's stacks, Ashe's attack), that part keeps the lower number and the line counts only what's added elsewhere; Item value counts the loss as lost damage.
 - **Natural crits:** what happens if the attack would have crit naturally anyway is not documented (L). Assume 0.8× always applies.
 
 #### Spear of Shojin (3161), M

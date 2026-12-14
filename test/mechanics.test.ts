@@ -1391,22 +1391,111 @@ test("Crits on empowered attacks: the attack's part crits (Trundle Q, Renekton W
     assert.ok(near(added, sim(champion).stats.ad * (sim(champion).stats.critDamage - 1)), `${champion}: ${added}`);
   }
   // Nasus Q's flat damage crits with the attack, not the stacks (the data's CritDamage); Sundered
-  // Sky's 80% scales them too. The Siphoning Strike line keeps its share.
+  // Sky's 80% scales them too. What its crit adds is its line: the Siphoning Strike line keeps its
+  // share as it would have been (no crit chance), the stacks their 80%, which it takes away.
   const nasus = sim("Nasus", ["Sundered Sky"]);
   const flat = nasus.evalExpr("Q.dv.BonusDamage", { slot: "Q" });
   const q = run("Nasus", ["Sundered Sky"], "Q AA");
+  const line = (label: string) => q.events.find((e) => e.label === label)!.final!;
   assert.ok(near(q.totalDamage, ((flat + nasus.stats.ad) * nasus.stats.critDamage + 150) * 0.8), `${q.totalDamage}`);
-  assert.ok(near(q.events.find((e) => e.label === "Siphoning Strike")!.final!, flat * nasus.stats.critDamage * 0.8));
+  assert.ok(near(line("Siphoning Strike"), flat));
+  assert.ok(near(line("Lightshield Strike (crit)"), (flat + nasus.stats.ad) * (nasus.stats.critDamage * 0.8 - 1)));
+  assert.ok(near(line("Siphoning Strike (stacks)"), 150 * 0.8));
   // Pick a Card can't crit: Sundered Sky crits the attack after it.
-  const tf = run("TwistedFate", ["Sundered Sky"], "W AA AA").events.filter((e) => e.source === "AA");
+  const tf = run("TwistedFate", ["Sundered Sky"], "W AA AA").events.filter((e) => e.source === "AA" || e.source === "item:6610");
   assert.deepEqual(
-    tf.map((e) => e.label),
-    ["Attack", "Attack (crit)"],
+    tf.map((e) => [e.label, e.castId === tf[1].castId]),
+    [
+      ["Attack", false],
+      ["Attack", true],
+      ["Lightshield Strike (crit)", true],
+    ],
   );
   // Yone's magic half crits with Sundered Sky as the physical half does.
   const yone = run("Yone", ["Sundered Sky"], "AA wait{10s} AA").events.filter((e) => e.time > 5);
-  assert.equal(yone.length, 2);
-  assert.ok(near(yone[0].raw, yone[1].raw) && yone[1].flags.crit, `${yone.map((e) => `${e.label} ${e.raw}`)}`);
+  assert.deepEqual(
+    yone.map((e) => [e.label, e.type]),
+    [
+      ["Attack", "physical"],
+      ["Lightshield Strike (crit)", "physical"],
+      ["Azakana sword (magic half)", "magic"],
+      ["Lightshield Strike (crit)", "magic"],
+    ],
+  );
+  assert.ok(near(yone[0].raw, yone[2].raw) && near(yone[1].raw, yone[3].raw) && yone[2].flags.crit, `${yone.map((e) => `${e.label} ${e.raw}`)}`);
+});
+
+test("A guaranteed crit's line: what it adds beyond the attack's own roll, in the step's crit mode", () => {
+  // Jinx with Fiendhunter Bolts (25% crit chance, 200% crit damage) and nothing else, the attack after R.
+  const run = (attack: string) => simulate(data, { champion: "Jinx", level: 13, items: ["Fiendhunter Bolts"], combo: `R ${attack}`, target: dummy });
+  const sim = new Sim(data, { champion: "Jinx", level: 13, items: ["Fiendhunter Bolts"], combo: [] });
+  const { ad, critChance: p, critDamage: m } = sim.stats;
+  // The data's 80% is a float (0.800000012).
+  const close = (a: number, b: number) => assert.ok(near(a, b), `${a} is not ${b}`);
+  const lines = (attack: string) =>
+    Object.fromEntries(
+      run(attack)
+        .events.filter((e) => e.source !== "R")
+        .map((e) => [e.label, e.raw]),
+    );
+  // Expected crits: the attack as its roll has it (its average), the item what the 80% crit adds to
+  // that, and 15% true damage on the crit it would have rolled.
+  const avg = lines("AA");
+  assert.deepEqual(Object.keys(avg), ["Attack (avg. crit)", "Opening Barrage (crit)", "Opening Barrage"]);
+  close(avg["Attack (avg. crit)"], ad * (1 + p * (m - 1)));
+  close(avg["Opening Barrage (crit)"], ad * (m * (p + (1 - p) * 0.8) - (1 + p * (m - 1))));
+  close(avg["Opening Barrage"], p * 0.15 * ad * m);
+  // A crit (AA!): the attack would have crit, so the crit adds nothing: only the true damage.
+  const crit = lines("AA!");
+  assert.deepEqual(Object.keys(crit), ["Attack (crit)", "Opening Barrage"]);
+  close(crit["Attack (crit)"], ad * m);
+  close(crit["Opening Barrage"], 0.15 * ad * m);
+  // No crit (AA?): all of the 80% crit is the item's.
+  const none = lines("AA?");
+  assert.deepEqual(Object.keys(none), ["Attack", "Opening Barrage (crit)"]);
+  close(none["Attack"], ad);
+  close(none["Opening Barrage (crit)"], ad * (0.8 * m - 1));
+  // Ashe's crits deal no more (multiplier 1): Sundered Sky's takes away, so it has no line.
+  const ashe = simulate(data, { champion: "Ashe", level: 11, items: ["Sundered Sky"], combo: "AA", target: dummy }).events;
+  assert.deepEqual(
+    ashe.map((e) => e.label),
+    ["Attack (crit)"],
+  );
+});
+
+test("Zeri's Burst Fire is an attack for Fiendhunter Bolts: all of its rounds crit, one charge a cast", () => {
+  const run = (combo: string) => simulate(data, { champion: "Zeri", level: 13, items: ["Fiendhunter Bolts"], combo, target: dummy });
+  const sim = new Sim(data, { champion: "Zeri", level: 13, items: ["Fiendhunter Bolts"], combo: [] });
+  const { critChance: p, critDamage: m } = sim.stats;
+  const close = (a: number, b: number) => assert.ok(near(a, b), `${a} is not ${b}`);
+  const r = run("R Q Q Q Q");
+  const casts = [...new Set(r.events.filter((e) => e.source === "Q").map((e) => e.castId))];
+  assert.equal(casts.length, 4);
+  const of = (castId: number, label: string) => r.events.filter((e) => e.castId === castId && e.label === label);
+  // Overcharged: 3 rounds a cast. The first three casts crit, every round, and deal the true damage
+  // once, of all of their rounds; the fourth has no charge left.
+  for (const [i, castId] of casts.entries()) {
+    const rounds = of(castId, "Burst Fire");
+    assert.equal(rounds.length, 3);
+    const crits = of(castId, "Opening Barrage (crit)");
+    assert.equal(crits.length, i < 3 ? 3 : 0, `cast ${i + 1}`);
+    if (i === 3) continue;
+    const base = rounds[0].raw / (1 + p * (m - 1));
+    for (const [k, round] of rounds.entries()) {
+      close(round.raw, rounds[0].raw);
+      close(crits[k].raw, base * (m * (p + (1 - p) * 0.8) - (1 + p * (m - 1))));
+    }
+    const barrage = of(castId, "Opening Barrage");
+    assert.equal(barrage.length, 1);
+    close(barrage[0].raw, p * 0.15 * base * 3 * m);
+  }
+  // Q?: all of the 80% crit is the item's, on each round.
+  const never = run("R Q?").events.filter((e) => e.source === "Q" || e.source === "item:2512");
+  assert.deepEqual(
+    never.map((e) => e.label),
+    ["Burst Fire", "Opening Barrage (crit)", "Burst Fire", "Opening Barrage (crit)", "Burst Fire", "Opening Barrage (crit)"],
+  );
+  close(never[1].raw, never[0].raw * (0.8 * m - 1));
 });
 
 test("Hexoptics C44 amplifies Kraken Slayer's basic damage", () => {

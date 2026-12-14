@@ -81,9 +81,9 @@ const kit: ChampionKit = {
         flags: { kind: "ability", slot: "P", ability: false, onHit: true, basic: true, empowered: true },
       });
       // Deceive's attack from behind crits for Q.calc.QCritDamageMod, or full crit damage if a crit
-      // was rolled (wiki).
+      // was rolled (wiki). Its attack is Deceive's: what the crit adds stays in its hits.
       if (atk.extra.some((x) => x.source === "Q" && x.label === "Deceive"))
-        forceCrit(atk, sim.evalExpr("Q.calc.QCritDamageMod", { slot: "Q" }) / atk.critMultiplier, 1);
+        forceCrit(atk, { modifier: sim.evalExpr("Q.calc.QCritDamageMod", { slot: "Q" }) / atk.critMultiplier, naturalModifier: 1 });
     },
     onCast(sim, cast) {
       // A clone made is on the target for the step's seconds: R:death after it is its death as they end.

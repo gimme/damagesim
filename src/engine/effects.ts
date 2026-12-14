@@ -138,6 +138,18 @@ export interface DamageRequest {
    */
   normalAttack?: { amount: number; source: string; sourceLabel: string; label: string; crit: boolean };
   /**
+   * Of `amount`, what guaranteed crits added (AttackInfo.forcedCrit): beyond what the hit would have
+   * dealt by its own crit roll, in the step's crit mode. Recorded after the hit as hits of their own,
+   * under what gave them, so named; the hit is the rest.
+   */
+  credited?: { id: string; source: string; label: string; amount: number }[];
+  /**
+   * A share of the attack's own damage as a full crit, times its natural crit chance (Fiendhunter
+   * Bolts' true damage on attacks that would have crit anyway): its amount is set once that's known
+   * (Sim.critAttack), of all of the attack's rounds (Zeri's Burst Fire).
+   */
+  ofNaturalCrit?: number;
+  /**
    * Part of an attack that crits with it (canCrit components, Yone's magic half): `amount` is before
    * the crit, which multiplies it by this much on a full crit once the attack's crit is known,
    * guaranteed crits too (Sim.critAttack).
@@ -163,18 +175,23 @@ export interface AttackInfo {
   /** Damage multiplier of a full crit for this attack (champion crit modifiers included). */
   critMultiplier: number;
   /**
-   * Guaranteed crit from an item: `modifier` × full crit damage, or `naturalModifier` × full crit
-   * damage when the attack would have crit anyway. Several sources keep the highest of each. The
-   * modifier scales all of the attack's own damage, with what replaces it (replaceBase) the bonus
-   * that doesn't crit too, but not other empowered bonuses or on-hit effects (Sim.critAttack).
+   * Guaranteed crits, one per item or ability that gives one (forceCrit): of their `modifier` × full
+   * crit damage, or `naturalModifier` × full crit damage when the attack would have crit anyway, the
+   * highest of each. The modifier scales all of the attack's own damage, with what replaces it
+   * (replaceBase) the bonus that doesn't crit too, but not other empowered bonuses or on-hit effects
+   * (Sim.critAttack).
    */
-  forcedCrit?: { modifier: number; naturalModifier: number };
+  forcedCrit?: ForcedCrit[];
   /** Extra damage requests added by on-hit effects. */
   extra: DamageRequest[];
   /** Multiplier applied to the attack's base damage (e.g. Kraken, Guinsoo?). */
   baseMult: number;
-  /** Whether this hit came from an ability that applies on-hit (not a real attack). */
+  /** The ability whose hit it is: one that is an attack (`attack` components: Zeri's Burst Fire), or
+   *  one that only applies on-hit effects (onHitOnly). */
   fromAbility?: Slot;
+  /** An ability's hit that only applies on-hit effects, not an attack (Ezreal's Q). What goes by basic
+   *  attacks (Sundered Sky's and Fiendhunter Bolts' crits) takes an ability's hit that is one. */
+  onHitOnly?: boolean;
   /**
    * Triggers on-attack effects (stacking: Guinsoo's, Navori, Lethal Tempo…): basic
    * attacks, and abilities on the wiki's on-attack list. On-hit effects apply to every hit.
@@ -225,10 +242,21 @@ export function addOnHitRepeat(atk: AttackInfo, n = 1) {
   atk.repeatOnHit = (atk.repeatOnHit ?? 0) + n;
 }
 
+/** A guaranteed crit an item or ability gives an attack (AttackInfo.forcedCrit). */
+export interface ForcedCrit {
+  modifier: number;
+  naturalModifier: number;
+  /**
+   * The line that shows what it adds to the attack's damage (DamageRequest.credited): what gives it,
+   * as damage names its source ('item:2512') and by name, and the line's label ("Opening Barrage
+   * (crit)"). Without one, what it adds stays in the attack's hits (Deceive's crit, whose attack it is).
+   */
+  credit?: { id: string; source: string; label: string };
+}
+
 /** Guarantee a crit (see AttackInfo.forcedCrit). */
-export function forceCrit(atk: AttackInfo, modifier: number, naturalModifier = modifier) {
-  const f = atk.forcedCrit;
-  atk.forcedCrit = { modifier: Math.max(f?.modifier ?? 0, modifier), naturalModifier: Math.max(f?.naturalModifier ?? 0, naturalModifier) };
+export function forceCrit(atk: AttackInfo, crit: ForcedCrit) {
+  (atk.forcedCrit ??= []).push(crit);
 }
 
 export interface CastInfo {

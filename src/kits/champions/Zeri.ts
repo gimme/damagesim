@@ -69,7 +69,8 @@ const kit: ChampionKit = {
       if (atk.phantom || !(q || (!atk.fromAbility && atk.replaceBase)) || sim.rankOf("E") <= 0) return;
       const per = sim.evalExpr("E.dv.CDReductionPerHit", { slot: "E" });
       const crit = sim.evalExpr("E.dv.CritCDReductionPerHit", { slot: "E" });
-      reduceCooldown(sim, "E", q ? per + (crit - per) * atk.naturalCrit : per);
+      // A guaranteed crit (Fiendhunter Bolts, Sundered Sky) is one.
+      reduceCooldown(sim, "E", q ? per + (crit - per) * (atk.crit ? 1 : atk.naturalCrit) : per);
     },
     afterDamage(sim, inst) {
       // Uncharged attack execute.
