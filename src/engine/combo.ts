@@ -208,18 +208,12 @@ const critSuffix = (crit?: boolean) => (crit === true ? "!" : crit === false ? "
  * durations, counts, hit counts and crit marks are dropped, its attacks' variants and numbers too.
  */
 export function fitCombo(steps: ComboStep[], kit: ChampionKit): ComboStep[] {
-  // A crit mark stays where the step can still crit.
-  const critFit = (step: MarkableStep): ComboStep => {
-    if (rollsCrits(step, kit)) return step;
-    const { crit: _, ...rest } = step;
-    return rest;
-  };
   return steps.map((step) => {
     if (step.type === "attack") {
-      if (step.variant === undefined && step.number === undefined) return critFit(step);
+      if (step.variant === undefined && step.number === undefined) return fitCrit(step, kit);
       const { variant: key, number, ...rest } = step;
       const variant = key ? findAttackVariant(kit, key)?.[0] : undefined;
-      return critFit({ ...rest, ...(variant ? { variant } : {}), ...(number !== undefined && kit.attack?.variableCount ? { number } : {}) });
+      return fitCrit({ ...rest, ...(variant ? { variant } : {}), ...(number !== undefined && kit.attack?.variableCount ? { number } : {}) }, kit);
     }
     if (step.type !== "ability") return step;
     const spec = kit.abilities[step.slot];
@@ -227,14 +221,17 @@ export function fitCombo(steps: ComboStep[], kit: ChampionKit): ComboStep[] {
     const [variant, vspec] = (key && findVariant(spec, key)) || [];
     const comps = vspec?.components ?? spec?.components ?? [];
     const keptHits = Object.entries(hits ?? {}).filter(([id]) => comps.some((c) => c.id === id));
-    return critFit({
-      ...rest,
-      ...(variant ? { variant } : {}),
-      ...(duration !== undefined && ((vspec?.variableDuration ?? spec?.variableDuration) || spec?.charge) ? { duration } : {}),
-      ...(count !== undefined && spec?.variableCount ? { count } : {}),
-      ...(distance !== undefined && spec?.variableDistance ? { distance } : {}),
-      ...(keptHits.length ? { hits: Object.fromEntries(keptHits) } : {}),
-    });
+    return fitCrit(
+      {
+        ...rest,
+        ...(variant ? { variant } : {}),
+        ...(duration !== undefined && ((vspec?.variableDuration ?? spec?.variableDuration) || spec?.charge) ? { duration } : {}),
+        ...(count !== undefined && spec?.variableCount ? { count } : {}),
+        ...(distance !== undefined && spec?.variableDistance ? { distance } : {}),
+        ...(keptHits.length ? { hits: Object.fromEntries(keptHits) } : {}),
+      },
+      kit,
+    );
   });
 }
 
@@ -288,9 +285,16 @@ export function rollsCrits(step: ComboStep, kit: ChampionKit): boolean {
   return !!spec?.followUpCrits || (variant?.components ?? spec?.components ?? []).some((c) => c.canCrit || (c.attack && c.canCrit !== false));
 }
 
-/** A step with the crit mark for `mode` (none for expected), if it rolls crits. */
+/** The step without its crit mark where it rolls no crits (Miss Fortune's Q!, where her Q:bounce! can crit); else the step itself. */
+export function fitCrit(step: ComboStep, kit: ChampionKit): ComboStep {
+  if ((step.type !== "attack" && step.type !== "ability") || step.crit === undefined || rollsCrits(step, kit)) return step;
+  const { crit: _, ...rest } = step;
+  return rest;
+}
+
+/** A step with the crit mark for `mode`: none for expected, or where it rolls no crits. */
 export function markCrit(step: ComboStep, kit: ChampionKit, mode: CritMode): ComboStep {
-  if (!rollsCrits(step, kit)) return step;
+  if (!rollsCrits(step, kit)) return fitCrit(step, kit);
   const { crit: _, ...rest } = step as MarkableStep;
   const crit = CRIT_MARK[mode];
   return crit === undefined ? rest : { ...rest, crit };

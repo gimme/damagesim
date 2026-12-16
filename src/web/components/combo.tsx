@@ -9,6 +9,7 @@ import type { Set, UIState } from "../state.ts";
 import type { CastSetting, Sim, SimResult } from "../../engine/sim.ts";
 import {
   critMarking,
+  fitCrit,
   formatCombo,
   hasPassiveStep,
   markCrit,
@@ -299,7 +300,7 @@ export function ComboBuilder({
   // marked, none pressed when they differ; with no such step there are no buttons. New steps follow.
   const crits = critMarking(steps, kit);
   const setCrits = (mode: CritMode) => commit(steps.map((st) => markCrit(st, kit, mode)));
-  const follow = (st: ComboStep) => (crits === "mixed" || crits === null ? st : markCrit(st, kit, crits));
+  const follow = (st: ComboStep) => (crits === "mixed" || crits === null ? fitCrit(st, kit) : markCrit(st, kit, crits));
   const add = (st: ComboStep) => commit([...steps, follow(st)]);
   // An item step's item; none when it isn't found.
   const stepItem = (st: ComboStep) => {
@@ -325,6 +326,9 @@ export function ComboBuilder({
         : st.type === "wait"
           ? "wait"
           : label(st);
+  // A step's label as its variant `key`, without the variant: crit marked as picking it would be.
+  const variantLabel = (st: AbilityStep | AttackStep, key?: string) =>
+    chipLabel({ ...(follow({ ...st, variant: key }) as AbilityStep | AttackStep), variant: undefined });
   // A step's icon, as its damage shows it in the results; none for a wait or an item not found.
   const icon = (source: string, name: string, size: "xs" | "sm", castPath?: string) => (
     <Icon src={sourceMark(source, name, state.champion, castPath).icon} label={name} size={size} />
@@ -514,10 +518,7 @@ export function ComboBuilder({
                   <VariantMenu
                     label={`${st.type === "ability" ? st.slot : "AA"} variant`}
                     value={st.variant ?? ""}
-                    options={[
-                      { value: "", label: chipLabel({ ...st, variant: undefined }) },
-                      ...variants.map(([k, v]) => ({ value: k, label: `${chipLabel({ ...st, variant: undefined })}: ${v.label}` })),
-                    ]}
+                    options={[{ value: "", label: variantLabel(st) }, ...variants.map(([k, v]) => ({ value: k, label: `${variantLabel(st, k)}: ${v.label}` }))]}
                     onPick={(v) => replace(follow({ ...st, variant: v || undefined }))}
                   />
                 ) : (

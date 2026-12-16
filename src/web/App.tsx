@@ -3,7 +3,7 @@ import { DATA } from "./data.ts";
 import { DEMO_STATE, decodePage, encodePage, encodeState, pageTitle, pickChampion, scenarioKey, toScenario, type UIState } from "./state.ts";
 import { single, type Page } from "./tabs.ts";
 import { simulate, Sim, type SimResult } from "../engine/sim.ts";
-import { clampCombo, formatCombo, parseCombo } from "../engine/combo.ts";
+import { clampCombo, fitCrit, formatCombo, parseCombo } from "../engine/combo.ts";
 import { AttackerPanel } from "./components/attacker.tsx";
 import { ItemsPanel } from "./components/items.tsx";
 import { RunesPanel } from "./components/runes.tsx";
@@ -47,11 +47,14 @@ function atAddress(): { state: UIState; page: Page } | null {
   return at === "" ? { state: DEMO_STATE, page: single(DEMO_STATE) } : decodePage(DATA, at);
 }
 
-/** The combo with its numbers within what `sim`'s build allows (see clampCombo); unchanged, as typed, when they are. */
+/**
+ * The combo with its numbers within what `sim`'s build allows (see clampCombo), and crit marks only
+ * on steps that can crit (see fitCrit); unchanged, as typed, when it's so already.
+ */
 function clampShorthand(combo: string, sim: Sim): string {
   try {
     const steps = parseCombo(combo);
-    const clamped = clampCombo(steps, (st) => sim.stepSetting(st));
+    const clamped = clampCombo(steps, (st) => sim.stepSetting(st)).map((st) => fitCrit(st, sim.kit));
     return clamped.some((st, i) => st !== steps[i]) ? formatCombo(clamped) : combo;
   } catch {
     return combo;
@@ -175,7 +178,8 @@ function Main({ initial, theme }: { initial: { state: UIState; page: Page }; the
     }
   }, [scenario]);
   // A number set in the combo that the build no longer allows (5 shots after Xerath's R rank drops)
-  // becomes what is simulated. A combo typed since with the same steps is left as typed.
+  // becomes what is simulated, and a crit mark on a step that can't crit goes. A combo typed since
+  // with the same steps is left as typed.
   useEffect(() => {
     if (combo !== scenario.combo) setState((s) => ({ ...s, combo }));
   }, [combo, scenario.combo]);

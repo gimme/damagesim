@@ -11,7 +11,7 @@ import { effectiveResist, resistMultiplier } from "../src/engine/damage.ts";
 import { computeStats, emptyMods, levelStats } from "../src/engine/stats.ts";
 import { statProgression, evalPart } from "../src/engine/calc.ts";
 import { compile } from "../src/engine/expr.ts";
-import { clampCombo, critMarking, fitCombo, formatCombo, markCrit, parseCombo, rollsCrits } from "../src/engine/combo.ts";
+import { clampCombo, critMarking, fitCombo, fitCrit, formatCombo, markCrit, parseCombo, rollsCrits } from "../src/engine/combo.ts";
 import { getKit } from "../src/kits/index.ts";
 import { combineAmps } from "../src/engine/sim.ts";
 import {
@@ -241,6 +241,17 @@ test("crit marks: the steps that roll crits, marked all at once", () => {
   assert.equal(formatCombo(marked.map((s) => markCrit(s, yasuo, "expected"))), "Q E AA R Q:tornado");
   assert.equal(critMarking(parseCombo("Q! AA?"), yasuo), "mixed");
   assert.equal(critMarking(parseCombo("E R"), yasuo), null);
+  // A step that can't crit has no mark, and loses one it had: Miss Fortune's Q crits only as its bounce.
+  const mf = getKit(data.champions.MissFortune);
+  const marks = parseCombo("Q! Q:bounce! Q:bounceKill? AA?");
+  assert.equal(formatCombo(marks.map((s) => fitCrit(s, mf))), "Q Q:bounce! Q:bounceKill AA?");
+  assert.equal(formatCombo(marks.map((s) => markCrit(s, mf, "always"))), "Q Q:bounce! Q:bounceKill AA!");
+  assert.equal(formatCombo(marks.map((s) => markCrit(s, mf, "expected"))), "Q Q:bounce Q:bounceKill AA");
+  const plain = parseCombo("Q AA!");
+  assert.ok(
+    plain.every((s) => fitCrit(s, mf) === s),
+    "unchanged steps stay the same objects",
+  );
 });
 
 test("default skill ranks: R at 6/11/16, one point in each basic, then max order", () => {

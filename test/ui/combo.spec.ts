@@ -276,6 +276,70 @@ test("the crit buttons only with a step that can crit: none with Q W, back with 
   );
 });
 
+test("a crit mark only on a step that can crit: Miss Fortune's Q has none, its bounce does", async ({ ui }) => {
+  const { step } = ui;
+  const { card, crits, type } = parts(ui);
+  const group = card.getByRole("group", { name: "Crits" });
+  const variant = card.locator(".step-variant > button");
+  const menu = card.getByRole("listbox");
+  const combo = async () => (await ui.state()).combo;
+  const pick = async (i: number, name: string) => {
+    await variant.nth(i).click();
+    await menu.getByRole("option", { name, exact: true }).click();
+    await ui.settle();
+  };
+  await step(
+    "load with Q:bounce, always: marked; the menu marks only what can crit",
+    async () => {
+      await ui.open({ champion: "MissFortune", combo: "Q:bounce" });
+      await crits("always").click();
+      await variant.click();
+    },
+    async () => {
+      expect(await combo()).toBe("Q:bounce!");
+      await expect(menu.getByRole("option")).toHaveText(["Q", "Q!: bounce", "Q: bounce (crit)"]);
+    },
+  );
+  await step(
+    "the plain Q picked: no mark, and no crit buttons",
+    async () => {
+      await menu.getByRole("option", { name: "Q", exact: true }).click();
+      await ui.settle();
+    },
+    async () => {
+      expect(await combo()).toBe("Q");
+      await expect(variant).toHaveAttribute("aria-label", "Q variant: Q");
+      await expect(group).toHaveCount(0);
+    },
+  );
+  await step(
+    "with an attack, always, the plain Q picked, expected: no marks",
+    async () => {
+      await type("Q:bounce AA");
+      await crits("always").click();
+      await ui.settle();
+      expect(await combo()).toBe("Q:bounce! AA!");
+      await pick(0, "Q");
+      expect(await combo()).toBe("Q AA!");
+      await crits("expected").click();
+    },
+    async () => expect(await combo()).toBe("Q AA"),
+  );
+  await step(
+    "marks that differ, the plain Q picked: its mark goes, the attack's stays",
+    async () => {
+      await type("Q:bounce! AA?");
+      await pick(0, "Q");
+    },
+    async () => expect(await combo()).toBe("Q AA?"),
+  );
+  await step(
+    "Q! typed: the mark goes",
+    () => type("Q! AA!"),
+    async () => expect(await combo()).toBe("Q AA!"),
+  );
+});
+
 test("crits and shorthand", async ({ ui }) => {
   const { step } = ui;
   const { card, key, shorthand, pencil, crits, steps } = parts(ui);
