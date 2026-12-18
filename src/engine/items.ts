@@ -18,6 +18,7 @@ import {
   START_UNSEEN,
   startStacks,
   type AttackInfo,
+  type DamageFlags,
   type DamageInstance,
   type DamageRequest,
   type Effect,
@@ -73,7 +74,8 @@ function hit(item: ItemData, label: string, type: DamageRequest["type"], amount:
 /** "Ability damage" from any source, incl. item actives like Rocketbelt (not item/rune procs). */
 const isAbilityDamage = (inst: DamageInstance) => (inst.flags.ability && !inst.flags.proc) || inst.flags.pet;
 /** Damage from a champion ability (Shojin, Bastionbreaker, Actualizer… need this). */
-const isChampionAbilityDamage = (inst: DamageInstance) => inst.flags.kind === "ability" && ((inst.flags.ability && !inst.flags.proc) || inst.flags.pet);
+const isChampionAbilityDamage = (inst: { flags: Partial<DamageFlags> }) =>
+  (inst.flags.kind ?? "ability") === "ability" && ((!!inst.flags.ability && !inst.flags.proc) || !!inst.flags.pet);
 
 /** End time stored in a counter by a timed effect; -Infinity if it never started. */
 const timerEnd = (sim: Sim, key: string) => sim.counters.get(key) ?? -Infinity;
@@ -742,6 +744,13 @@ const ITEMS: Record<number, Factory> = {
   6699: (item, _setup, sim) => {
     let lethUntil = -Infinity;
     let lethality = 0;
+    /** Galvanize: champion-ability damage fires the Energized items, ahead of itself. */
+    const galvanize = (s2: Sim, flags: Partial<DamageFlags>) => {
+      if (!isChampionAbilityDamage({ flags }) || !s2.counter(ENERGY_KEY)) return;
+      const hits = fireEnergized(s2);
+      const castId = s2.newCastId();
+      for (const r of hits) s2.deal({ ...r, castId });
+    };
     return energized(
       item,
       sim,
@@ -764,10 +773,11 @@ const ITEMS: Record<number, Factory> = {
         beforeDamage(s2, inst) {
           // Firmament lands before the triggering ability, which then also gets the lethality
           // (wiki), with the other Energized hits; Galvanize is a cast instance of its own (wiki).
-          if (!isChampionAbilityDamage(inst) || !s2.counter(ENERGY_KEY)) return;
-          const hits = fireEnergized(s2);
-          const castId = s2.newCastId();
-          for (const r of hits) s2.deal({ ...r, castId });
+          galvanize(s2, inst.flags);
+        },
+        // An ability that applies on-hit effects: before they're worked out, as before its damage.
+        beforeOnHit(s2, own) {
+          galvanize(s2, own.flags ?? {});
         },
       },
     );
@@ -1079,7 +1089,7 @@ const ITEMS: Record<number, Factory> = {
       afterDamage(sim, inst) {
         if (inst.type !== "physical") return;
         // Once per frame, except a few effects that add a stack on top of the attack's.
-        const extraAllowed = /Spellblade|Bring It Down|Colossal Consumption|Shipwrecker|Firmament|Ever Rising Moon/.test(inst.label);
+        const extraAllowed = !!inst.flags.carve || /Spellblade|Bring It Down|Colossal Consumption|Shipwrecker|Firmament|Ever Rising Moon/.test(inst.label);
         if (Math.abs(sim.time - lastStack) < 1e-6 && !extraAllowed) return;
         lastStack = sim.time;
         if (sim.time > until) stacks = 0;

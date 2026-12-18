@@ -1,9 +1,10 @@
 import type { ChampionKit } from "../../engine/kit-types.ts";
 import type { Sim } from "../../engine/sim.ts";
 
-// Senna — patch 16.20.
+// Senna — patch 16.24, her hits as the practice tool shows them.
 // Absolution: attacks and abilities mark an enemy champion; the next hit consumes the mark for
-// % current health physical damage, then the target is immune to marks for 6/5/4s (by level).
+// % current health physical damage, of the health that hit found, then the target is immune to marks
+// for 6/5/4s (by level).
 // Mist stacks are an option (AD, and every 20 stacks attack range + crit chance).
 
 /** Shorten the remaining cooldown of an ability (no-op if it is ready). */
@@ -19,8 +20,9 @@ const kit: ChampionKit = {
   notes: [
     'Mist stacks (option "mist") grant AD; every 20 stacks +20 range and +10% crit chance. Stacks gained during the combo are ignored.',
     "Senna's critical strikes deal 80% of normal crit damage (Absolution CritDamageMod).",
-    "Absolution: the first attack/ability hit marks the target for 4s; the next hit consumes it for % current health physical damage. Afterwards the target is immune to marks for 6/5/4s (by level).",
-    "Every attack deals an extra 20% AD physical damage (Relic Cannon) and reduces Piercing Darkness cooldown by 1s.",
+    "Absolution: the first attack/ability hit marks the target for 4s; the next hit consumes it for % current health physical damage, of its health before that hit's damage. Afterwards the target is immune to marks for 6/5/4s (by level).",
+    "Every attack deals an extra 20% AD physical damage on-hit (Relic Cannon), and so does Piercing Darkness, which applies on-hit effects; each of them takes 1s off Piercing Darkness's cooldown, its own hit too (14s from a cast that hits).",
+    "Relic Cannon adds a Black Cleaver stack of its own: two an attack.",
   ],
   options: [{ key: "mist", icon: "P", label: "Mist stacks", default: 40, min: 0, max: 400, step: 1, description: "Absolution stacks collected so far." }],
   buffStacks: { "{e88568f8}": "opt.mist" },
@@ -34,7 +36,9 @@ const kit: ChampionKit = {
   },
   attack: {
     critMultiplier: "critDamage * P.dv.CritDamageMod",
-    onHit: [{ id: "relic", label: "Relic Cannon", type: "physical", amount: "P.calc.BonusOnHitDamage", proc: true }],
+    // An on-hit effect, Piercing Darkness's too (149 from a Q of 136 at 61 AD); with Black Cleaver an attack leaves two stacks.
+    onHit: [{ id: "relic", label: "Relic Cannon", type: "physical", amount: "P.calc.BonusOnHitDamage", proc: true, carve: true }],
+    onHitEffect: true,
   },
   marks: [
     {
@@ -47,7 +51,8 @@ const kit: ChampionKit = {
         consume: true,
         // Per-target immunity after a proc (6/5/4s by level).
         cooldown: "P.calc.DebuffDuration",
-        components: [{ id: "siphon", label: "Absolution", type: "physical", amount: "P.calc.BonusCurentHealthDamage / 100 * target.hp", proc: true }],
+        // Of the health the hit found: an attack's, Piercing Darkness's, and an attack's after Last Embrace or Dawning Shadow.
+        components: [{ id: "siphon", label: "Absolution", type: "physical", amount: "P.calc.BonusCurentHealthDamage / 100 * target.hpBefore", proc: true }],
       },
     },
   ],
@@ -56,7 +61,7 @@ const kit: ChampionKit = {
       // Wiki: 80% of her attack windup.
       castTime: "0.8 * windup",
       cc: [{ kind: "slow", duration: "dv.SlowDuration" }],
-      notes: ["Applies on-hit effects and triggers on-attack effects on the target (wiki)."],
+      notes: ["Applies on-hit effects and triggers on-attack effects on the target (wiki), its own cooldown's second off among them."],
       components: [{ id: "bolt", label: "Piercing Darkness", type: "physical", amount: "calc.TotalDamage", aoe: true, onHit: true, onAttack: true }],
     },
     W: {
@@ -74,8 +79,9 @@ const kit: ChampionKit = {
     },
   },
   hooks: {
+    // On-attack: an attack's, and Piercing Darkness's own as it hits (its cooldown 14s then).
     onAttack(sim, atk) {
-      if (atk.fromAbility || atk.phantom) return;
+      if (atk.phantom || !atk.onAttack) return;
       if (sim.rankOf("Q") > 0) reduceCooldown(sim, "Q", sim.evalExpr("Q.dv.CDReductionOnHit", { slot: "Q" }));
     },
   },

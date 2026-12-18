@@ -97,6 +97,9 @@ export interface ComponentSpec {
   proc?: boolean;
   /** Proc damage special-cased to trigger Dark Harvest anyway (Teemo's Toxic Shot). */
   harvest?: boolean;
+  /** Physical damage that adds a Black Cleaver stack in the frame another hit did: an attack's part
+   *  that stacks it as the attack does (the wiki's list on the item; Senna's Relic Cannon, in the practice tool). */
+  carve?: boolean;
   /**
    * A literal execute: `amount` is the health it executes below (`calc.Threshold`); it kills a target
    * at or under it as it lands, counting for that full value, and sets off nothing. The results mark
@@ -582,6 +585,9 @@ export interface ChampionKit {
   attack?: {
     /** Extra components on every attack (passive on-hits). */
     onHit?: ComponentSpec[];
+    /** `onHit` is an on-hit effect: an ability that applies on-hit effects applies it too (Senna's
+     *  Relic Cannon with Piercing Darkness, in the practice tool), where otherwise only her attacks do. */
+    onHitEffect?: boolean;
     /** Multiplier on the basic attack's AD portion (e.g. Kalista 0.9?). */
     damageMult?: Expr;
     /** Every Nth attack gets these components (Jhin 4th shot, Vayne W, Diana P…). With `onRepeats`,

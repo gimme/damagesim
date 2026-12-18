@@ -106,6 +106,15 @@ export interface ChampionBaseStats {
   attackCastTime?: number;
   attackTotalTime?: number;
   /**
+   * The share of the windup's change with attack speed it takes, where not all of it (the data's
+   * mAttackDelayCastOffsetPercentAttackSpeedRatio, the wiki's windup modifier): Senna's 0.6, Graves's
+   * 0.1. See windupTime.
+   */
+  attackWindupScaling?: number;
+  /** The attack's cast time at base attack speed at level 1 and at 18, between them by level, in place
+   *  of attackCastTime (mOverrideAutoattackCastTime: Senna's 0.5s to 0.35s). */
+  attackCastTimeByLevel?: [number, number];
+  /**
    * The basic attack's missile, for attacks that fire one: its speed, and for one that slows down or
    * speeds up (Aurelion Sol, Ivern), at what rate and down or up to what speed.
    */

@@ -2970,10 +2970,11 @@ test("Gangplank: Parrrley is a ranged hit, and so is the explosion of the keg it
   near2(shot.effectiveResist!, 65 - 10 - voltaic.LethalityBonusModRanged);
   assert.deepEqual(seen(straight(2000)), [315, 339]);
   assert.equal(seen(straight(5000))[0], 451);
-  // Blade of the Ruined King by its ranged value, of the health the shot left; an attack's by the melee one, worked out before its own damage.
+  // Blade of the Ruined King by its ranged value for the shot, by the melee one for an attack: of the health either found, worked out
+  // before its own damage (the shot's as Senna's Piercing Darkness's in the practice tool; not measured with Parrrley).
   const blade = data.items[3153].dataValues;
   const edge = (combo: string) => gangplank(combo, ["Blade of the Ruined King"]).events.find((x) => x.label === "Mist's Edge")!;
-  near2(edge("Q").raw / edge("Q").targetHpBefore!, blade.RangedValue);
+  near2(edge("Q").raw / 1700, blade.RangedValue);
   near2(edge("AA").raw / 1700, blade.MeleeValue);
   // Bastionbreaker's Shaped Charge at its ranged share for the shot and the keg it lands on.
   const charge = (combo: string) => gangplank(combo, ["Bastionbreaker"]).events.find((e) => e.label === "Shaped Charge")!.raw;
@@ -3104,4 +3105,118 @@ test("Caitlyn's Piltover Peacemaker fires as its cast time ends (practice tool),
     const r = at(distance, "Q AA");
     assert.ok(Math.abs(r.timeline[1].start - castTime) < 1e-6, `${distance}: ${r.timeline[1].start}`);
   }
+});
+
+// Senna at 18 with two adaptive force shards against the practice tool's 1000 health dummy (16.24), as
+// the dummy shows each of her hits: an attack or Piercing Darkness with its Relic Cannon and Absolution.
+const senna = (combo: string, items: string[] = [], mist = 0, target: TargetSpec = { maxHp: 1000, armor: 0, mr: 0 }) =>
+  simulate(data, { champion: "Senna", level: 18, items, runes: [5008, 5008], options: { mist }, combo, target });
+const sennaHits = (r: ReturnType<typeof simulate>) => {
+  const hits = new Map<number, number>();
+  for (const e of r.events) hits.set(e.castId, (hits.get(e.castId) ?? 0) + e.final!);
+  return [...hits.values()];
+};
+/** Within what the dummy's numbers round away. */
+const shown = (actual: number[], expected: number[]) =>
+  assert.ok(actual.length === expected.length && actual.every((x, i) => Math.abs(x - expected[i]) < 1), `${actual.map((x) => x.toFixed(1))} for ${expected}`);
+const swords = Array(6).fill("B. F. Sword");
+
+test("Senna's Piercing Darkness applies Relic Cannon with the other on-hit effects, worked out by the health it finds (practice tool: 149; 241 with Blade of the Ruined King)", () => {
+  shown(sennaHits(senna("AA")), [73]);
+  shown(sennaHits(senna("Q")), [149]);
+  assert.deepEqual(
+    senna("Q").events.map((e) => e.label),
+    ["Piercing Darkness", "Relic Cannon"],
+  );
+  shown(sennaHits(senna("W")), [240]);
+  shown(sennaHits(senna("R")), [562]);
+  // Blade of the Ruined King's 6% is of the dummy's 1000, on Piercing Darkness as on an attack.
+  shown(sennaHits(senna("Q", ["Blade of the Ruined King"])), [241]);
+  shown(sennaHits(senna("AA", ["Blade of the Ruined King"])), [181]);
+  assert.ok(near(senna("Q", ["Blade of the Ruined King"]).events.find((e) => e.label === "Mist's Edge")!.raw, 60));
+  // Relic Cannon doesn't crit: 160% of her AD and its 20%.
+  shown(sennaHits(senna("AA!", Array(6).fill("Cloak of Agility"))), [109]);
+});
+
+test("An ability's on-hit effects are worked out as its hit lands, by the health it finds, and dealt after its damage (Ezreal's Mystic Shot with Blade of the Ruined King)", () => {
+  const r = simulate(data, { champion: "Ezreal", level: 11, items: ["Blade of the Ruined King"], combo: "Q", target: dummy });
+  assert.deepEqual(
+    r.events.map((e) => e.label),
+    ["Mystic Shot", "Mist's Edge"],
+  );
+  assert.ok(near(r.events[1].raw, data.items[3153].dataValues.RangedValue * dummy.maxHp));
+});
+
+test("Senna's Absolution takes its share of the health the hit that consumes the mark found, an attack's or an ability's (practice tool)", () => {
+  // Two attacks: 361, then 425 with 10% of the 639 the first left (786 in all).
+  const two = senna("AA AA", swords);
+  shown(sennaHits(two), [361, 425]);
+  near2(two.events.find((e) => e.label === "Absolution")!.raw, 0.1 * (1000 - sennaHits(two)[0]));
+  shown([two.totalDamage], [786]);
+  // Piercing Darkness consumes it as an attack does, and marks as one (with 1 and 2 Mist, as measured).
+  shown(sennaHits(senna("AA Q", swords, 1)), [362, 405]);
+  shown([senna("AA Q", swords, 1).totalDamage], [767]);
+  shown(sennaHits(senna("Q AA", swords, 2)), [341.5, 428.5]);
+  shown([senna("Q AA", swords, 2).totalDamage], [770]);
+  // Last Embrace and Dawning Shadow mark (3 and 4 Mist): the attack after them deals 151 and 119.
+  shown(sennaHits(senna("W wait{1s} AA", [], 3)).slice(1), [151]);
+  shown(sennaHits(senna("R AA", [], 4)).slice(1), [119.5]);
+  // One alone marks and no more, the root of Last Embrace neither.
+  for (const step of ["AA", "Q", "W", "R"]) assert.ok(!senna(step).events.some((e) => e.label === "Absolution"), step);
+});
+
+test("Senna's mark lasts 4s, and its target can't be marked for 4s (at 18) once it's consumed: of 8 attacks the 2nd and the 7th (practice tool: 169 and 122)", () => {
+  const hits = sennaHits(senna("AA*8", [], 5));
+  shown(hits, [77.5, 169.5, 77.5, 77.5, 77.5, 77.5, 122, 77.5]);
+  assert.ok(senna("AA wait{2.5s} AA").events.some((e) => e.label === "Absolution"));
+  assert.ok(!senna("AA wait{4.5s} AA").events.some((e) => e.label === "Absolution"));
+});
+
+test("Senna's Relic Cannon adds a Black Cleaver stack of its own: two an attack (practice tool: 88 armor of 100 after one)", () => {
+  const r = senna("AA AA", ["Black Cleaver"], 0, { maxHp: 3000, armor: 100, mr: 0 });
+  assert.deepEqual(
+    r.events.map((e) => [e.label, Math.round(e.effectiveResist!)]),
+    [
+      ["Attack", 100],
+      ["Relic Cannon", 94],
+      ["Attack", 88],
+      ["Absolution", 82],
+      ["Relic Cannon", 82],
+    ],
+  );
+});
+
+test("Piercing Darkness's cooldown: a second off with each attack, and with its own hit (practice tool: 14s from a cast, ready as the 7th attack after it fires)", () => {
+  const starts = (combo: string) => senna(combo, [], 0, dummy).timeline.map((t) => t.start);
+  near2(starts("Q Q")[1], 14);
+  const attacks = senna("Q AA*7 Q", [], 0, dummy);
+  near2(attacks.timeline[8].start, bySource(attacks, "AA")[6].time);
+});
+
+test("Senna's windup is 0.5s at level 1 and 0.35s at 18 at base attack speed, and takes 60% of what attack speed would change it by (game data, wiki); Piercing Darkness casts in 80% of it", () => {
+  const timing = (level: number, items: string[] = []) => new Sim(data, { champion: "Senna", level, items, combo: [], target: dummy }).attackTiming();
+  near2(timing(1).windup, 0.5);
+  near2(timing(1).period, 1.6);
+  // At 18 her level's attack speed alone: 0.35s at 0.625, and 60% of the way to the 0.273s of 0.802.
+  const at18 = timing(18);
+  near2(at18.windup, 0.35 + 0.6 * ((0.35 / 1.6) * at18.period - 0.35));
+  assert.ok(Math.abs(at18.windup - 0.304) < 1e-3, `${at18.windup}`);
+  // Past 18 it shortens with attack speed only.
+  const at20 = timing(20);
+  near2(at20.windup, 0.35 + 0.6 * ((0.35 / 1.6) * at20.period - 0.35));
+  const q = senna("Q AA", [], 0, dummy);
+  assert.ok(Math.abs(q.timeline[0].end - 0.8 * q.timeline[1].end + 0.8 * q.timeline[1].start) < 1e-6);
+  near2(q.timeline[1].start, q.timeline[0].end);
+});
+
+test("A windup that attack speed changes by a share only (the data's ratio, the wiki's windup modifier): Thresh's by a quarter, Ahri's wholly", () => {
+  const timing = (champion: string, items: string[]) => new Sim(data, { champion, level: 11, items, combo: [], target: dummy }).attackTiming();
+  const thresh = data.champions.Thresh.stats;
+  const share = 0.3 + thresh.attackWindupOffset;
+  assert.equal(thresh.attackWindupScaling, 0.25);
+  const t = timing("Thresh", ["Berserker's Greaves"]);
+  near2(t.windup, share / thresh.attackSpeed + 0.25 * (share * t.period - share / thresh.attackSpeed));
+  assert.ok(t.windup > share * t.period);
+  const a = timing("Ahri", ["Berserker's Greaves"]);
+  near2(a.windup, a.period * (0.3 + data.champions.Ahri.stats.attackWindupOffset));
 });

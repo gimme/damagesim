@@ -82,6 +82,7 @@ Amounts, hit counts, durations etc. are expression strings (or plain numbers):
 | `spell['ScriptName'].calc.X` | Any spell of the champion by script name (forms, sub-spells) |
 | `ad bonusAd baseAd ap maxHp bonusHp baseHp hp armor bonusArmor mr bonusMr as bonusAs critChance critDamage lethality ms bonusMs mana bonusMana range ah level ranged` | Your stats (`bonusAs` is a fraction, `critDamage` e.g. 2.0) |
 | `target.maxHp target.hp target.missingHp target.hpPct target.missingHpPct target.bonusHp target.baseHp target.armor target.mr target.bonusArmor target.bonusMr` | The target (current HP updates hit by hit) |
+| `target.hpBefore` | In what a mark deals as it's stacked (`onStack`, `atMax`): the target's health as the hit that stacked it found it, before its damage (Senna's Absolution, in the practice tool) |
 | `opt.name` | A kit option (declare it in `options`) |
 | `target.immobilized target.slowed target.impaired target.cced` | 1 if the target currently has that crowd control from you |
 | `recast` | 1-based index of the cast within a recast chain |
@@ -135,11 +136,12 @@ cast's icon, and its own row and block in the results.
 | `aoe`, `dot`, `pet` | damage tags (affect items/runes: Deathfire Touch duration, Aery, etc.) |
 | `canCrit`, `critMultiplier` | can crit (expected-value in default mode); custom multiplier e.g. `'1 + 0.3 * (critDamage - 1)'` |
 | `attack: true` | this hit *is* a basic attack (applies on-hit, counts for PTA/Conqueror as an attack, can crit) |
-| `onHit: true` | ability damage that also applies on-hit effects (Fizz Q): Spellblade, Energized procs, Kraken, BotRK… |
+| `onHit: true` | ability damage that also applies on-hit effects (Fizz Q): Spellblade, Energized procs, Kraken, BotRK… They're worked out as the hit lands, by the health it finds, as an attack's are, and dealt after its damage (Senna Q with BotRK in the practice tool) |
 | `onAttack: true` | with `onHit`/`attack`: also triggers on-attack effects (Ezreal Q, Smolder Q): Guinsoo's and Lethal Tempo stacks, Navori, Yun Tal, Hail of Blades |
 | `areaOnHit: true` | on-hit applied by an area effect, which Press the Attack ignores (Katarina daggers, Master Yi Q) |
 | `proc: true` | proc damage (the wiki's "spell effects: proc", "deals proc damage"; Lux's Illumination, Kog'Maw W's on-hit): no spell effects (Liandry's, Luden's, Comet), no rune triggers (Electrocute, Dark Harvest, Conqueror, Cheap Shot), doesn't apply or detonate the kit's marks |
 | `noProc: true` | not ability damage, but not proc damage either (the wiki's "default damage"): no spell effects, still triggers runes. Also an ability's attack that works like a regular attack (Jayce W, Rengar Q), and an `attack: true` hit that is basic damage only (Zeri's Burst Fire) |
+| `carve: true` | physical damage that adds a Black Cleaver stack in the frame another hit did: an attack's part that stacks it as the attack does (the wiki's list on the item; Senna's Relic Cannon, two stacks an attack in the practice tool) |
 | `execute: true` | a literal execute (Pyke R, Urgot's Mercy): `amount` is the health it executes below, its line. It kills a target at or under the line as it lands, and so sets off nothing at all; above it, it deals nothing. Like any damage counted past the kill, it counts for its full value (the line) as true damage with no amps or mitigation, also when the target's health is already past 0. Only the largest execute counts, whenever it lands (the target dies once). From a hook, `sim.deal` with `flags.execute` and the line as `amount`, every time it's checked, without comparing the health yourself: the results mark the line on the health bar whether it's reached or not (`executeLines`), and Settings can turn executes off. One a hook asks for, or one of a cast's hits landing together, lands after the rest of that instant's damage: the hits, then what they set off, then the execute, which checks the health they left |
 | `ranged: true` | a melee champion's hit that counts as a ranged one's (the wiki's "applies on-hit effects as a ranged attack": Gangplank's Parrrley): the on-hit effects it applies and what its damage sets off as it lands take the ranged values of items and runes (Blade of the Ruined King, Voltaic Cyclosword's Firmament and lethality, Bastionbreaker's Shaped Charge at its ranged share) |
 | `basic: true` | its damage is basic damage as well as spell damage (the wiki's "deals basic damage, but also triggers spell effects": Parrrley): what goes by basic damage takes it (Hexoptics C44) |
@@ -323,7 +325,9 @@ expressions (`damageMult`, `critMultiplier`, `onHit`) read it as `count`, and ho
 attack: { onHit: [...], everyNth: { n: 3, label: 'Silver Bolts', components: [...] } }
 ```
 `everyNth.onRepeats: true` deals them again with each repeat of that attack's on-hit effects (Dusk
-and Dawn, Guinsoo's Phantom Hit): Kennen W.
+and Dawn, Guinsoo's Phantom Hit): Kennen W. Only attacks deal `onHit`, unless `onHitEffect: true`
+says it's an on-hit effect, which an ability that applies on-hit effects (`onHit: true`) applies too:
+Senna's Relic Cannon with Piercing Darkness.
 
 **Stacking mark on the target** (Darius bleed, Vayne W, Brand P, Kai'Sa P, Ekko P):
 ```ts
@@ -469,7 +473,10 @@ has it as basic damage (the clone's attacks: no Liandry's from them).
   returning missile flies out its range and passes the target on the way back (Ahri Q, Sivir Q):
   `castRange / speed + (castRange - reach) / backSpeed`.
 * `windup` is an attack's windup at the current attack speed, for casts the wiki times by it
-  (`castTime: '0.8 * windup'`, Senna Q). Hooks see a cast's cast time as `cast.castTime`.
+  (`castTime: '0.8 * windup'`, Senna Q). Hooks see a cast's cast time as `cast.castTime`. The windup
+  is its share of the attack, from the data; where the data has attack speed change it by a share
+  only (the wiki's windup modifier: Senna 0.6, Thresh 0.25, Graves 0.1), it's what it is at base attack
+  speed and that share of the change, and Senna's own goes from 0.5s to 0.35s by her level.
 * `cc: [{ kind, duration, delay }]`: `delay` lands the CC later (delayed stuns); a duration ≤ 0 means no CC,
   so `duration: 'debuff.flux ? dv.RootDuration : 0'` makes it conditional.
 * `empowerAttacks.onHitRepeats`: extra on-hit applications per empowered attack (Renekton W).

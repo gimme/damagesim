@@ -480,6 +480,19 @@ function attackMissile(rec: any, bin: any): ChampionData["stats"]["attackMissile
   return undefined;
 }
 
+/** What an attack's windup goes by besides its share of the attack: how much of its change with attack
+ *  speed it takes where not all, and a cast time by level in place of the attack's (Senna's). */
+function attackWindup(attack: any): Pick<ChampionData["stats"], "attackWindupScaling" | "attackCastTimeByLevel"> {
+  const scaling = attack.mAttackDelayCastOffsetPercentAttackSpeedRatio;
+  const parts = attack.mOverrideAutoattackCastTime?.mOverrideAutoattackCastTimeCalculation?.mFormulaParts;
+  const byLevel = parts?.length === 1 && parts[0].__type === "ByCharLevelInterpolationCalculationPart" ? parts[0] : undefined;
+  if (parts && !byLevel) console.warn("an attack's cast time is overridden by a calculation that isn't one by level:", JSON.stringify(parts));
+  return {
+    ...(typeof scaling === "number" && scaling !== 1 ? { attackWindupScaling: scaling } : {}),
+    ...(byLevel ? { attackCastTimeByLevel: [byLevel.mStartValue ?? 0, byLevel.mEndValue ?? 0] } : {}),
+  };
+}
+
 function buildChampion(dd: any, bin: any): ChampionData {
   const rec = Object.entries(bin).find(([k, v]: [string, any]) => k.endsWith("/CharacterRecords/Root") && v?.__type === "CharacterRecord")?.[1] as any;
   if (!rec) throw new Error(`no CharacterRecord for ${dd.id}`);
@@ -508,6 +521,7 @@ function buildChampion(dd: any, bin: any): ChampionData {
     critDamageMultiplier: rec.critDamageMultiplier ?? 2,
     attackWindupOffset: rec.basicAttack?.mAttackDelayCastOffsetPercent ?? 0,
     ...(rec.basicAttack?.mAttackCastTime ? { attackCastTime: rec.basicAttack.mAttackCastTime, attackTotalTime: rec.basicAttack.mAttackTotalTime } : {}),
+    ...attackWindup(rec.basicAttack ?? {}),
   };
   const identities: string[] = (rec.purchaseIdentities ?? []).filter((x: string) => x === "Melee" || x === "Ranged");
   const missile = attackMissile(rec, bin);

@@ -129,7 +129,7 @@
   "Darius": {
    "L11 no items QWER AA": 712.78,
    "L16 AP build + Electrocute": 1182.15,
-   "L16 AD build + Conqueror": 2688.78
+   "L16 AD build + Conqueror": 2681.45
   },
   "Diana": {
    "L11 no items QWER AA": 539.03,
@@ -262,8 +262,8 @@
    "L16 AD build + Conqueror": 1412.99
   },
   "Jayce": {
-   "L11 no items QWER AA": 545.4,
-   "L16 AP build + Electrocute": 1530.7,
+   "L11 no items QWER AA": 541.56,
+   "L16 AP build + Electrocute": 1506.36,
    "L16 AD build + Conqueror": 1460.16
   },
   "Jhin": {
@@ -582,9 +582,9 @@
    "L16 AD build + Conqueror": 1978.08
   },
   "Senna": {
-   "L11 no items QWER AA": 651.47,
-   "L16 AP build + Electrocute": 1160.31,
-   "L16 AD build + Conqueror": 1534.36
+   "L11 no items QWER AA": 665.33,
+   "L16 AP build + Electrocute": 1173.39,
+   "L16 AD build + Conqueror": 1588.04
   },
   "Seraphine": {
    "L11 no items QWER AA": 449.59,
@@ -689,7 +689,7 @@
   "Thresh": {
    "L11 no items QWER AA": 704.71,
    "L16 AP build + Electrocute": 2179.32,
-   "L16 AD build + Conqueror": 1486.22
+   "L16 AD build + Conqueror": 1487.34
   },
   "Tristana": {
    "L11 no items QWER AA": 434.23,

@@ -24,6 +24,8 @@ export interface DamageFlags {
   proc: boolean;
   /** Proc damage that triggers Dark Harvest anyway (Teemo's Toxic Shot). */
   harvest?: boolean;
+  /** Adds a Black Cleaver stack in the frame another hit did (ComponentSpec.carve). */
+  carve?: boolean;
   crit: boolean;
   /** Not affected by damage-dealt amplifiers (Ignite, First Strike bonus). */
   unamplified?: boolean;
@@ -424,6 +426,12 @@ export interface EffectHooks {
   preAttack?(sim: Sim, atk: AttackInfo): void;
   /** A basic attack (or on-hit-applying ability) hits the target; push on-hit damage into atk.extra. */
   onAttack?(sim: Sim, atk: AttackInfo): void;
+  /**
+   * An ability's hit that applies on-hit effects lands, `own` its damage: before they're worked out,
+   * which is before its damage is dealt. What its damage fires ahead of itself fires now (Voltaic
+   * Cyclosword's Galvanize), landing before the health the on-hit effects go by.
+   */
+  beforeOnHit?(sim: Sim, own: DamageRequest): void;
   /** Adjust a damage instance before mitigation (push amps, change raw). */
   beforeDamage?(sim: Sim, inst: DamageInstance): void;
   /**

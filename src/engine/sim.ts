@@ -278,6 +278,8 @@ export interface AttackHit {
   sourceLabel?: string;
   fromAbility?: Slot;
   onHitOnly?: boolean;
+  /** With onHitOnly: the damage of the ability's hit that applies them, dealt once they're worked out, before them. */
+  own?: DamageRequest;
   /** What the buffs add to it, decided when it was launched (default: now). */
   buffParts?: BuffPart[];
   /** When the attack was launched, if before now (its missile flew). */
@@ -949,6 +951,9 @@ export class Sim {
             return t.maxHp;
           case "hp":
             return hp;
+          case "hpBefore":
+            // A mark's components: the health the hit that stacked it found (see markHit).
+            return Math.max(0, this.markHit?.targetHpBefore ?? t.hp);
           case "missingHp":
             return t.maxHp - hp;
           case "hpPct":
@@ -1036,7 +1041,7 @@ export class Sim {
         return st.attackSpeed;
       case "windup":
         // An attack's windup at the current attack speed (casts the wiki times by it: Senna Q).
-        return windupFraction(this.champ) / Math.max(0.2, st.attackSpeed);
+        return this.attackTiming().windup;
       case "bonusAs":
         return st.bonusAttackSpeed;
       case "critChance":
@@ -1658,8 +1663,15 @@ export class Sim {
     if (spec) this.addMarkStack(spec, castId, true);
   }
 
+  /** The hit stacking a mark now: what the mark deals as it's stacked reads the health it found, before
+   *  its damage, as `target.hpBefore` (Senna's Absolution, % of current health, in the practice tool). */
+  private markHit: DamageInstance | undefined;
+
   private processMarks(inst: DamageInstance) {
+    const outer = this.markHit;
+    this.markHit = inst;
     for (const spec of this.kit.marks ?? []) if (this.markQualifies(spec, inst)) this.addMarkStack(spec, inst.castId);
+    this.markHit = outer;
   }
 
   private addMarkStack(spec: MarkSpec, castId: number, again = false) {
@@ -1873,7 +1885,7 @@ export class Sim {
       crit = c.crit;
     }
     const castId = comp.sameCast === false ? this.newCastId() : ctx.castId;
-    this.deal({
+    const own: DamageRequest = {
       source,
       sourceLabel: comp.source ?? ctx.sourceLabel,
       label: comp.label,
@@ -1886,23 +1898,25 @@ export class Sim {
       // Abilities that apply on-hit (Ezreal Q, Fizz Q) count as on-hit for marks like Fizz W.
       flags: { ...componentFlags(comp, ctx.slot), onHit: !!comp.onHit, crit },
       ...(comp.note ? { note: comp.note } : {}),
+    };
+    if (!comp.onHit) return this.deal(own);
+    // Ability that applies on-hit effects (no base attack damage): worked out as its hit lands, as an
+    // attack's are, and dealt after its damage (Blade of the Ruined King's share of the health Senna's
+    // Piercing Darkness finds, in the practice tool). A clone's attack is a cast instance of its own
+    // with them, where it is one (sameCast: false).
+    this.performAttackHit({
+      castId: comp.clone ? castId : ctx.castId,
+      hitId: ctx.hitId,
+      amount: 0,
+      comp: { ...comp, attack: true },
+      label: comp.label,
+      sourceLabel: ctx.sourceLabel,
+      fromAbility: ctx.slot,
+      onHitOnly: true,
+      own,
+      ...(comp.ranged ? { ranged: true } : {}),
+      ...(comp.clone ? { cloneOf: ctx.castId } : {}),
     });
-    if (comp.onHit) {
-      // Ability that applies on-hit effects (no base attack damage). A clone's attack is a cast
-      // instance of its own with them, where it is one (sameCast: false).
-      this.performAttackHit({
-        castId: comp.clone ? castId : ctx.castId,
-        hitId: ctx.hitId,
-        amount: 0,
-        comp: { ...comp, attack: true },
-        label: comp.label,
-        sourceLabel: ctx.sourceLabel,
-        fromAbility: ctx.slot,
-        onHitOnly: true,
-        ...(comp.ranged ? { ranged: true } : {}),
-        ...(comp.clone ? { cloneOf: ctx.castId } : {}),
-      });
-    }
   }
 
   // ---------------------------------------------------------------------------
@@ -2317,7 +2331,7 @@ export class Sim {
     /** The attack is the kit's every-Nth one. */
     let nth = false;
     if ((!o.onHitOnly || o.fromAbility) && !clone) {
-      if (kitAtk?.onHit && !o.fromAbility) pushComps(kitAtk.onHit, this.champ.passive.name);
+      if (kitAtk?.onHit && (!o.fromAbility || kitAtk.onHitEffect)) pushComps(kitAtk.onHit, this.champ.passive.name);
       if (kitAtk?.everyNth && !o.fromAbility) {
         const key = "kit.nth";
         const n = this.counter(key) + 1;
@@ -2367,6 +2381,13 @@ export class Sim {
       for (const p of parts) if (p.empower && !((this.buffs.get(p.id)?.charges ?? 1) > 0)) this.removeBuff(p.id);
     }
 
+    if (o.own) {
+      // What the ability's damage fires ahead of itself lands first, as before any hit, not set off by it.
+      const setOff = this.setOff;
+      this.setOff = null;
+      for (const e of this.effects) e.beforeOnHit?.(this, o.own);
+      this.setOff = setOff;
+    }
     for (const e of effects) e.preAttack?.(sim, atk);
     // Guaranteed crits (Sundered Sky, Fiendhunter Bolts): the natural roll picks the modifier.
     const rolledCrit = atk.crit;
@@ -2378,7 +2399,7 @@ export class Sim {
       // its own. Unlike the attack's own, it takes the buffs' on-hits as it lands: Dusk and Dawn's
       // after a cast while the attack flew gets Yunara's Q, which the attack doesn't.
       const again: AttackInfo = { ...atk, extra: [], phantom: true, repeatOnHit: 0 };
-      if (kitAtk?.onHit && !o.fromAbility) pushCompsTo(again, kitAtk.onHit, this.champ.passive.name);
+      if (kitAtk?.onHit && (!o.fromAbility || kitAtk.onHitEffect)) pushCompsTo(again, kitAtk.onHit, this.champ.passive.name);
       if (nth && kitAtk?.everyNth?.onRepeats) pushCompsTo(again, kitAtk.everyNth.components, kitAtk.everyNth.label);
       for (const b of this.buffs.values()) if (b.expires >= this.time && b.spec?.onHit) pushCompsTo(again, b.spec.onHit, b.label, b.slot, false, b.distance);
       for (const e of effects) e.onAttack?.(sim, again);
@@ -2423,6 +2444,8 @@ export class Sim {
     };
     const attack = () => {
       for (const x of atk.extra) if (x.beforeAttack) dealExtra(x);
+      // The damage of an ability's hit that applies them: theirs are worked out by now, by what it found.
+      if (o.own) this.deal(o.own);
       if (o.onHitOnly || atk.replaceBase) return;
       this.deal({
         source: o.fromAbility ?? "AA",
@@ -3182,7 +3205,7 @@ export class Sim {
   /** Seconds from an attack's start to the next one's, and of its windup, at the attack speed now. */
   attackTiming(): { period: number; windup: number } {
     const period = 1 / Math.max(0.2, this.stats.attackSpeed);
-    return { period, windup: period * windupFraction(this.champ) };
+    return { period, windup: windupTime(this.champ, this.level, period) };
   }
 
   /** No attack starts before `until` (attack resets don't change that). */
@@ -3545,6 +3568,7 @@ function componentFlags(comp: ComponentSpec, slot: Slot): Partial<DamageFlags> {
     ...(comp.ultimate ? { ultimate: true } : {}),
     ...(comp.clone ? { clone: true } : {}),
     ...(comp.harvest ? { harvest: true } : {}),
+    ...(comp.carve ? { carve: true } : {}),
     ...(comp.execute ? { execute: true } : {}),
   };
 }
@@ -3598,10 +3622,28 @@ export function missileTime(m: NonNullable<ChampionData["stats"]["attackMissile"
   return (-m.speed + Math.sqrt(m.speed * m.speed + 2 * a * distance)) / a;
 }
 
-export function windupFraction(champ: ChampionData): number {
+/** The windup's share of an attack at base attack speed: of Senna's by her level (attackCastTimeByLevel, to 18). */
+export function windupFraction(champ: ChampionData, level = 1): number {
   const s = champ.stats;
+  if (s.attackCastTimeByLevel && s.attackTotalTime) {
+    const [first, last] = s.attackCastTimeByLevel;
+    return (first + ((last - first) * (Math.min(18, Math.max(1, level)) - 1)) / 17) / s.attackTotalTime;
+  }
   if (s.attackCastTime && s.attackTotalTime) return s.attackCastTime / s.attackTotalTime;
   return Math.min(0.9, Math.max(0.05, 0.3 + (s.attackWindupOffset ?? 0)));
+}
+
+/**
+ * Seconds the windup takes of an attack that takes `period`: its share of it, or, where attack speed
+ * changes it by a share only (attackWindupScaling, the wiki's windup modifier), what it is at base
+ * attack speed and that share of the change (wiki: Senna's, 60%; Graves's, 10%).
+ */
+export function windupTime(champ: ChampionData, level: number, period: number): number {
+  const share = windupFraction(champ, level);
+  const scaling = champ.stats.attackWindupScaling;
+  if (scaling === undefined) return period * share;
+  const atBase = share / champ.stats.attackSpeed;
+  return atBase + scaling * (period * share - atBase);
 }
 
 /** Max rank per slot for this champion (from tooltip level-up lists; R defaults to 3). */
