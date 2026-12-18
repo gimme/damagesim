@@ -499,7 +499,7 @@ Stats plus permanent Ghosting. No damage passive.
   - **Effect:** physical damage to a champion adds a stack for `DebuffDuration` 6 s, up to `MaxStacks` 5. Each stack is `ShredPerStack` 6% **% armor reduction**, 30% total.
   - **Timing:** a **basic-damage** instance does not benefit from the stack it applies. A non-basic instance does benefit from its own stack (listed as a bug).
   - **Same-frame stacking:** `InternalCD` 0.01 means once per frame. Exceptions that can add an extra stack in the same frame include Spellblade, Kraken, Heartsteel, Dead Man's Plate, Eclipse, Voltaic, Runaan's 0-damage hit and Press the Attack. Most multi-hit abilities and the on-hit procs right after the basic damage (BotRK, Recurve, Muramana, Titanic, Hullbreaker) do **not** add extra stacks.
-  - **Champion effects:** the wiki also lists champions' own on-hit damage as adding a stack on top of the attack's (Senna's and Urgot's passives, Sion's, Vi W, Qiyana's, Udyr Q). Measured for Senna's Relic Cannon in the practice tool (16.24): one attack leaves 2 stacks (88 armor of 100). Whether Absolution's damage adds one too wasn't measured.
+  - **Champion effects:** the wiki also lists champions' own on-hit damage as adding a stack on top of the attack's (Senna's and Urgot's passives, Sion's, Vi W, Qiyana's, Udyr Q). Measured for Senna's Relic Cannon in the practice tool (16.24): one attack leaves 2 stacks (88 armor of 100). Absolution's damage adds none: two attacks, the second consuming the mark, leave 4 (76).
 - **Fervor:** physical damage gives +`MoveSpeedBonus` 20 move speed (ranged ×`RangedMod` 0.5 = 10) for 2 s.
 - **Item group:** Fatality.
 

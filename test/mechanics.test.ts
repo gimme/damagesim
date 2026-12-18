@@ -3138,6 +3138,15 @@ test("Senna's Piercing Darkness applies Relic Cannon with the other on-hit effec
   shown(sennaHits(senna("AA!", Array(6).fill("Cloak of Agility"))), [109]);
 });
 
+test("Senna's crits with Infinity Edge deal 182.5%, not 80% of its 230% (practice tool: 183% in her tooltip, a crit of 248 at 135.8 AD and 275 with Relic Cannon)", () => {
+  const r = senna("AA!", ["Infinity Edge", ...Array(5).fill("Cloak of Agility")]);
+  near2(r.stats.critChance, 1);
+  shown([r.events[0].raw], [248]);
+  shown([r.totalDamage], [275]);
+  near2(r.events[0].raw / r.stats.ad, 1.825);
+  near2(senna("AA!", Array(6).fill("Cloak of Agility")).events[0].raw / 60.8, 1.6);
+});
+
 test("An ability's on-hit effects are worked out as its hit lands, by the health it finds, and dealt after its damage (Ezreal's Mystic Shot with Blade of the Ruined King)", () => {
   const r = simulate(data, { champion: "Ezreal", level: 11, items: ["Blade of the Ruined King"], combo: "Q", target: dummy });
   assert.deepEqual(
@@ -3147,7 +3156,7 @@ test("An ability's on-hit effects are worked out as its hit lands, by the health
   assert.ok(near(r.events[1].raw, data.items[3153].dataValues.RangedValue * dummy.maxHp));
 });
 
-test("Senna's Absolution takes its share of the health the hit that consumes the mark found, an attack's or an ability's (practice tool)", () => {
+test("Senna's Absolution takes its share of the health the hit that consumes the mark found, an attack's or Piercing Darkness's, and of what Last Embrace or Dawning Shadow left (practice tool)", () => {
   // Two attacks: 361, then 425 with 10% of the 639 the first left (786 in all).
   const two = senna("AA AA", swords);
   shown(sennaHits(two), [361, 425]);
@@ -3161,6 +3170,17 @@ test("Senna's Absolution takes its share of the health the hit that consumes the
   // Last Embrace and Dawning Shadow mark (3 and 4 Mist): the attack after them deals 151 and 119.
   shown(sennaHits(senna("W wait{1s} AA", [], 3)).slice(1), [151]);
   shown(sennaHits(senna("R AA", [], 4)).slice(1), [119.5]);
+  // Last Embrace and Dawning Shadow consume it after their damage, for 10% of what they leave: with Black
+  // Cleaver (no armor to shred) and 48 and 49 Mist, 170 then 364 (535 in all), and 171 then 673 (845).
+  // (Attacks that didn't crit: 40 Mist give her 20% crit chance.)
+  const w = senna("AA? W", ["Black Cleaver"], 48);
+  shown(sennaHits(w), [170, 364]);
+  shown([w.totalDamage], [535]);
+  const absolution = w.events.find((e) => e.label === "Absolution")!;
+  near2(absolution.raw, 0.1 * absolution.targetHpBefore!);
+  const ult = senna("AA? R", ["Black Cleaver"], 49);
+  shown(sennaHits(ult), [171, 673.5]);
+  shown([ult.totalDamage], [845]);
   // One alone marks and no more, the root of Last Embrace neither.
   for (const step of ["AA", "Q", "W", "R"]) assert.ok(!senna(step).events.some((e) => e.label === "Absolution"), step);
 });
@@ -3184,6 +3204,9 @@ test("Senna's Relic Cannon adds a Black Cleaver stack of its own: two an attack 
       ["Relic Cannon", 82],
     ],
   );
+  // Absolution adds none: 4 after two attacks (76 armor in the practice tool).
+  const third = senna("AA AA AA", ["Black Cleaver"], 0, { maxHp: 3000, armor: 100, mr: 0 });
+  assert.equal(Math.round(bySource(third, "AA")[2].effectiveResist!), 76);
 });
 
 test("Piercing Darkness's cooldown: a second off with each attack, and with its own hit (practice tool: 14s from a cast, ready as the 7th attack after it fires)", () => {

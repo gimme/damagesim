@@ -82,7 +82,7 @@ Amounts, hit counts, durations etc. are expression strings (or plain numbers):
 | `spell['ScriptName'].calc.X` | Any spell of the champion by script name (forms, sub-spells) |
 | `ad bonusAd baseAd ap maxHp bonusHp baseHp hp armor bonusArmor mr bonusMr as bonusAs critChance critDamage lethality ms bonusMs mana bonusMana range ah level ranged` | Your stats (`bonusAs` is a fraction, `critDamage` e.g. 2.0) |
 | `target.maxHp target.hp target.missingHp target.hpPct target.missingHpPct target.bonusHp target.baseHp target.armor target.mr target.bonusArmor target.bonusMr` | The target (current HP updates hit by hit) |
-| `target.hpBefore` | In what a mark deals as it's stacked (`onStack`, `atMax`): the target's health as the hit that stacked it found it, before its damage (Senna's Absolution, in the practice tool) |
+| `target.hpOnHit` | In what a mark deals as it's stacked (`onStack`, `atMax`): the health an on-hit effect of the hit that stacked it goes by. What the hit found, before its damage, where it applies on-hit effects (an attack, an `onHit` ability); what it left where it doesn't (Senna's Absolution, in the practice tool) |
 | `opt.name` | A kit option (declare it in `options`) |
 | `target.immobilized target.slowed target.impaired target.cced` | 1 if the target currently has that crowd control from you |
 | `recast` | 1-based index of the cast within a recast chain |

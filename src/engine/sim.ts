@@ -951,9 +951,11 @@ export class Sim {
             return t.maxHp;
           case "hp":
             return hp;
-          case "hpBefore":
-            // A mark's components: the health the hit that stacked it found (see markHit).
-            return Math.max(0, this.markHit?.targetHpBefore ?? t.hp);
+          case "hpOnHit": {
+            // A mark's components: the health an on-hit effect of the hit that stacked it goes by (see markHit).
+            const by = this.markHit;
+            return Math.max(0, by && (by.flags.attack || by.flags.onHit) ? by.targetHpBefore! : t.hp);
+          }
           case "missingHp":
             return t.maxHp - hp;
           case "hpPct":
@@ -1663,8 +1665,13 @@ export class Sim {
     if (spec) this.addMarkStack(spec, castId, true);
   }
 
-  /** The hit stacking a mark now: what the mark deals as it's stacked reads the health it found, before
-   *  its damage, as `target.hpBefore` (Senna's Absolution, % of current health, in the practice tool). */
+  /**
+   * The hit stacking a mark now. What the mark deals as it's stacked reads as `target.hpOnHit` the
+   * health an on-hit effect of that hit goes by: what the hit found, before its damage, where it
+   * applies on-hit effects (an attack, an ability that does), and what it left where it doesn't
+   * (Senna's Absolution, % of current health, in the practice tool: consumed by an attack or by
+   * Piercing Darkness, and by Last Embrace or Dawning Shadow).
+   */
   private markHit: DamageInstance | undefined;
 
   private processMarks(inst: DamageInstance) {

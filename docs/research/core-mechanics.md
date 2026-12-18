@@ -68,7 +68,7 @@ Expected per-attack multiplier = 1 + min(critChance, 1) × (CritMult − 1)
 |---|---|---|---|
 | Yasuo | Total crit ×0.95 (`CritDamageMod 0.95`). Crit chance ×2. Each 1% crit above 100% gives 0.5 bonus AD | 190% / 218.5% | V26.01 set −10%; V26.17 cut it to −5% |
 | Yone | Same as Yasuo (×0.95). Every second attack is 50% physical / 50% magic | 190% / 218.5% | V26.17 |
-| Senna | Total crit ×0.80 | 160% / 184% | V26.13 (0.85), V26.14 (0.80) |
+| Senna | Total crit ×0.80 (`CritDamageMod 0.8`). With IE the practice tool (16.24) shows less than the 184% that gives: 183% in her tooltip, a crit of 248 at 135.8 AD, so about 182.5% (160% + 75% of IE's 30%) | 160% / 182.5% | V26.13 (0.85), V26.14 (0.80) |
 | Jhin | Total crit ×0.75 (`CritReductionPercent 0.25`). His 4th shot always crits | 150% / 172.5% | V26.01 (was 14% off 175%) |
 | Ashe | Record crit multiplier is 1.0, so crits add no damage (they only strengthen the slow). Instead **every** attack deals bonus damage equal to critChance × (100% + bonus crit damage) of the attack's damage | 100% on crit; passive bonus 0–100% (+0–30% with IE) | V26.01 raised the ratio from 75% to 100% |
 | Graves | A crit fires 6 pellets instead of 4. Each pellet × (1 + 0.5 × (CritMult − 1)) (`CritDamageRatio 0.5`), so 150% / 165% per pellet. If all pellets hit, about 2× a normal 4-pellet attack | ≈279.8–399.8% AD (all pellets, by level) | V26.01, Jan 9 hotfix (35%→50%) |
