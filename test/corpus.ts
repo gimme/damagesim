@@ -18,7 +18,7 @@ export function cases(data: GameData): Record<string, Omit<Scenario, "champion">
       items: ["Kraken Slayer", "Infinity Edge", "Berserker's Greaves", "Phantom Dancer"],
       runes: ["Lethal Tempo", "Presence of Mind", "Legend: Alacrity", "Cut Down", 5005, 5008, 5001],
       combo: "AA Q AA W AA E AA R AA AA AA",
-      target: { preset: "bruiser", levelDiff: 1 },
+      target: { preset: "fighter", levelDiff: 1 },
     },
   };
 }
@@ -40,7 +40,7 @@ export function corpus(data: GameData): CorpusCase[] {
 const RANKINGS: Record<string, Scenario["target"]> = {
   Ahri: undefined,
   Zed: { champion: "Jinx", items: ["Infinity Edge", "Berserker's Greaves"] },
-  Jinx: { preset: "bruiser" },
+  Jinx: { preset: "fighter" },
   Garen: { preset: "tank", levelDiff: 2 },
   Ornn: { maxHp: 2500, armor: 90, mr: 60 },
 };

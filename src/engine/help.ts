@@ -14,7 +14,7 @@ export const SCENARIO_HELP = `Scenario JSON (all fields except champion and comb
   "combo": "E Q W R AA ignite",       // or an array of steps (below)
   "target": {                         // either a preset…
     "preset": "tank", "levelDiff": 0, "hpPercent": 100
-    // squishy | bruiser | tank: class-average base stats + a typical build for the target's level
+    // squishy | fighter | tank: class-average base stats + a typical build for the target's level
     // (boots ~lvl 7, first item ~9, 6 items at 18; "items" replaces it) + health shards.
     // levelDiff: target level minus yours. Only the items' stats count, not their passives.
     // …or a champion: "champion": "Jinx", "levelDiff": -1, "items": ["Infinity Edge"]  ("level" = absolute)

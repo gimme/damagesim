@@ -22,7 +22,7 @@ const address = (ui: UI) => {
 /** A scenario's codes, its address's hash. */
 const codeOf = (state: Record<string, any>) => addressOf(state).split("#")[1];
 
-const lux = { champion: "Lux", target: { mode: "bruiser" } };
+const lux = { champion: "Lux", target: { mode: "fighter" } };
 
 test("the state survives a reload, and a link that isn't a page's has a page of its own", async ({ ui }) => {
   const { page, step } = ui;
@@ -78,7 +78,7 @@ test("the state survives a reload, and a link that isn't a page's has a page of 
     async () => {
       expect(address(ui)).toBe(addressOf(lux));
       await expect(champion).toHaveValue("Lux");
-      await expect(ui.card("Target").getByRole("button", { name: "Bruiser" })).toHaveAttribute("aria-pressed", "true");
+      await expect(ui.card("Target").getByRole("button", { name: "Fighter" })).toHaveAttribute("aria-pressed", "true");
     },
   );
   await step(
@@ -184,10 +184,10 @@ test("a link entered in the address bar on the page loads, as Back and Forward d
   const { page, step } = ui;
   const champion = ui.card("Champion").getByRole("searchbox", { name: "Champion" });
   const level = ui.card("Champion").getByRole("slider", { name: "Champion level" });
-  const bruiser = ui.card("Target").getByRole("button", { name: "Bruiser" });
+  const fighter = ui.card("Target").getByRole("button", { name: "Fighter" });
   // Set before a link: still there after it, so the page didn't reload.
   const stayed = () => page.evaluate(() => (window as any).stayed === true);
-  const bruiserZed = { champion: "Zed", target: { mode: "bruiser" } };
+  const fighterZed = { champion: "Zed", target: { mode: "fighter" } };
   const entries = () => page.evaluate(() => history.length);
   let before = 0;
 
@@ -215,13 +215,13 @@ test("a link entered in the address bar on the page loads, as Back and Forward d
     },
   );
   await step(
-    "a link to Zed against a bruiser: that scenario, without a reload",
-    () => page.goto(addressOf(bruiserZed)),
+    "a link to Zed against a fighter: that scenario, without a reload",
+    () => page.goto(addressOf(fighterZed)),
     async () => {
-      await expect(bruiser).toHaveAttribute("aria-pressed", "true");
+      await expect(fighter).toHaveAttribute("aria-pressed", "true");
       await expect(level).toHaveValue("11");
       expect(await stayed()).toBe(true);
-      expect(address(ui)).toBe(addressOf(bruiserZed));
+      expect(address(ui)).toBe(addressOf(fighterZed));
     },
   );
   await step(
@@ -229,14 +229,14 @@ test("a link entered in the address bar on the page loads, as Back and Forward d
     () => page.goBack(),
     async () => {
       await expect(level).toHaveValue("20");
-      await expect(bruiser).toHaveAttribute("aria-pressed", "false");
+      await expect(fighter).toHaveAttribute("aria-pressed", "false");
     },
   );
   await step(
-    "Forward: against a bruiser",
+    "Forward: against a fighter",
     () => page.goForward(),
     async () => {
-      await expect(bruiser).toHaveAttribute("aria-pressed", "true");
+      await expect(fighter).toHaveAttribute("aria-pressed", "true");
       await expect(level).toHaveValue("11");
     },
   );
@@ -244,13 +244,13 @@ test("a link entered in the address bar on the page loads, as Back and Forward d
     "a hash that isn't a page's: nothing changes, and the address is the page's again",
     () => page.goto("/zed/#notacode!!"),
     async () => {
-      await expect(bruiser).toHaveAttribute("aria-pressed", "true");
-      expect(address(ui)).toBe(addressOf(bruiserZed));
+      await expect(fighter).toHaveAttribute("aria-pressed", "true");
+      expect(address(ui)).toBe(addressOf(fighterZed));
       expect(await stayed()).toBe(true);
     },
   );
   await step(
-    "Lux picked, her option a link to her page: a fresh build of hers against the bruiser, a history entry of its own",
+    "Lux picked, her option a link to her page: a fresh build of hers against the fighter, a history entry of its own",
     async () => {
       before = await entries();
       await champion.click();
@@ -258,7 +258,7 @@ test("a link entered in the address bar on the page loads, as Back and Forward d
       const option = ui.card("Champion").getByRole("option").filter({ hasText: /^Lux/ });
       await expect(option).toHaveAttribute(
         "href",
-        addressOf({ champion: "Lux", items: [null, null, null, null, null, null], runes: RESET_STATE.runes, target: { mode: "bruiser" } }),
+        addressOf({ champion: "Lux", items: [null, null, null, null, null, null], runes: RESET_STATE.runes, target: { mode: "fighter" } }),
       );
       await option.click();
     },
@@ -267,10 +267,10 @@ test("a link entered in the address bar on the page loads, as Back and Forward d
         ...RESET_STATE,
         champion: "Lux",
         combo: "E Q W R AA wait{2s} R AA",
-        target: { ...RESET_STATE.target, mode: "bruiser" },
+        target: { ...RESET_STATE.target, mode: "fighter" },
       });
       expect(address(ui)).toBe(
-        addressOf({ champion: "Lux", items: [null, null, null, null, null, null], runes: RESET_STATE.runes, target: { mode: "bruiser" } }),
+        addressOf({ champion: "Lux", items: [null, null, null, null, null, null], runes: RESET_STATE.runes, target: { mode: "fighter" } }),
       );
       expect(await entries()).toBe(before + 1);
       expect(await stayed()).toBe(true);
@@ -281,7 +281,7 @@ test("a link entered in the address bar on the page loads, as Back and Forward d
     () => page.goBack(),
     async () => {
       await expect(champion).toHaveValue("Zed");
-      expect(address(ui)).toBe(addressOf(bruiserZed));
+      expect(address(ui)).toBe(addressOf(fighterZed));
     },
   );
   await step(

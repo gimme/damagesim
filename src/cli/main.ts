@@ -52,7 +52,7 @@ Scenario options (simulate / compare / rank-items / optimize / combo-order / swe
   -i, --items <a,b,c>           -r, --runes <a,b,c>         -o, --options key=value,...
   --combo "<steps>"             combo shorthand: Q W E R P, AA, AA*3, AA!/Q! (crit), AA?/Q? (no crit), Q:variant, ignite, item:<name>, E{0.5s}, R{3}, wait{1.5s}
   --target hp=2000,armor=80,mr=50[,bonusHp=..,bonusArmor=..,bonusMr=..,hpPercent=50,dr=0.1]
-  --target squishy|bruiser|tank[,hpPercent=..]   archetype whose stats follow its level (typical build)
+  --target squishy|fighter|tank[,hpPercent=..]   archetype whose stats follow its level (typical build)
   --target-champion <name>      --target-items <a,b>  the champion's items, or a preset's in place of its typical build
   --target-level-diff <n>       target level relative to yours (default 0)   --target-level <n> absolute
   --scenario <file.json|->      load a full scenario (JSON) instead; flags above override it
@@ -141,7 +141,7 @@ function buildScenario(): Scenario {
       .map((x) => x.trim().toLowerCase())
       .find((x) => x && !x.includes("="));
     if (preset) {
-      if (!isTargetPreset(preset)) throw new Error(`unknown target preset "${preset}" (squishy, bruiser, tank)`);
+      if (!isTargetPreset(preset)) throw new Error(`unknown target preset "${preset}" (squishy, fighter, tank)`);
       t.preset = preset;
     }
     if (o["target-level"]) t.level = Number(o["target-level"]);

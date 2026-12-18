@@ -11,10 +11,10 @@ import { ITEMS_BY_LEVEL_RULE, TARGET_PRESETS, itemsAtLevel, levelForItems, prese
 import type { SimResult } from "../../engine/sim.ts";
 import { findItem } from "../../engine/gamedata.ts";
 
-const MODE_LABEL: Record<TargetMode, string> = { squishy: "Squishy", bruiser: "Bruiser", tank: "Tank", champion: "Champion", custom: "Custom" };
+const MODE_LABEL: Record<TargetMode, string> = { squishy: "Squishy", fighter: "Fighter", tank: "Tank", champion: "Champion", custom: "Custom" };
 const MODE_TITLE: Record<TargetMode, string> = {
   squishy: TARGET_PRESETS.squishy.description,
-  bruiser: TARGET_PRESETS.bruiser.description,
+  fighter: TARGET_PRESETS.fighter.description,
   tank: TARGET_PRESETS.tank.description,
   champion: "A champion at a level, with the items you pick",
   custom: "Your own numbers, starting from the target you had",

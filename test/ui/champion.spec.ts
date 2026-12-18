@@ -446,18 +446,18 @@ test("another champion: a page of their own with a fresh build and the rest as i
     },
   );
   await step(
-    "Youmuu's bought, primary Domination, level 1, a bruiser",
+    "Youmuu's bought, primary Domination, level 1, a fighter",
     async () => {
       await slots.nth(0).click();
       await items.getByRole("searchbox", { name: "Search items" }).fill("youmuu");
       await items.getByRole("searchbox", { name: "Search items" }).press("Enter");
       await primary("Domination").click();
       await level.press("Home");
-      await target("Bruiser").click();
+      await target("Fighter").click();
     },
     async () => {
       zed = await ui.state();
-      expect(zed).toMatchObject({ items: [3142, null, null, null, null, null], runes: { primary: "Domination" }, level: 1, target: { mode: "bruiser" } });
+      expect(zed).toMatchObject({ items: [3142, null, null, null, null, null], runes: { primary: "Domination" }, level: 1, target: { mode: "fighter" } });
     },
   );
   await step(

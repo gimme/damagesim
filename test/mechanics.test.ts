@@ -9,7 +9,7 @@ import type { DamageInstance } from "../src/engine/effects.ts";
 import { findItem, findRune } from "../src/engine/gamedata.ts";
 import { clampCombo, fitCombo, formatCombo, parseCombo } from "../src/engine/combo.ts";
 import { rankItems } from "../src/engine/analysis.ts";
-import { levelForLegendary } from "../src/engine/presets.ts";
+import { levelForLegendary, type TargetPreset } from "../src/engine/presets.ts";
 import { getKit, curatedChampionIds } from "../src/kits/index.ts";
 
 const data = loadGameData();
@@ -1056,6 +1056,26 @@ test("A preset's items replace its typical build; only their stats count", () =>
   const none = at({ preset: "tank", items: [] });
   assert.equal(none.bonusArmor, 0);
   assert.ok(none.bonusHp > 0, "health shards stay");
+});
+
+test("The fighter preset: damage items with health and a resist item or two late, between the squishy and the tank", () => {
+  const at = (preset: TargetPreset, level: number) => simulate(data, { champion: "Ahri", level, combo: "AA", target: { preset } }).target;
+  const of = (items: string[], stat: string) => items.reduce((sum, x) => sum + (findItem(data, x).stats[stat] ?? 0), 0);
+  const build = ["Plated Steelcaps", "Trinity Force", "Sundered Sky", "Sterak's Gage", "Death's Dance", "Maw of Malmortius"];
+  // Boots and two items at 11, all six at 18; one health shard, the scaling one (10 to 180).
+  const [f11, f18] = [at("fighter", 11), at("fighter", 18)];
+  near2(f11.bonusHp, of(build.slice(0, 3), "hp") + 10 + (170 * 10) / 17);
+  near2(f11.bonusArmor, of(["Plated Steelcaps"], "armor"));
+  near2(f11.bonusMr, 0);
+  near2(f18.bonusHp, of(build, "hp") + 180);
+  near2(f18.bonusArmor, of(["Plated Steelcaps", "Death's Dance"], "armor"));
+  near2(f18.bonusMr, of(["Maw of Malmortius"], "mr"));
+  for (const level of [9, 11, 14, 16, 18]) {
+    const [squishy, fighter, tank] = (["squishy", "fighter", "tank"] as const).map((p) => at(p, level));
+    assert.ok(squishy.maxHp < fighter.maxHp, `more health than the squishy at ${level}`);
+    assert.ok(fighter.armor < tank.armor && fighter.mr <= tank.mr, `fewer resists than the tank at ${level}`);
+  }
+  assert.ok(f18.maxHp < at("tank", 18).maxHp - 1000, "a full tank build has far more health");
 });
 
 test("Target totals keep the base and set the bonus; a bonus adds to the base; raw numbers are base", () => {

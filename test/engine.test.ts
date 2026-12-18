@@ -644,7 +644,7 @@ test("rank items: a hit that lands only with the item is a proc with all its par
     items: ["Kraken Slayer", "Infinity Edge", "Berserker's Greaves", "Phantom Dancer"],
     runes: ["Lethal Tempo", "Presence of Mind", "Legend: Alacrity", "Cut Down", 5005, 5008, 5001],
     combo: "AA Q AA W AA E AA R AA AA AA",
-    target: { preset: "bruiser" as const, levelDiff: 1 },
+    target: { preset: "fighter" as const, levelDiff: 1 },
   };
   const tibbers = (items: string[]) => {
     const events = simulate(data, { ...annie, items }).events.filter((e) => e.sourceLabel === "Summon: Tibbers");
@@ -1533,7 +1533,7 @@ test("item sets: a pair of boots takes no item's level: bought where it adds the
 });
 
 test("item sets: progress, one simulation at a time, its total a guess near the end's", () => {
-  const base = { champion: "Jinx", level: 13, items: ["Infinity Edge"], combo: "AA AA AA W AA AA", target: { preset: "bruiser" as const } };
+  const base = { champion: "Jinx", level: 13, items: ["Infinity Edge"], combo: "AA AA AA W AA AA", target: { preset: "fighter" as const } };
   const search = searchItemSets(data, base, { size: 2, limit: 5 });
   let step = search.next();
   const steps: { done: number; total: number }[] = [];

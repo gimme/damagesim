@@ -22,7 +22,7 @@ export interface TargetStats {
 /** Who you hit: a preset whose stats follow its level, a champion with items, or custom numbers. */
 export type TargetMode = TargetPreset | "champion" | "custom";
 
-export const TARGET_MODES: TargetMode[] = ["squishy", "bruiser", "tank", "champion", "custom"];
+export const TARGET_MODES: TargetMode[] = ["squishy", "fighter", "tank", "champion", "custom"];
 
 interface TargetCommon {
   hpPercent: number;

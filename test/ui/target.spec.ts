@@ -39,12 +39,12 @@ test("presets and their builds", async ({ ui }) => {
     },
   );
   await step(
-    "Bruiser",
-    () => mode("Bruiser").click(),
+    "Fighter",
+    () => mode("Fighter").click(),
     async () => {
-      await expect(mode("Bruiser")).toHaveAttribute("aria-pressed", "true");
+      await expect(mode("Fighter")).toHaveAttribute("aria-pressed", "true");
       await expect(mode("Squishy")).toHaveAttribute("aria-pressed", "false");
-      expect((await ui.state()).target.mode).toBe("bruiser");
+      expect((await ui.state()).target.mode).toBe("fighter");
     },
   );
   await step(

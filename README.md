@@ -38,7 +38,7 @@ passives or actives, the rest stats only), as are all live runes and Ignite. See
 
 - **Full combo simulation.** Abilities, basic attacks, item actives and Ignite play out in order, with
   cast times, attack windups, missile travel, cooldowns, DoTs and stacking effects.
-- **Flexible targets.** Fight a squishy, bruiser or tank preset scaled to its level, a real champion
+- **Flexible targets.** Fight a squishy, fighter or tank preset scaled to its level, a real champion
   with items, or raw health, armor and magic resist.
 - **Item value ranking.** See which item adds the most damage to your build, or the most DPS, either
   per gold or in total, for your next slot or in place of an item you already own. It can also rank

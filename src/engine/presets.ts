@@ -1,4 +1,4 @@
-// Target archetypes ("squishy", "bruiser", "tank") whose stats follow the target's level.
+// Target archetypes ("squishy", "fighter", "tank") whose stats follow the target's level.
 //
 // A preset = the average base stats of its champion class (game data, Riot's primary class tag)
 // at the target level + the items of a typical build for that level (real items from the game
@@ -9,7 +9,7 @@ import type { ChampionBaseStats, ItemData } from "./data-types.ts";
 import { findItem, type GameData } from "./gamedata.ts";
 import { GAME } from "./stats.ts";
 
-export type TargetPreset = "squishy" | "bruiser" | "tank";
+export type TargetPreset = "squishy" | "fighter" | "tank";
 
 export interface PresetDef {
   label: string;
@@ -30,12 +30,13 @@ export const TARGET_PRESETS: Record<TargetPreset, PresetDef> = {
     shards: { flat: false, scaling: true },
     description: "Average marksman, mage and assassin with a damage build.",
   },
-  bruiser: {
-    label: "Bruiser",
+  // What a Camille or a Jax buys: damage with health on it, and a resist item or two late.
+  fighter: {
+    label: "Fighter",
     classes: ["Fighter"],
-    build: ["Mercury's Treads", "Stridebreaker", "Sterak's Gage", "Death's Dance", "Spirit Visage", "Dead Man's Plate"],
-    shards: { flat: true, scaling: true },
-    description: "Average fighter with a health-and-resists bruiser build.",
+    build: ["Plated Steelcaps", "Trinity Force", "Sundered Sky", "Sterak's Gage", "Death's Dance", "Maw of Malmortius"],
+    shards: { flat: false, scaling: true },
+    description: "Average fighter with a damage-and-health build, as Camille or Jax buys.",
   },
   tank: {
     label: "Tank",
