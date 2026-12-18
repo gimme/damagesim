@@ -17,6 +17,8 @@ export const SCENARIO_HELP = `Scenario JSON (all fields except champion and comb
     // squishy | fighter | tank: class-average base stats + a typical build for the target's level
     // (boots ~lvl 7, first item ~9, 6 items at 18; "items" replaces it) + health shards.
     // levelDiff: target level minus yours. Only the items' stats count, not their passives.
+    // "items" are in the order the target buys them (null: one without health or resists): the order to
+    // buy an item set in (rank-items --size) has as many of them as it has bought by each level.
     // …or a champion: "champion": "Jinx", "levelDiff": -1, "items": ["Infinity Edge"]  ("level" = absolute)
     // …or raw stats: "maxHp": 2000, "armor": 80, "bonusArmor": 30, "mr": 50, "bonusMr": 10, "bonusHp": 600,
     //   "damageReduction": 0. Totals (maxHp, armor, mr) include the bonus parts; raw numbers are all base

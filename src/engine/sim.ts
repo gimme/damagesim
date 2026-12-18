@@ -65,8 +65,12 @@ export interface TargetSpec {
   level?: number;
   /** Target level relative to the attacker's (used when `level` is not given). Default 0. */
   levelDiff?: number;
-  /** The champion's items, or a preset's in place of its typical build. Only their stats count. */
-  items?: (number | string)[];
+  /**
+   * The champion's items, or a preset's in place of its typical build, in the order it buys them: an
+   * item set's order has as many of them as it has bought by each level (analysis.ts, targetBuildAt).
+   * null = an item without health or resists, one of the build all the same. Only their stats count.
+   */
+  items?: (number | string | null)[];
   label?: string;
   /**
    * Totals and bonus parts of health, armor and MR. A total keeps the champion's or preset's base
@@ -3727,7 +3731,7 @@ function resolveTarget(data: GameData, spec: TargetSpec, attackerLevel: number):
   let level: number | undefined;
   const hasBase = !!(spec.champion || spec.preset);
   if (hasBase) {
-    const items = spec.items?.map((q) => findItem(data, q));
+    const items = spec.items?.filter((q): q is number | string => q !== null).map((q) => findItem(data, q));
     let st: Stats;
     if (spec.champion) {
       const c = findChampion(data, spec.champion);

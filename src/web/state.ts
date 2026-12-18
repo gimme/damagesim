@@ -141,7 +141,9 @@ export function scenarioKey(sc: Scenario): string {
 
 export function toTargetSpec(t: TargetState): TargetSpec {
   const hp = { hpPercent: t.hpPercent, damageReduction: t.damageReduction };
-  if (t.mode === "champion") return { champion: t.champion, levelDiff: t.levelDiff, items: buildItems(t.items), ...hp };
+  // The target's items as they are, in the order it buys them, a preset's slots without health or
+  // resists among them: an item set's order has as many as it has bought by each level.
+  if (t.mode === "champion") return { champion: t.champion, levelDiff: t.levelDiff, items: t.items, ...hp };
   if (t.mode === "custom")
     return {
       maxHp: t.base.hp + t.bonus.hp,
@@ -152,7 +154,7 @@ export function toTargetSpec(t: TargetState): TargetSpec {
       bonusMr: t.bonus.mr,
       ...hp,
     };
-  return { preset: t.mode, levelDiff: t.levelDiff, ...(t.build ? { items: buildItems(t.build) } : {}), ...hp };
+  return { preset: t.mode, levelDiff: t.levelDiff, ...(t.build ? { items: t.build } : {}), ...hp };
 }
 
 // A code is a run of tagged fields (see fields) in base 62, letters and digits only: a build's

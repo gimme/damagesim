@@ -11,6 +11,7 @@
 
 import { test, expect, attrs, holdAnswers, jobsSent, num, texts, watchWorker, DATA, type UI } from "./ui.ts";
 import type { Locator } from "@playwright/test";
+import { TARGET_PRESETS } from "../../src/engine/presets.ts";
 
 // Every step checks the ranking as the build then is.
 test.use({ itemValue: true });
@@ -378,6 +379,39 @@ test("sets of as many items as each add, fewer than asked for where the boots sl
       await expect(rows).toHaveCount(0);
       await expect(listing).toHaveText("");
       await expect(card.getByRole("status", { name: "Simulating" })).toHaveCount(0);
+    },
+  );
+});
+
+test("a target's build of your own: a set's items in the order to buy them on what it has bought of it by each level, as on its typical build", async ({
+  ui,
+}) => {
+  const { step } = ui;
+  const { rows, names } = parts(ui);
+  const listed = async () => {
+    const sets: string[][] = [];
+    for (let i = 0; i < (await rows.count()); i++) sets.push(await names(rows.nth(i)));
+    return sets;
+  };
+  // Gangplank at 18 with no items, a tank of his level: all six of its typical build.
+  const gangplank = { champion: "Gangplank", level: 18, skillOrder: "QEW", items: [null, null, null, null, null, null], combo: "Q:chain Q", next: 3 };
+  const build = TARGET_PRESETS.tank.build.map((name) => Object.values(DATA.items).find((i) => i.name === name)!.id);
+  let typical: string[][] = [];
+  await step(
+    "load against a tank: the best sets of 3",
+    () => ui.open({ ...gangplank, target: { mode: "tank" } }),
+    async () => {
+      typical = await listed();
+      expect(typical.length).toBeGreaterThan(1);
+      for (const set of typical) expect(set).toHaveLength(3);
+    },
+  );
+  await step(
+    "its typical build as a build of your own: the same sets, each bought in the same order, not as on all six at level 9",
+    () => ui.open({ ...gangplank, target: { mode: "tank", build } }),
+    async () => {
+      await expect(ui.card("Target").getByRole("button", { name: "Use the typical build" })).toBeVisible();
+      expect(await listed()).toEqual(typical);
     },
   );
 });

@@ -271,6 +271,20 @@ test("the target: what its mode takes, and nothing of the other modes'", () => {
   assert.deepEqual(target(custom), custom);
 });
 
+test("the target's items in its scenario: as they are, in the order it buys them, a preset's slots without health or resists among them", () => {
+  const items = (t: UIState["target"]) => toScenario(data, { ...RESET_STATE, target: t }).target?.items;
+  const common = { levelDiff: 0, hpPercent: 100, damageReduction: 0 };
+  assert.deepEqual(items({ mode: "squishy", ...common, build: [null, 3157, null, 3026] }), [null, 3157, null, 3026]);
+  assert.equal(items({ mode: "squishy", ...common }), undefined);
+  assert.deepEqual(items({ mode: "champion", champion: "Malphite", ...common, items: [3143, 3075] }), [3143, 3075]);
+  // A slot without health or resists adds nothing: the same target as without it.
+  const target = (t: UIState["target"]) => {
+    const { label: _, ...stats } = simulate(data, toScenario(data, { ...RESET_STATE, target: t })).target;
+    return stats;
+  };
+  assert.deepEqual(target({ mode: "squishy", ...common, build: [null, 3157, null, 3026] }), target({ mode: "squishy", ...common, build: [3026, 3157] }));
+});
+
 test("a champion's path: its name in lowercase, words joined by hyphens; read in any case, by name or key", () => {
   const path = (champion: string) => encodeState(data, { ...RESET_STATE, champion });
   assert.deepEqual(["MissFortune", "Kaisa", "DrMundo", "Nunu", "MonkeyKing", "JarvanIV"].map(path), [

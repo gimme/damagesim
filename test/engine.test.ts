@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadGameData } from "../src/node/load.ts";
 import { loadAllKits } from "../src/node/kits.ts";
-import { simulate, Sim, resolveRanks, type Scenario } from "../src/engine/sim.ts";
+import { simulate, Sim, resolveRanks, type Scenario, type TargetSpec } from "../src/engine/sim.ts";
 import { effectiveResist, resistMultiplier } from "../src/engine/damage.ts";
 import { computeStats, emptyMods, levelStats } from "../src/engine/stats.ts";
 import { statProgression, evalPart } from "../src/engine/calc.ts";
@@ -30,6 +30,7 @@ import {
   type ItemSet,
 } from "../src/engine/analysis.ts";
 import { findItem } from "../src/engine/gamedata.ts";
+import { TARGET_PRESETS, itemsAtLevel } from "../src/engine/presets.ts";
 import type { ItemData } from "../src/engine/data-types.ts";
 import { stackedStats } from "../src/engine/items.ts";
 import { formatNumber, itemText, renderTooltip, runeText } from "../src/engine/tooltip.ts";
@@ -1447,14 +1448,15 @@ test("item sets: their gain split as an item's is, their own hits by item; a set
 /**
  * A set's items in the order to buy them, from scratch: the greedy pass, each step at the level the
  * build's next item is bought at, its boots aside (the first at 9, then 11, 14, 16 and 18), where the
- * one that adds the most per gold of those left is bought, a pair of boots among them.
+ * one that adds the most per gold of those left is bought, a pair of boots among them. On the
+ * scenario's target as it's given at every level, or on `targetAt`'s at each.
  */
-function buyOrder(base: Scenario & { items: string[] }, ids: number[], metric: "damage" | "dps" = "damage") {
+function buyOrder(base: Scenario & { items: string[] }, ids: number[], metric: "damage" | "dps" = "damage", targetAt?: (level: number) => TargetSpec) {
   const LEVELS = [9, 11, 14, 16, 18];
   const boots = (id: number) => data.items[id].tags.includes("Boots");
   const owned = base.items.map((q) => findItem(data, q).id);
   const total = (items: number[], level: number) => {
-    const r = simulate(data, { ...base, level, items: [...owned, ...items] });
+    const r = simulate(data, { ...base, level, ...(targetAt ? { target: targetAt(level) } : {}), items: [...owned, ...items] });
     return metric === "dps" ? r.dps : r.totalDamage;
   };
   const order: number[] = [];
@@ -1514,6 +1516,86 @@ test("item sets: the order to buy a set in is each item's level's, not the scena
     [reaver, voltaic, dominik, "Infinity Edge", "The Collector"],
   );
   for (const s of sets) assert.deepEqual(idsOf(s), buyOrder(base, idsOf(s)));
+});
+
+test("item sets: a target given items has, where each item of a set is bought, as many of them as it has bought by then, in the order given", () => {
+  const base = {
+    champion: "Gangplank",
+    level: 18,
+    skillOrder: "QEW",
+    items: [] as string[],
+    runes: ["Stormraider's Surge", "Nimbus Cloak", "Transcendence", "Scorch", "Legend: Haste", "Cut Down", 5008, 5008, 5011],
+    options: { "energized.ready": 1 },
+    combo: "Q:chain Q",
+  };
+  const candidates = [
+    "Essence Reaver",
+    "Voltaic Cyclosword",
+    "Lord Dominik's Regards",
+    "Infinity Edge",
+    "The Collector",
+    "Bastionbreaker",
+    "Mortal Reminder",
+    "Trinity Force",
+  ];
+  const sets = (target: TargetSpec, level = 18) => rankItemSets(data, { ...base, level, target }, { size: 5, candidates, limit: 3 }).sets;
+  const names = (ids: number[]) => ids.map((id) => data.items[id].name);
+  /** A target with what it has bought of its items at your level: as many as the typical build has at its own. */
+  const bought =
+    (t: TargetSpec, levelDiff = 0) =>
+    (level: number): TargetSpec => ({ ...t, items: t.items!.slice(0, itemsAtLevel(level + levelDiff)) });
+
+  // A preset given its typical build, all six at 18, is the preset: the same sets, bought in the same
+  // order. The squishy's first four are without health or resists, slots of its build all the same.
+  assert.deepEqual(TARGET_PRESETS.squishy.build.slice(0, 4), [null, null, null, null]);
+  for (const preset of ["squishy", "fighter", "tank"] as const)
+    assert.deepEqual(sets({ preset, items: TARGET_PRESETS[preset].build }), sets({ preset }), preset);
+
+  // Not the order on all six at every level: with the tank's whole build's armor where the first item is
+  // bought, at 9, Voltaic Cyclosword then Lord Dominik's Regards then Essence Reaver; with its boots and
+  // Sunfire Aegis there, Essence Reaver first, and Voltaic Cyclosword third.
+  const tank: TargetSpec = { preset: "tank", items: TARGET_PRESETS.tank.build };
+  const [best] = sets(tank);
+  const whole = buyOrder({ ...base, target: tank }, idsOf(best));
+  assert.deepEqual(
+    [names(idsOf(best)).slice(0, 3), names(whole).slice(0, 3)],
+    [
+      ["Essence Reaver", "Lord Dominik's Regards", "Voltaic Cyclosword"],
+      ["Voltaic Cyclosword", "Lord Dominik's Regards", "Essence Reaver"],
+    ],
+  );
+  assert.deepEqual(idsOf(best), buyOrder({ ...base, target: tank }, idsOf(best), "damage", bought(tank)));
+
+  // A champion's items too, by its level: two ahead of yours, it has boots and two items where your first is bought.
+  const ornn: TargetSpec = { champion: "Ornn", levelDiff: 2, items: TARGET_PRESETS.tank.build };
+  assert.equal(itemsAtLevel(9 + 2), 3);
+  for (const s of sets(ornn)) assert.deepEqual(idsOf(s), buyOrder({ ...base, target: ornn }, idsOf(s), "damage", bought(ornn, 2)));
+  // All of them where it has no more to buy: two items, both from level 9 on.
+  const two: TargetSpec = { preset: "tank", items: ["Plated Steelcaps", "Thornmail"] };
+  for (const s of sets(two)) assert.deepEqual(idsOf(s), buyOrder({ ...base, target: two }, idsOf(s)));
+  // And where its level is its own, not yours by a difference: it's the same target at every level.
+  const fixed: TargetSpec = { champion: "Ornn", level: 18, items: TARGET_PRESETS.tank.build };
+  for (const s of sets(fixed)) assert.deepEqual(idsOf(s), buyOrder({ ...base, target: fixed }, idsOf(s)));
+
+  // More items than it has bought at the scenario's own level, the fighter's six at 11: the sets are
+  // ranked on them all, as the page has it, and bought in the order on its boots and two items there, as
+  // at any level, which isn't the order with all six at 11, where the second item is bought: after Essence
+  // Reaver, Lord Dominik's Regards on those, Voltaic Cyclosword on Plated Steelcaps' armor alone.
+  const fighter: TargetSpec = { preset: "fighter", items: TARGET_PRESETS.fighter.build };
+  const early = sets(fighter, 11);
+  assert.ok(early.length > 0);
+  for (const s of early) {
+    near(s.totalDamage, simulate(data, { ...base, level: 11, target: fighter, items: idsOf(s) }).totalDamage, 0.05);
+    assert.deepEqual(idsOf(s), buyOrder({ ...base, level: 11, target: fighter }, idsOf(s), "damage", bought(fighter)));
+  }
+  const wholeAt11 = (level: number) => (level === 11 ? fighter : bought(fighter)(level));
+  assert.deepEqual(
+    [names(idsOf(early[0])).slice(0, 2), names(buyOrder({ ...base, level: 11, target: fighter }, idsOf(early[0]), "damage", wholeAt11)).slice(0, 2)],
+    [
+      ["Essence Reaver", "Voltaic Cyclosword"],
+      ["Essence Reaver", "Lord Dominik's Regards"],
+    ],
+  );
 });
 
 test("item sets: a pair of boots takes no item's level: bought where it adds the most per gold of the items left", () => {
