@@ -64,7 +64,7 @@ test("phone width", async ({ ui }) => {
       ];
       let right = title.x + title.width;
       for (const l of [
-        page.getByRole("button", { name: "Reset" }),
+        page.getByRole("button", { name: "Reset", exact: true }),
         page.getByRole("button", { name: "Toggle dark mode" }),
         page.getByRole("link", { name: "damagesim on GitHub" }),
       ]) {

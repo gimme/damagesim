@@ -1,7 +1,7 @@
-// What every card shares: its frame, a number field, number formatting, prop merging, undo and a
-// chevron. Icons, pickers, hover cards and drag and drop have their own files.
+// What every card shares: its frame, a field under its label and a field's reset, number formatting,
+// prop merging, undo and a chevron. Icons, pickers, hover cards and drag and drop have their own files.
 
-import { useState, type ReactNode, type RefObject } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 export function Card({ title, right, children }: { title: ReactNode; right?: ReactNode; children: ReactNode }) {
   return (
@@ -30,8 +30,10 @@ export const Chevron = () => (
 );
 
 /**
- * Beside a field that's off its default, and only then, so it says that it is: a click puts the
- * default back, `to` in its tooltip. With the keyboard the focus goes on to `field`, as the button goes.
+ * A field's reset: there only while the field is off its default, so it says that it is, and a click
+ * puts the default back, `to` in its tooltip. It stands where there's room without it (after the
+ * field's label, or at the end of the label's room before the field), so nothing moves as it comes
+ * and goes. With the keyboard the focus goes on to `field`, as the button goes.
  */
 export const ResetButton = ({ label, to, onReset, field }: { label: string; to: string; onReset: () => void; field?: RefObject<HTMLElement | null> }) => (
   <button
@@ -49,6 +51,21 @@ export const ResetButton = ({ label, to, onReset, field }: { label: string; to: 
   </button>
 );
 
+/** A field under its label, the field given the id the label is for; `reset` after the label (a ResetButton, while the field is off its default). */
+export function Field({ label, reset, children }: { label: ReactNode; reset?: ReactNode; children: (id: string) => ReactNode }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <span className="field-head">
+        <label htmlFor={id}>{label}</label>
+        {reset}
+      </span>
+      {children(id)}
+    </div>
+  );
+}
+
+/** A number under its label. With `dflt`, what it is unless changed, its reset while it's another. */
 export function NumberField({
   label,
   value,
@@ -57,6 +74,7 @@ export function NumberField({
   min,
   max,
   width,
+  dflt,
 }: {
   label: string;
   value: number;
@@ -65,20 +83,28 @@ export function NumberField({
   min?: number;
   max?: number;
   width?: number;
+  dflt?: number;
 }) {
+  const field = useRef<HTMLInputElement>(null);
   return (
-    <label className="field">
-      {label}
-      <input
-        type="number"
-        value={Number.isFinite(value) ? value : 0}
-        step={step}
-        min={min}
-        max={max}
-        style={width ? { width } : undefined}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
-    </label>
+    <Field
+      label={label}
+      reset={dflt !== undefined && value !== dflt && <ResetButton label={label} to={String(dflt)} onReset={() => onChange(dflt)} field={field} />}
+    >
+      {(id) => (
+        <input
+          id={id}
+          ref={field}
+          type="number"
+          value={Number.isFinite(value) ? value : 0}
+          step={step}
+          min={min}
+          max={max}
+          style={width ? { width } : undefined}
+          onChange={(e) => onChange(Number(e.target.value))}
+        />
+      )}
+    </Field>
   );
 }
 

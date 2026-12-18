@@ -306,7 +306,7 @@ test("Reset", async ({ ui }) => {
   await step(
     "Reset, its title naming Zed: still Zed, at his reset address, with no items, runes or combo, the rest plain",
     async () => {
-      const reset = page.locator("header").getByRole("button", { name: "Reset" });
+      const reset = page.locator("header").getByRole("button", { name: "Reset", exact: true });
       await expect(reset).toHaveAttribute("title", "Reset Zed: a fresh page, one build with no items, runes or combo (Back undoes it)");
       await reset.click();
     },

@@ -1,6 +1,6 @@
 // The Champion card: who attacks, at what level and ranks, and the champion, item and rune parameters.
 
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { DATA, castIcon, championIcon, itemIcon } from "../data.ts";
 import { Icon, sourceMark } from "./icons.tsx";
 import { ChampionPicker } from "./pickers.tsx";
@@ -226,10 +226,7 @@ function OptionsEditor({ state, set, sim }: { state: UIState; set: Set; sim: Sim
       </summary>
       <div className="stack" style={{ marginTop: 8 }}>
         {rows.map(({ o, sources, dflt, v }) => (
-          <div key={o.key} className="row" style={{ flexWrap: "nowrap" }}>
-            <span className="small" style={{ flex: 1 }} title={o.description}>
-              {o.label}
-            </span>
+          <OptionRow key={o.key} o={o} value={v} dflt={dflt} onChange={(x) => setOpt(o.key, x, dflt)}>
             <span className="opt-sources">
               {sources.map((s) => (
                 <span key={s.id} tabIndex={0} role="img" aria-label={s.name} {...hover.bind(card(s))}>
@@ -237,8 +234,7 @@ function OptionsEditor({ state, set, sim }: { state: UIState; set: Set; sim: Sim
                 </span>
               ))}
             </span>
-            <OptionField o={o} value={v} dflt={dflt} onChange={(x) => setOpt(o.key, x, dflt)} />
-          </div>
+          </OptionRow>
         ))}
       </div>
       {hover.node}
@@ -246,22 +242,27 @@ function OptionsEditor({ state, set, sim }: { state: UIState; set: Set; sim: Sim
   );
 }
 
-/** A parameter's field, a checkbox or a number, and before it its reset while it's off its default. */
-function OptionField({ o, value, dflt, onChange }: { o: KitOption; value: number; dflt: number; onChange: (v: number) => void }) {
+/**
+ * A parameter's row: what it is, its reset while it's off its default, what reads it (`children`)
+ * and its field, a checkbox or a number.
+ */
+function OptionRow({ o, value, dflt, onChange, children }: { o: KitOption; value: number; dflt: number; onChange: (v: number) => void; children: ReactNode }) {
   const field = useRef<HTMLInputElement>(null);
   const isToggle = o.toggle || (o.max === 1 && (o.min ?? 0) === 0 && o.step === 1);
   return (
-    <>
-      <span className="opt-reset">
-        {value !== dflt && (
-          <ResetButton
-            label={o.label}
-            to={isToggle ? (dflt ? "on" : "off") : String(Math.round(dflt * 100) / 100)}
-            onReset={() => onChange(dflt)}
-            field={field}
-          />
-        )}
+    <div className="row" style={{ flexWrap: "nowrap" }}>
+      <span className="small" style={{ flex: 1 }} title={o.description}>
+        {o.label}
       </span>
+      {value !== dflt && (
+        <ResetButton
+          label={o.label}
+          to={isToggle ? (dflt ? "on" : "off") : String(Math.round(dflt * 100) / 100)}
+          onReset={() => onChange(dflt)}
+          field={field}
+        />
+      )}
+      {children}
       <span className="opt-control">
         {isToggle ? (
           <input ref={field} type="checkbox" aria-label={o.label} checked={!!value} onChange={(e) => onChange(e.target.checked ? 1 : 0)} />
@@ -278,6 +279,6 @@ function OptionField({ o, value, dflt, onChange }: { o: KitOption; value: number
           />
         )}
       </span>
-    </>
+    </div>
   );
 }

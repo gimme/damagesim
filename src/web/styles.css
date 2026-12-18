@@ -460,12 +460,18 @@ input[type="range"] {
   flex: 1;
   min-width: 80px;
 }
-label.field {
+.field {
   display: flex;
   flex-direction: column;
   gap: 3px;
   font-size: 12px;
   color: var(--text-secondary);
+}
+/* A field's label, and after it its reset */
+.field-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .btn {
@@ -587,13 +593,15 @@ a.picker-option {
   font-size: 8px;
 }
 
-/* A field's reset, there while it's off its default: the accent says that it is. */
+/* A field's reset, there while it's off its default: the accent says that it is. No taller than a
+   line of the smallest text it stands in, so no row is taller for it. */
 button.reset {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
+  margin-block: -3px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -606,8 +614,8 @@ button.reset:hover {
   color: white;
 }
 button.reset svg {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
 }
 /* Under a finger it's pressed from a little around it too */
 @media (pointer: coarse) {
@@ -620,17 +628,21 @@ button.reset svg {
     inset: -8px;
   }
 }
+/* A setting's row: the label takes the row up to its reset and its checkbox, so a click anywhere on
+   it is the checkbox's. */
+.setting {
+  flex-wrap: nowrap;
+}
+.setting label {
+  flex: 1;
+}
 
 /* How many parameters are off their defaults, in their section's summary: seen while it's folded. */
 .opt-changed {
   color: var(--accent-text);
 }
-/* A parameter's row: what it is, the champion, items and runes that read it, its reset (its place
-   kept, so the fields stay in line), and its field. */
-.opt-reset {
-  display: flex;
-  width: 20px;
-}
+/* A parameter's row: what it is, its reset (in the label's room, so the rest stays in line), the
+   champion, items and runes that read it, and its field. */
 .opt-sources {
   display: inline-flex;
   gap: 3px;
@@ -2485,6 +2497,17 @@ table.data th.r {
 }
 .target-field > span:first-child {
   align-self: center;
+}
+/* The target's level beside its slider, after its reset: room for the widest it shows ("same (lvl
+   11)", the reset and "+5 (lvl 16)"), so the slider is as long at every level. */
+.target-level {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  min-width: 108px;
+  white-space: nowrap;
 }
 .target-field:has(.stack) > span:first-child {
   align-self: start;

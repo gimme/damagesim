@@ -1,13 +1,13 @@
 // The Target card: a preset, a champion with items, or your own numbers, as base + bonus = total.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DATA } from "../data.ts";
 import { ItemIcon } from "./icons.tsx";
 import { ChampionPicker, ItemPicker } from "./pickers.tsx";
 import { ItemTip, useHoverCard } from "./hover.tsx";
-import { Card, NumberField, fmt, mergeProps } from "./common.tsx";
+import { Card, Field, NumberField, ResetButton, fmt, mergeProps } from "./common.tsx";
 import { landInLines, movedTo, useDragOrder } from "./drag.tsx";
-import { TARGET_MODES, isQuestBoots, targetBuy, type Set, type TargetMode, type TargetState, type TargetStats, type UIState } from "../state.ts";
+import { TARGET_MODES, TARGET_PLAIN, isQuestBoots, targetBuy, type Set, type TargetMode, type TargetState, type TargetStats, type UIState } from "../state.ts";
 import { ITEMS_BY_LEVEL_RULE, TARGET_PRESETS, itemsAtLevel, levelForItems, presetShardHp, type TargetPreset } from "../../engine/presets.ts";
 import type { SimResult } from "../../engine/sim.ts";
 import { findItem } from "../../engine/gamedata.ts";
@@ -65,6 +65,8 @@ export function TargetPanel({ state, set, resolved }: { state: UIState; set: Set
   const pick = (mode: TargetMode) => set((s) => ({ ...s, target: targetIn(s.target, mode, resolved) }));
   const stats = t.mode === "custom" ? { base: t.base, bonus: t.bonus } : resolved && splitStats(resolved);
   const shardHp = preset ? Math.round(presetShardHp(DATA, preset, targetLevel)) : 0;
+  const level = useRef<HTMLInputElement>(null);
+  const health = useRef<HTMLInputElement>(null);
   return (
     <Card title="Target">
       <div className="stack" style={{ gap: 10 }}>
@@ -81,6 +83,7 @@ export function TargetPanel({ state, set, resolved }: { state: UIState; set: Set
             <span className="small secondary">Level</span>
             <div className="row" style={{ flexWrap: "nowrap" }}>
               <input
+                ref={level}
                 type="range"
                 min={-5}
                 max={5}
@@ -88,9 +91,15 @@ export function TargetPanel({ state, set, resolved }: { state: UIState; set: Set
                 aria-label="Target level relative to yours"
                 onChange={(e) => upd({ levelDiff: Number(e.target.value) })}
               />
-              <strong className="num" style={{ minWidth: 92, textAlign: "right", whiteSpace: "nowrap" }} title="Target level minus your level">
-                {t.levelDiff === 0 ? "same" : t.levelDiff > 0 ? `+${t.levelDiff}` : `−${-t.levelDiff}`} <span className="muted">(lvl {targetLevel})</span>
-              </strong>
+              {/* As wide as it gets, its reset with it, so the slider is as long at every level */}
+              <span className="target-level">
+                {t.levelDiff !== TARGET_PLAIN.levelDiff && (
+                  <ResetButton label="Target level" to="your level" onReset={() => upd({ levelDiff: TARGET_PLAIN.levelDiff })} field={level} />
+                )}
+                <strong className="num" title="Target level minus your level">
+                  {t.levelDiff === 0 ? "same" : t.levelDiff > 0 ? `+${t.levelDiff}` : `−${-t.levelDiff}`} <span className="muted">(lvl {targetLevel})</span>
+                </strong>
+              </span>
             </div>
           </div>
         )}
@@ -126,15 +135,24 @@ export function TargetPanel({ state, set, resolved }: { state: UIState; set: Set
           />
         )}
         <div className="grid2">
-          <label className="field">
-            Current HP ({t.hpPercent}%)
-            <input type="range" min={1} max={100} value={t.hpPercent} onChange={(e) => upd({ hpPercent: Number(e.target.value) })} />
-          </label>
+          <Field
+            label={`Current HP (${t.hpPercent}%)`}
+            reset={
+              t.hpPercent !== TARGET_PLAIN.hpPercent && (
+                <ResetButton label="Current HP" to={`${TARGET_PLAIN.hpPercent}%`} onReset={() => upd({ hpPercent: TARGET_PLAIN.hpPercent })} field={health} />
+              )
+            }
+          >
+            {(id) => (
+              <input id={id} ref={health} type="range" min={1} max={100} value={t.hpPercent} onChange={(e) => upd({ hpPercent: Number(e.target.value) })} />
+            )}
+          </Field>
           <NumberField
             label="Damage reduction %"
             value={Math.round(t.damageReduction * 100)}
             min={0}
             max={90}
+            dflt={TARGET_PLAIN.damageReduction * 100}
             onChange={(v) => upd({ damageReduction: v / 100 })}
           />
         </div>

@@ -75,6 +75,9 @@ export interface UIState {
 /** How a card changes the state: from the state as it is. */
 export type Set = (fn: (s: UIState) => UIState) => void;
 
+/** A target's level, health and damage reduction unless changed: your level, full health, none. */
+export const TARGET_PLAIN = { levelDiff: 0, hpPercent: 100, damageReduction: 0 };
+
 /** What Reset leaves, and a code holds where it says nothing: no items, runes or combo, the rest plain. The empty address. */
 export const RESET_STATE: UIState = {
   champion: "Ahri",
@@ -85,7 +88,7 @@ export const RESET_STATE: UIState = {
   runes: { primary: "Precision", secondary: "Domination", picks: [], shards: [null, null, null] },
   options: {},
   combo: "",
-  target: { mode: "squishy", levelDiff: 0, hpPercent: 100, damageReduction: 0 },
+  target: { mode: "squishy", ...TARGET_PLAIN },
   settings: { finishDots: true, executes: true, castDuration: true, questBoots: false, components: false, actives: false },
   excluded: [],
   metric: "damage",

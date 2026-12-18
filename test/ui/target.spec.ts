@@ -3,7 +3,7 @@
 // keys, to another place. The squishy's typical build has no defensive items: the ones it commonly
 // buys are faded beside it, a click adding one in place of an item without health or resists.
 
-import { test, expect, attrs, num, type UI } from "./ui.ts";
+import { test, expect, attrs, num, placesIn, type UI } from "./ui.ts";
 
 const parts = (ui: UI) => {
   const card = ui.card("Target");
@@ -473,6 +473,168 @@ test("champion and custom numbers", async ({ ui }) => {
     async () => {
       await expect(field("Base health")).toBeVisible();
       expect(await stats()).toEqual(shown);
+    },
+  );
+});
+
+test("the target's level, health and damage reduction off what they start as: each its reset, nothing moved by it", async ({ ui }) => {
+  const { page, step } = ui;
+  const { card, mode, level, levelText } = parts(ui);
+  const resets = card.getByRole("button", { name: /^Reset / });
+  const reset = (label: string) => card.getByRole("button", { name: `Reset ${label}`, exact: true });
+  const health = card.getByRole("slider", { name: /^Current HP/ });
+  const reduction = card.getByRole("spinbutton", { name: "Damage reduction %" });
+  /** Where fields are in the card: nothing moves as a reset comes or goes. */
+  const box = (...fields: (typeof level)[]) => Promise.all(fields.map(async (f) => (await placesIn(card, f))[0]));
+  let at: number[][] = [];
+
+  await step(
+    "load: none changed, no reset",
+    () => ui.open(),
+    async () => {
+      await expect(resets).toHaveCount(0);
+      await expect(levelText).toHaveText("same (lvl 11)");
+      at = await box(level, health, reduction);
+    },
+  );
+  await step(
+    "level +1: its reset before the level, the slider as long as it was",
+    async () => {
+      await level.focus();
+      await page.keyboard.press("ArrowRight");
+    },
+    async () => {
+      await expect(levelText).toHaveText("+1 (lvl 12)");
+      await expect(resets).toHaveCount(1);
+      await expect(reset("Target level")).toHaveAttribute("title", "Changed. Reset to the default: your level");
+      expect(await box(level)).toEqual([at[0]]);
+      const [button, text] = [await reset("Target level").boundingBox(), await levelText.boundingBox()];
+      expect(button!.x + button!.width).toBeLessThan(text!.x);
+    },
+  );
+  await step(
+    "its reset, with the keyboard: your level again, the focus back on the slider",
+    async () => {
+      await page.keyboard.press("Tab");
+      await expect(reset("Target level")).toBeFocused();
+      await page.keyboard.press("Enter");
+    },
+    async () => {
+      await expect(levelText).toHaveText("same (lvl 11)");
+      await expect(level).toBeFocused();
+      await expect(resets).toHaveCount(0);
+      expect((await ui.state()).target).toMatchObject({ levelDiff: 0 });
+      expect(await box(level)).toEqual([at[0]]);
+    },
+  );
+  await step(
+    "Current HP 97%: its reset after its label, the fields where they were",
+    async () => {
+      await health.focus();
+      for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+    },
+    async () => {
+      await expect(card.getByRole("slider", { name: "Current HP (97%)" })).toBeVisible();
+      await expect(reset("Current HP")).toHaveAttribute("title", "Changed. Reset to the default: 100%");
+      expect(await box(level, health, reduction)).toEqual(at);
+    },
+  );
+  await step(
+    "damage reduction 20: a reset of its own",
+    () => reduction.fill("20"),
+    async () => {
+      await expect(resets).toHaveCount(2);
+      await expect(reset("Damage reduction %")).toHaveAttribute("title", "Changed. Reset to the default: 0");
+      expect(await box(level, health, reduction)).toEqual(at);
+    },
+  );
+  await step(
+    "Custom numbers: no level, the two resets still",
+    () => mode("Custom").click(),
+    () => expect(resets).toHaveCount(2),
+  );
+  await step(
+    "click both: full health, no reduction, no reset",
+    async () => {
+      await reset("Current HP").click();
+      await reset("Damage reduction %").click();
+    },
+    async () => {
+      await expect(resets).toHaveCount(0);
+      await expect(reduction).toHaveValue("0");
+      await expect(reduction).not.toBeFocused();
+      expect((await ui.state()).target).toMatchObject({ hpPercent: 100, damageReduction: 0 });
+    },
+  );
+  await step(
+    "a link to a tank three levels down, at half health behind 30%: the three resets as it opens",
+    () => ui.open({ target: { mode: "tank", levelDiff: -3, hpPercent: 50, damageReduction: 0.3 } }),
+    async () => {
+      await expect(resets).toHaveCount(3);
+      await expect(levelText).toHaveText("−3 (lvl 8)");
+    },
+  );
+});
+
+test("a setting not as the page starts with it: its reset before its checkbox", async ({ ui }) => {
+  const { step } = ui;
+  const settings = ui.card("Settings");
+  const boxes = settings.getByRole("checkbox");
+  const resets = settings.getByRole("button", { name: /^Reset / });
+  const reset = (label: string) => settings.getByRole("button", { name: `Reset ${label}`, exact: true });
+  const places = () => placesIn(settings, boxes);
+  let at: number[][] = [];
+
+  await step(
+    "load, Sorcerer's Shoes in the build: no setting changed, no reset",
+    () => ui.open(),
+    async () => {
+      await expect(boxes).toHaveCount(6);
+      await expect(resets).toHaveCount(0);
+      at = await places();
+    },
+  );
+  await step(
+    "each clicked: each its reset, to what it was; the checkboxes where they were",
+    async () => {
+      for (const b of await boxes.all()) await b.click();
+    },
+    async () => {
+      await expect(resets).toHaveCount(6);
+      expect(await attrs(resets, "title")).toEqual(["on", "off", "on", "off", "off", "off"].map((to) => `Changed. Reset to the default: ${to}`));
+      expect(await places()).toEqual(at);
+      expect((await ui.state()).settings).toEqual({
+        castDuration: false,
+        finishDots: false,
+        executes: false,
+        questBoots: true,
+        components: true,
+        actives: true,
+      });
+      expect((await ui.state()).items).toContain(3175);
+      const [button, checkbox] = [await resets.first().boundingBox(), await boxes.first().boundingBox()];
+      expect(button!.x + button!.width).toBeLessThan(checkbox!.x);
+    },
+  );
+  await step(
+    "the tier 3 boots' reset: off, the build's boots Sorcerer's Shoes again",
+    () => reset("Tier 3 boots (mid lane quest)").click(),
+    async () => {
+      await expect(resets).toHaveCount(5);
+      await expect(settings.getByRole("checkbox", { name: "Tier 3 boots (mid lane quest)" })).not.toBeChecked();
+      expect((await ui.state()).settings.questBoots).toBe(false);
+      expect((await ui.state()).items).toContain(3020);
+    },
+  );
+  await step(
+    "burns and bleeds' reset: they finish again; components unchecked by hand: no reset for it either",
+    async () => {
+      await reset("Stop burns and bleeds when the combo ends").click();
+      await settings.getByRole("checkbox", { name: "Components in Item value" }).click();
+    },
+    async () => {
+      await expect(resets).toHaveCount(3);
+      expect((await ui.state()).settings).toMatchObject({ finishDots: true, components: false });
     },
   );
 });

@@ -170,7 +170,7 @@ test("builds", async ({ ui }) => {
   await step(
     "Reset: one build, nothing in it; Back brings them back",
     async () => {
-      await page.getByRole("button", { name: "Reset" }).click();
+      await page.getByRole("button", { name: "Reset", exact: true }).click();
       await ui.settle();
       expect(await tabs(ui)).toEqual(["Build 1 *"]);
       expect((await ui.state()).items.every((x) => x == null)).toBe(true);

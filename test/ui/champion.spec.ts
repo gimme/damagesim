@@ -2,7 +2,7 @@
 // another champion's page, Back returning.
 
 import { RESET_STATE } from "../../src/web/state.ts";
-import { test, expect, attrs, num, texts, DATA, type UI } from "./ui.ts";
+import { test, expect, attrs, num, placesIn, texts, DATA, type UI } from "./ui.ts";
 
 const parts = (ui: UI) => {
   const card = ui.card("Champion");
@@ -372,9 +372,9 @@ test("a parameter off its default: its reset beside it, counted in the section's
   const reset = (label: string) => params.getByRole("button", { name: `Reset ${label}`, exact: true });
   const doom = params.getByRole("checkbox", { name: "Doom ready at start" });
   const distance = params.getByRole("spinbutton", { name: "Distance to target (units)" });
-  /** Where each field is, left to right. */
-  const places = () => params.locator("input").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
-  let at: number[] = [];
+  /** Where each field is in the card, and each icon of what reads it: nothing moves as a reset comes or goes. */
+  const places = () => placesIn(card, params.locator("input, .opt-sources .icon"));
+  let at: number[][] = [];
 
   await step(
     "Vex, the parameters opened: none changed, no reset",
@@ -391,13 +391,15 @@ test("a parameter off its default: its reset beside it, counted in the section's
     },
   );
   await step(
-    "uncheck Doom ready at start: its reset, saying what it resets to; the fields where they were",
+    "uncheck Doom ready at start: its reset, saying what it resets to, before the icon of what reads it; the icons and fields where they were",
     () => doom.click(),
     async () => {
       await expect(resets).toHaveCount(1);
       await expect(reset("Doom ready at start")).toHaveAttribute("title", "Changed. Reset to the default: on");
       await expect(summary).toContainText("1 changed");
       expect(await places()).toEqual(at);
+      const [button, icon] = [await reset("Doom ready at start").boundingBox(), await params.locator(".opt-sources .icon").first().boundingBox()];
+      expect(icon!.x - (button!.x + button!.width)).toBeCloseTo(8, 0);
     },
   );
   await step(
@@ -407,6 +409,7 @@ test("a parameter off its default: its reset beside it, counted in the section's
       await expect(resets).toHaveCount(2);
       await expect(reset("Distance to target (units)")).toHaveAttribute("title", "Changed. Reset to the default: 550");
       await expect(summary).toContainText("2 changed");
+      expect(await places()).toEqual(at);
       expect((await ui.state()).options).toEqual({ doom: 0, distance: 300 });
     },
   );
@@ -435,6 +438,8 @@ test("a parameter off its default: its reset beside it, counted in the section's
     async () => {
       await distance.fill("300");
       await distance.focus();
+      // Back over the icon of what reads it.
+      await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Shift+Tab");
       await expect(reset("Distance to target (units)")).toBeFocused();
       await page.keyboard.press("Enter");

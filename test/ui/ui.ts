@@ -142,6 +142,17 @@ export const texts = async (loc: Locator) => (await loc.allInnerTexts()).map((t)
 /** An attribute of each element a locator matches. */
 export const attrs = (loc: Locator, name: string) => loc.evaluateAll((els, name) => els.map((e) => e.getAttribute(name)), name);
 
+/** Where each element a locator matches is in `box` and how large, in whole pixels: the same wherever the page is scrolled to. */
+export async function placesIn(box: Locator, loc: Locator) {
+  const { x, y } = (await box.boundingBox())!;
+  return Promise.all(
+    (await loc.all()).map(async (l) => {
+      const b = (await l.boundingBox())!;
+      return [b.x - x, b.y - y, b.width, b.height].map(Math.round);
+    }),
+  );
+}
+
 export interface UI {
   page: Page;
   /** Opens the app at a state's address (what's left out is the demo's), at an address, or at its root (the demo), and waits for it to settle. */
