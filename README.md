@@ -39,7 +39,9 @@ passives or actives, the rest stats only), as are all live runes and Ignite. See
 - **Full combo simulation.** Abilities, basic attacks, item actives and Ignite play out in order, with
   cast times, attack windups, missile travel, cooldowns, DoTs and stacking effects.
 - **Flexible targets.** Fight a squishy, fighter or tank preset scaled to its level, a real champion
-  with items, or raw health, armor and magic resist.
+  with items, or raw health, armor and magic resist. A preset's typical build can be made your own:
+  add or remove items, and drag them into the order the target buys them. The squishy's has no
+  defensive items until you add one of those it commonly buys, a click each.
 - **Item value ranking.** See which item adds the most damage to your build, or the most DPS, either
   per gold or in total, for your next slot or in place of an item you already own. It can also rank
   sets of several items bought together. A set's items come in the order to buy them, each chosen at

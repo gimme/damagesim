@@ -2448,19 +2448,49 @@ table.data th.r {
   padding-top: 5px;
 }
 .btn.target-item {
+  position: relative;
   display: inline-flex;
   gap: 4px;
   align-items: center;
   padding: 2px;
 }
-.btn.target-item.later {
+/* An item of the build is dragged to where it's bought among the others, which make way; a finger's
+   drag on it doesn't scroll the page, or open the icon's menu on a long press. */
+.btn.target-item:not(.offered) {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.btn.target-item.dragging {
+  z-index: 2;
+  cursor: grabbing;
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+  opacity: 0.9;
+  will-change: transform;
+}
+/* Last, while the build's items are laid out by order too */
+.target-items > .offered,
+.target-items > .target-break,
+.target-items > .target-add {
+  order: 1000;
+}
+/* Ends the line of what the target has, before the items it commonly adds */
+.target-break {
+  flex-basis: 100%;
+  height: 0;
+  margin-top: -4px;
+}
+/* What a click adds to the build: an item it buys later, a defensive item it commonly buys */
+.btn.target-item.offered {
   border-style: dashed;
   background: transparent;
 }
-.btn.target-item.later > * {
+.btn.target-item.offered > * {
   opacity: 0.4;
 }
-.btn.target-item.later:hover:not(:disabled) > * {
+.btn.target-item.offered:hover:not(:disabled) > * {
   opacity: 0.8;
 }
 .btn.target-item:disabled {

@@ -779,9 +779,9 @@ const LIST_SWAPS = 5;
  * at the level it's bought at: the level the typical build has as many legendaries at as the build
  * then has with one more (levelForLegendary: the first at 9, then 11, 14, 16 and 18), whatever the
  * scenario's level, which is where the set is ranked whole. What adds the most there, on a target
- * with its last items, isn't what does on the way: after Essence Reaver, Gangplank's chained keg
- * gains the most per gold from Lord Dominik's Regards at level 18 and from Voltaic Cyclosword at 11,
- * where the second item is bought. A pair of boots takes no legendary's level, nor does any item
+ * with its last items, isn't what does on the way: after Essence Reaver, Gangplank's chained keg on
+ * a fighter gains the most per gold from Lord Dominik's Regards at level 18 and from Voltaic
+ * Cyclosword at 11, where the second item is bought. A pair of boots takes no legendary's level, nor does any item
  * that isn't one: it's ranked with the items left at each level, bought at the one where it adds the
  * most per gold of them, and the next item is ranked at that level still. The scenario is at a level
  * as its page has it there (atLevel), but for a target given items: it has as many of them as it has

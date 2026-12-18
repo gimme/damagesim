@@ -1048,11 +1048,20 @@ test("The level the typical build has each item at, its boots aside: 9, 11, 14, 
 
 test("A preset's items replace its typical build; only their stats count", () => {
   const at = (target: TargetSpec) => simulate(data, { champion: "Ahri", level: 16, combo: "AA", target }).target;
-  const typical = at({ preset: "squishy" });
-  assert.equal(typical.bonusArmor, findItem(data, "Guardian Angel").stats.armor, "Guardian Angel as the 5th item at 16");
-  const zhonya = at({ preset: "squishy", items: ["Zhonya's Hourglass"] });
-  assert.equal(zhonya.bonusArmor, findItem(data, "Zhonya's Hourglass").stats.armor);
+  const armor = (item: string) => findItem(data, item).stats.armor;
+  const typical = at({ preset: "fighter" });
+  assert.equal(typical.bonusArmor, armor("Plated Steelcaps") + armor("Death's Dance"), "its boots, and Death's Dance as the 5th item at 16");
+  const zhonya = at({ preset: "fighter", items: ["Zhonya's Hourglass"] });
+  assert.equal(zhonya.bonusArmor, armor("Zhonya's Hourglass"));
   assert.ok(Math.abs(zhonya.armor - zhonya.bonusArmor - (typical.armor - typical.bonusArmor)) < 1e-9, "same base");
+  // The squishy's typical build is of damage items, at any level: its shard's health and no resists,
+  // until it's given a defensive item. One without health or resists (null) among them adds nothing.
+  for (const level of [11, 16, 18]) {
+    const squishy = simulate(data, { champion: "Ahri", level, combo: "AA", target: { preset: "squishy" } }).target;
+    assert.deepEqual([squishy.bonusArmor, squishy.bonusMr], [0, 0]);
+    near2(squishy.bonusHp, 10 + (170 * (level - 1)) / 17);
+  }
+  assert.equal(at({ preset: "squishy", items: [null, null, "Guardian Angel"] }).bonusArmor, armor("Guardian Angel"));
   const none = at({ preset: "tank", items: [] });
   assert.equal(none.bonusArmor, 0);
   assert.ok(none.bonusHp > 0, "health shards stay");

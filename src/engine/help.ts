@@ -15,7 +15,8 @@ export const SCENARIO_HELP = `Scenario JSON (all fields except champion and comb
   "target": {                         // either a preset…
     "preset": "tank", "levelDiff": 0, "hpPercent": 100
     // squishy | fighter | tank: class-average base stats + a typical build for the target's level
-    // (boots ~lvl 7, first item ~9, 6 items at 18; "items" replaces it) + health shards.
+    // (boots ~lvl 7, first item ~9, 6 items at 18; "items" replaces it) + health shards. The squishy's
+    // typical build has no health or resists: its defensive items are those you give it.
     // levelDiff: target level minus yours. Only the items' stats count, not their passives.
     // "items" are in the order the target buys them (null: one without health or resists): the order to
     // buy an item set in (rank-items --size) has as many of them as it has bought by each level.

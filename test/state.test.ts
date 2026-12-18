@@ -16,6 +16,7 @@ import {
   pickChampion,
   resetState,
   scenarioKey,
+  targetBuy,
   toScenario,
   type UIState,
 } from "../src/web/state.ts";
@@ -283,6 +284,26 @@ test("the target's items in its scenario: as they are, in the order it buys them
     return stats;
   };
   assert.deepEqual(target({ mode: "squishy", ...common, build: [null, 3157, null, 3026] }), target({ mode: "squishy", ...common, build: [3026, 3157] }));
+});
+
+test("an item bought for a target's build: in place of one without health or resists, as its latest; boots in place of its boots", () => {
+  const [steelcaps, mercs, zhonya, angel, thornmail] = [3047, 3111, 3157, 3026, 3075];
+  const buy = (slots: (number | null)[], ...ids: number[]) => ids.reduce((xs, id) => targetBuy(data, xs, id), slots);
+  // The latest it has bought, the last one without gone: as long as it was, and in the order added.
+  assert.deepEqual(buy([null, null, null], zhonya), [null, null, zhonya]);
+  assert.deepEqual(buy([null, null, null], zhonya, angel), [null, zhonya, angel]);
+  assert.deepEqual(buy([null, zhonya, null, null], angel), [null, zhonya, null, angel]);
+  // Boots where its boots are: its first item where that's one without, or the pair it has.
+  assert.deepEqual(buy([null, null, null], mercs), [mercs, null, null]);
+  assert.deepEqual(buy([null, zhonya, steelcaps], mercs), [null, zhonya, mercs]);
+  assert.deepEqual(buy([zhonya, null], mercs), [zhonya, mercs]);
+  // None to give way: one more.
+  assert.deepEqual(buy([], zhonya), [zhonya]);
+  assert.deepEqual(buy([steelcaps, zhonya], thornmail), [steelcaps, zhonya, thornmail]);
+  assert.deepEqual(buy([zhonya], mercs), [zhonya, mercs]);
+  // A full build with one without is full still; with none, the seventh is the caller's to refuse.
+  assert.equal(buy([null, null, null, null, null, null], zhonya, angel, mercs).length, 6);
+  assert.equal(buy([steelcaps, zhonya, angel, thornmail, 3065, 3083], 3143).length, 7);
 });
 
 test("a champion's path: its name in lowercase, words joined by hyphens; read in any case, by name or key", () => {

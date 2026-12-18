@@ -4,6 +4,8 @@
 // at the target level + the items of a typical build for that level (real items from the game
 // data, bought in order, or the items the scenario gives instead) + health rune shards. Only the
 // items' stats count: the target never fights back, so their passives and actives don't apply.
+// The squishy's typical build is of damage items alone: the defensive item it buys in some games
+// isn't one it has in most, so those are options to give it (the Target card's, a click each).
 
 import type { ChampionBaseStats, ItemData } from "./data-types.ts";
 import { findItem, type GameData } from "./gamedata.ts";
@@ -17,6 +19,8 @@ export interface PresetDef {
   classes: string[];
   /** Six items in purchase order; null = an item without health or resists (damage items, boots without resists). */
   build: (string | null)[];
+  /** Defensive items it buys in some games, none of them in its typical build: the Target card offers them, to add with a click. */
+  options?: string[];
   /** Health shards: flat (+65) and/or scaling (+10–180 by level). */
   shards: { flat: boolean; scaling: boolean };
   description: string;
@@ -26,9 +30,11 @@ export const TARGET_PRESETS: Record<TargetPreset, PresetDef> = {
   squishy: {
     label: "Squishy",
     classes: ["Marksman", "Mage", "Assassin"],
-    build: [null, null, null, null, "Guardian Angel", "Banshee's Veil"],
+    build: [null, null, null, null, null, null],
+    // Either pair of resist boots, and an armor and a magic resist item each for those who build AP and AD.
+    options: ["Plated Steelcaps", "Mercury's Treads", "Zhonya's Hourglass", "Banshee's Veil", "Guardian Angel", "Maw of Malmortius"],
     shards: { flat: false, scaling: true },
-    description: "Average marksman, mage and assassin with a damage build.",
+    description: "Average marksman, mage and assassin with a damage build: no defensive items but the ones you add.",
   },
   // What a Camille or a Jax buys: damage with health on it, and a resist item or two late.
   fighter: {

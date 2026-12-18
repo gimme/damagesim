@@ -139,6 +139,23 @@ export function scenarioKey(sc: Scenario): string {
   return JSON.stringify({ ...sc, combo });
 }
 
+/**
+ * A target's build with an item bought, as long as it was where an item without health or resists
+ * gives way: boots in place of its boots, or of its first item where that's one without (a typical
+ * build's boots); anything else as its latest, the last one without gone. One more item where none
+ * gives way, which is the caller's to keep to six.
+ */
+export function targetBuy(data: GameData, slots: (number | null)[], id: number): (number | null)[] {
+  const boots = (x: number | null) => x != null && !!data.items[x]?.tags.includes("Boots");
+  if (boots(id)) {
+    const own = slots.findIndex(boots);
+    const at = own >= 0 ? own : slots[0] === null ? 0 : -1;
+    if (at >= 0) return slots.map((x, i) => (i === at ? id : x));
+  }
+  const plain = slots.lastIndexOf(null);
+  return [...(plain >= 0 ? slots.filter((_, i) => i !== plain) : slots), id];
+}
+
 export function toTargetSpec(t: TargetState): TargetSpec {
   const hp = { hpPercent: t.hpPercent, damageReduction: t.damageReduction };
   // The target's items as they are, in the order it buys them, a preset's slots without health or

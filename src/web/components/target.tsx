@@ -5,8 +5,9 @@ import { DATA } from "../data.ts";
 import { ItemIcon } from "./icons.tsx";
 import { ChampionPicker, ItemPicker } from "./pickers.tsx";
 import { ItemTip, useHoverCard } from "./hover.tsx";
-import { Card, NumberField, fmt } from "./common.tsx";
-import { TARGET_MODES, isQuestBoots, type Set, type TargetMode, type TargetState, type TargetStats, type UIState } from "../state.ts";
+import { Card, NumberField, fmt, mergeProps } from "./common.tsx";
+import { landInLines, movedTo, useDragOrder } from "./drag.tsx";
+import { TARGET_MODES, isQuestBoots, targetBuy, type Set, type TargetMode, type TargetState, type TargetStats, type UIState } from "../state.ts";
 import { ITEMS_BY_LEVEL_RULE, TARGET_PRESETS, itemsAtLevel, levelForItems, presetShardHp, type TargetPreset } from "../../engine/presets.ts";
 import type { SimResult } from "../../engine/sim.ts";
 import { findItem } from "../../engine/gamedata.ts";
@@ -144,7 +145,9 @@ export function TargetPanel({ state, set, resolved }: { state: UIState; set: Set
 
 /**
  * A preset's items: its typical build for the target's level, with the items it buys later shown
- * faded, or the build you made from it. Removing or adding an item makes it yours.
+ * faded, or the build you made from it. Removing, adding or moving an item makes it yours. Where the
+ * typical build has no defensive items (the squishy's), the ones it commonly buys are faded beside
+ * it, each added with a click.
  */
 function PresetItems({
   preset,
@@ -159,18 +162,23 @@ function PresetItems({
   questBoots: boolean;
   onChange: (b: (number | null)[] | undefined) => void;
 }) {
-  const full = TARGET_PRESETS[preset].build.map((x) => (x === null ? null : findItem(DATA, x).id));
+  const def = TARGET_PRESETS[preset];
+  const full = def.build.map((x) => (x === null ? null : findItem(DATA, x).id));
   const typical = full.slice(0, itemsAtLevel(level));
-  const later = build ? [] : full.slice(typical.length).map((id, i) => ({ id, level: levelForItems(typical.length + i + 1)! }));
+  const slots = build ?? typical;
+  // What it buys later, where that has health or resists: an item without says nothing, faded.
+  const later = build ? [] : full.flatMap((id, i) => (i >= typical.length && id !== null ? [{ id, level: levelForItems(i + 1)! }] : []));
+  const options = (def.options ?? []).map((x) => findItem(DATA, x).id).filter((id) => !slots.includes(id));
+  const bare = typical.every((x) => x === null);
   return (
     <div className="target-field">
       <span className="small secondary">Items</span>
       <div className="stack" style={{ gap: 4 }}>
-        <TargetItems slots={build ?? typical} later={later} questBoots={questBoots} onChange={onChange} />
+        <TargetItems slots={slots} later={later} options={options} questBoots={questBoots} onChange={onChange} />
         <div className="small muted">
           {build ? (
             <>
-              Your build.{" "}
+              <span title={`${ORDER_TIP} Items by level: ${ITEMS_BY_LEVEL_RULE}.`}>Your build, in the order it's bought.</span>{" "}
               <button className="btn ghost small inline" onClick={() => onChange(undefined)}>
                 Use the typical build
               </button>
@@ -185,7 +193,11 @@ function PresetItems({
                       .filter((x, i, a) => a.indexOf(x) === i)
                       .map(String),
                   )}.`
-                : ": all six items."}
+                : bare && options.length
+                  ? ": no defensive items. Click a faded one to add it."
+                  : typical.length === 6
+                    ? ": all six items."
+                    : "."}
             </span>
           )}
         </div>
@@ -198,30 +210,54 @@ function PresetItems({
 const listJoin = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs.join(""));
 
 const NO_DEFENSE_TIP = "Boots or a damage item: no health, armor or magic resist.";
+/** What the order of a target's items is for. */
+const ORDER_TIP = "Item value orders a set's items against what the target has bought by each level.";
 
 /** An item slot that holds no health or resists. */
-const PlainSlot = ({ faded }: { faded?: boolean }) => (
-  <span className={`icon sm plain-slot${faded ? " faded" : ""}`} aria-hidden>
+const PlainSlot = () => (
+  <span className="icon sm plain-slot" aria-hidden>
     <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
       <path d="M7 9.5V3.2L8 1.8l1 1.4v6.3M5 10h6M8 10v4" />
     </svg>
   </span>
 );
 
-/** A target's items: click one to remove it; `later` (faded) are items it would buy at a higher level, a click adds one now. */
+/**
+ * A target's items, in the order it buys them: click one to remove it; drag it, or with it focused
+ * press an arrow key, to move it among the others. Faded beside them, what a click adds: `later`,
+ * items of its typical build it would buy at a higher level, and `options`, defensive items it
+ * commonly buys. An item added takes the place of one without health or resists where the build has
+ * one, boots that of its boots (targetBuy).
+ */
 function TargetItems({
   slots,
   later = [],
+  options = [],
   questBoots,
   onChange,
 }: {
   slots: (number | null)[];
-  later?: { id: number | null; level: number }[];
+  later?: { id: number; level: number }[];
+  options?: number[];
   questBoots: boolean;
   onChange: (s: (number | null)[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   const hover = useHoverCard();
+  const order = useDragOrder<HTMLDivElement>({
+    count: slots.length,
+    arrange: (from, to) => movedTo(slots.length, from, to),
+    landAt: landInLines,
+    move: (from, to) => onChange(movedTo(slots.length, from, to).map((j) => slots[j])),
+    onPick: hover.hide,
+  });
+  const name = (id: number | null) => (id === null ? "item without health or resists" : DATA.items[id]?.name);
+  const bought = (id: number) => targetBuy(DATA, slots, id);
+  const fits = (id: number) => bought(id).length <= 6;
+  const add = (id: number) => {
+    hover.hide();
+    onChange(bought(id));
+  };
   const tip = (id: number | null, action: string) =>
     id === null ? (
       <div className="item-tip">
@@ -233,48 +269,61 @@ function TargetItems({
     );
   return (
     <div className="picker-host">
-      <div className="row" style={{ gap: 4 }}>
+      <div ref={order.box} className="row target-items" style={{ gap: 4 }}>
         {slots.map((id, i) => (
           <button
             key={i}
-            className="btn small target-item"
-            aria-label={`Remove ${id === null ? "item without health or resists" : DATA.items[id]?.name}`}
-            onClick={() => {
-              hover.hide();
-              onChange(slots.filter((_, j) => j !== i));
-            }}
-            {...hover.bind(tip(id, "Click to remove it."))}
+            className={`btn small target-item${order.drag?.from === i ? " dragging" : ""}`}
+            aria-label={`Remove ${name(id)}`}
+            aria-keyshortcuts="ArrowLeft ArrowRight"
+            {...mergeProps(order.item(i), hover.bind(tip(id, "Click to remove it, drag it to reorder.")), {
+              onClick: () => {
+                hover.hide();
+                onChange(slots.filter((_, j) => j !== i));
+              },
+            })}
           >
             {id === null ? <PlainSlot /> : <ItemIcon id={id} size="sm" />}
             <span className="muted">✕</span>
           </button>
         ))}
-        {later.map((x, i) => (
+        {later.map((x) => (
           <button
-            key={`later-${i}`}
-            className="btn small target-item later"
-            aria-label={`Add ${x.id === null ? "item without health or resists" : DATA.items[x.id]?.name}, bought around level ${x.level}`}
-            disabled={slots.length >= 6}
-            onClick={() => {
-              hover.hide();
-              onChange([...slots, x.id]);
-            }}
+            key={`later-${x.id}`}
+            className="btn small target-item offered later"
+            aria-label={`Add ${name(x.id)}, bought around level ${x.level}`}
+            disabled={!fits(x.id)}
+            onClick={() => add(x.id)}
             {...hover.bind(tip(x.id, `Bought around lvl ${x.level}; click to add it now.`))}
           >
-            {x.id === null ? <PlainSlot faded /> : <ItemIcon id={x.id} size="sm" />}
+            <ItemIcon id={x.id} size="sm" />
           </button>
         ))}
-        {hover.node}
-        {slots.length < 6 && (
-          <button className="btn small" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {/* The options on a line of their own, after what the target has. */}
+        {options.length > 0 && slots.length + later.length > 0 && <span className="target-break" aria-hidden />}
+        {options.map((id) => (
+          <button
+            key={`option-${id}`}
+            className="btn small target-item offered option"
+            aria-label={`Add ${name(id)}`}
+            disabled={!fits(id)}
+            onClick={() => add(id)}
+            {...hover.bind(tip(id, "A common defensive item; click to add it."))}
+          >
+            <ItemIcon id={id} size="sm" />
+          </button>
+        ))}
+        {(slots.length < 6 || slots.includes(null)) && (
+          <button className="btn small target-add" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             + item
           </button>
         )}
       </div>
+      {hover.node}
       {open && (
         <ItemPicker
           onPick={(id) => {
-            onChange([...slots, id]);
+            onChange(bought(id));
             setOpen(false);
           }}
           onClose={() => setOpen(false)}

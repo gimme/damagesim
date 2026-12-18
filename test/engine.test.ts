@@ -41,6 +41,8 @@ const data = loadGameData();
 await loadAllKits();
 const near = (a: number, b: number, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `expected ${b}, got ${a}`);
 const dummy = { maxHp: 2000, armor: 0, mr: 0 };
+/** A squishy that buys Guardian Angel and Banshee's Veil as its last two items, at 16 and 18. */
+const guarded: TargetSpec = { preset: "squishy", items: [null, null, null, null, "Guardian Angel", "Banshee's Veil"] };
 
 test("resist multiplier for positive and negative resist", () => {
   near(resistMultiplier(100), 0.5);
@@ -1201,7 +1203,8 @@ test("item sets: a build of the other kind than the best smaller sets': Yunara's
   // ones; six add more, each adding more to the others (Rabadon's Deathcap's AP, Void Staff's
   // penetration, Stormsurge's Squall once they deal a quarter of the target's health). The search built
   // only on the best sets of each size, by damage and per gold: AD ones, so its six were AD too.
-  const base = { champion: "Yunara", level: 18, combo: "R E AA", target: { preset: "squishy" as const } };
+  // On a squishy with Guardian Angel and Banshee's Veil: without their resists, five AP items are ahead already.
+  const base = { champion: "Yunara", level: 18, combo: "R E AA", target: guarded };
   const ad = ["Essence Reaver", "Voltaic Cyclosword", "Lord Dominik's Regards", "Infinity Edge", "Hexoptics C44", "Umbral Glaive"];
   const ap = ["Dusk and Dawn", "Void Staff", "Nashor's Tooth", "Rabadon's Deathcap", "Stormsurge", "Luden's Echo"];
   const candidates = [...ad, ...ap];
@@ -1291,7 +1294,9 @@ test("item sets: the best set of the other kind where it comes near the best one
   // sets of each size that add the most physical damage, which aren't the AD sets that add the most
   // damage: the only set of AD items it had was eighth, 9% behind, with an Essence Reaver and an Infinity
   // Edge. Now it swaps the items of the best set of the other type of damage too, as it does the best set's.
-  const base = { champion: "Ornn", level: 18, combo: "Q W E R AA R", target: { preset: "squishy" as const } };
+  // On a squishy with Guardian Angel and Banshee's Veil: without its armor, the best AD six have an
+  // Essence Reaver and an Infinity Edge where a Youmuu's Ghostblade and an Umbral Glaive.
+  const base = { champion: "Ornn", level: 18, combo: "Q W E R AA R", target: guarded };
   const ap = ["Blackfire Torch", "Liandry's Torment", "Lich Bane", "Shadowflame", "Stormsurge", "Void Staff"];
   const others = ["Luden's Echo", "Abyssal Mask", "Rabadon's Deathcap", "Sorcerer's Shoes", "Cryptbloom", "Malignance", "Horizon Focus", "Cosmic Drive"];
   const ad = [
@@ -1500,12 +1505,13 @@ test("item sets: the order to buy a set in is each item's level's, not the scena
     runes: ["Stormraider's Surge", "Nimbus Cloak", "Transcendence", "Scorch", "Legend: Haste", "Cut Down", 5008, 5008, 5011],
     options: { "energized.ready": 1 },
     combo: "Q:chain Q",
-    target: { preset: "squishy" as const },
+    target: { preset: "fighter" as const },
   };
   const [reaver, voltaic, dominik] = ["Essence Reaver", "Voltaic Cyclosword", "Lord Dominik's Regards"];
   const candidates = [reaver, voltaic, dominik, "Infinity Edge", "The Collector", "Bastionbreaker", "Mortal Reminder", "Trinity Force"];
-  // After Essence Reaver, Lord Dominik's Regards adds the most per gold at level 18, on a target with its
-  // items' health; at level 11, where the second item is bought, Voltaic Cyclosword does.
+  // After Essence Reaver, Lord Dominik's Regards adds the most per gold at level 18, on a fighter with
+  // all its items' health and armor; at level 11, where the second item is bought, on its boots and two
+  // items, Voltaic Cyclosword does.
   const second = (level: number) =>
     rankItems(data, { ...base, level, items: [reaver] }, { candidates: [voltaic, dominik], metric: "damagePerGold" }).items[0].item;
   assert.equal(second(18), dominik);
@@ -1545,11 +1551,13 @@ test("item sets: a target given items has, where each item of a set is bought, a
     (t: TargetSpec, levelDiff = 0) =>
     (level: number): TargetSpec => ({ ...t, items: t.items!.slice(0, itemsAtLevel(level + levelDiff)) });
 
-  // A preset given its typical build, all six at 18, is the preset: the same sets, bought in the same
-  // order. The squishy's first four are without health or resists, slots of its build all the same.
-  assert.deepEqual(TARGET_PRESETS.squishy.build.slice(0, 4), [null, null, null, null]);
+  // A preset given its typical build, all six at 18, is the preset: the same sets, bought in the same order.
   for (const preset of ["squishy", "fighter", "tank"] as const)
     assert.deepEqual(sets({ preset, items: TARGET_PRESETS[preset].build }), sets({ preset }), preset);
+  // An item without health or resists is one of the build all the same: Guardian Angel after four of
+  // them is the squishy's fifth, which it has at 16, not at 9.
+  assert.deepEqual(bought(guarded)(14).items, [null, null, null, null]);
+  for (const s of sets(guarded)) assert.deepEqual(idsOf(s), buyOrder({ ...base, target: guarded }, idsOf(s), "damage", bought(guarded)));
 
   // Not the order on all six at every level: with the tank's whole build's armor where the first item is
   // bought, at 9, Voltaic Cyclosword then Lord Dominik's Regards then Essence Reaver; with its boots and

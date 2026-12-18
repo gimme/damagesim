@@ -1,4 +1,7 @@
-// The Target card: its five modes, a preset's build, a champion with items, and the editable table of custom numbers.
+// The Target card: its five modes, a preset's build, a champion with items, and the editable table of
+// custom numbers. A build's items are in the order bought: one is dragged, or moved with the arrow
+// keys, to another place. The squishy's typical build has no defensive items: the ones it commonly
+// buys are faded beside it, a click adding one in place of an item without health or resists.
 
 import { test, expect, attrs, num, type UI } from "./ui.ts";
 
@@ -10,8 +13,15 @@ const parts = (ui: UI) => {
     mode: (m: string) => card.getByRole("group", { name: "Target" }).getByRole("button", { name: m }),
     level: card.getByRole("slider", { name: "Target level relative to yours" }),
     levelText: card.locator(".target-field strong.num"),
-    items: card.locator(".target-item:not(.later)"),
+    items: card.locator(".target-item:not(.offered)"),
     later: card.locator(".target-item.later"),
+    options: card.locator(".target-item.option"),
+    /** The build's items by name, in order; null for one without health or resists. */
+    names: async () =>
+      (await attrs(card.locator(".target-item:not(.offered)"), "aria-label")).map((l) => {
+        const name = /^Remove (.*)$/.exec(l!)![1];
+        return name === "item without health or resists" ? null : name;
+      }),
     shop: card.locator(".item-picker"),
     /** A stat's base, bonus and total, shown or typed. */
     stat: async (label: string) => {
@@ -25,7 +35,9 @@ const parts = (ui: UI) => {
 
 test("presets and their builds", async ({ ui }) => {
   const { step } = ui;
-  const { card, mode, level, levelText, items, later, shop, stat } = parts(ui);
+  const { card, mode, level, levelText, items, later, options, names, shop, stat } = parts(ui);
+  const OPTIONS = ["Plated Steelcaps", "Mercury's Treads", "Zhonya's Hourglass", "Banshee's Veil", "Guardian Angel", "Maw of Malmortius"];
+  const offered = async () => (await attrs(options, "aria-label")).map((l) => /^Add (.*)$/.exec(l!)![1]);
   let squishy = { health: 0, total: 0 };
 
   await step(
@@ -80,47 +92,86 @@ test("presets and their builds", async ({ ui }) => {
     () => expect(levelText).toHaveText("+5 (lvl 16)"),
   );
   await step(
-    "the same level: its typical build now, the items it buys later faded",
+    "the same level: its typical build now, boots and two items without health or resists; faded beside them, the defensive items it commonly buys",
     async () => {
       for (let i = 0; i < 5; i++) await level.press("ArrowLeft");
     },
     async () => {
       await expect(levelText).toHaveText("same (lvl 11)");
-      expect(await later.count()).toBeGreaterThan(0);
-      for (const label of await attrs(later, "aria-label")) expect(label).toMatch(/^Add .*, bought around level \d+$/);
+      expect(await names()).toEqual([null, null, null]);
+      await expect(later).toHaveCount(0);
+      expect(await offered()).toEqual(OPTIONS);
+      await expect(card).toContainText("Typical build for lvl 11: no defensive items.");
+      expect((await stat("Armor"))[1]).toBe(0);
+      expect((await stat("Magic resist"))[1]).toBe(0);
     },
   );
-  const fadedName = async () => /^Add (.*), bought/.exec((await later.last().getAttribute("aria-label"))!)![1];
   await step(
     "hover a faded item: its card names it",
-    () => later.last().hover(),
-    async () => expect(ui.hovercard).toContainText(await fadedName()),
+    () => options.last().hover(),
+    async () => expect(ui.hovercard).toContainText(OPTIONS.at(-1)!),
   );
-  let count = 0;
   await step(
-    "click it: bought now, the build yours",
+    "click Zhonya's Hourglass: its latest item, in place of one without, the build yours; its armor in the bonus",
+    () => options.nth(2).click(),
     async () => {
-      count = await items.count();
-      await later.last().click();
-    },
-    async () => {
-      await expect(items).toHaveCount(count + 1);
-      await expect(later).toHaveCount(0);
+      expect(await names()).toEqual([null, null, "Zhonya's Hourglass"]);
+      expect(await offered()).toEqual(OPTIONS.filter((n) => n !== "Zhonya's Hourglass"));
       await expect(card.getByRole("button", { name: "Use the typical build" })).toBeVisible();
-      expect(((await ui.state()).target as { build?: unknown[] }).build).toHaveLength(count + 1);
+      expect(((await ui.state()).target as { build?: unknown[] }).build).toEqual([null, null, 3157]);
+      expect((await stat("Armor"))[1]).toBe(50);
     },
   );
   await step(
-    "click an item: removed",
-    () => items.first().click(),
-    () => expect(items).toHaveCount(count),
+    "Mercury's Treads: where its boots are, first; Guardian Angel: its latest, after Zhonya's Hourglass",
+    async () => {
+      await card.getByRole("button", { name: "Add Mercury's Treads" }).click();
+      await card.getByRole("button", { name: "Add Guardian Angel" }).click();
+    },
+    async () => {
+      expect(await names()).toEqual(["Mercury's Treads", "Zhonya's Hourglass", "Guardian Angel"]);
+      expect(await offered()).toEqual(["Plated Steelcaps", "Banshee's Veil", "Maw of Malmortius"]);
+    },
+  );
+  await step(
+    "Plated Steelcaps: in place of its boots; Maw of Malmortius: one more, none without health or resists left",
+    async () => {
+      await card.getByRole("button", { name: "Add Plated Steelcaps" }).click();
+      await card.getByRole("button", { name: "Add Maw of Malmortius" }).click();
+    },
+    async () => {
+      expect(await names()).toEqual(["Plated Steelcaps", "Zhonya's Hourglass", "Guardian Angel", "Maw of Malmortius"]);
+      expect(await offered()).toEqual(["Mercury's Treads", "Banshee's Veil"]);
+    },
+  );
+  await step(
+    "click an item: removed, and offered again",
+    () => items.nth(1).click(),
+    async () => {
+      expect(await names()).toEqual(["Plated Steelcaps", "Guardian Angel", "Maw of Malmortius"]);
+      expect(await offered()).toEqual(["Mercury's Treads", "Zhonya's Hourglass", "Banshee's Veil"]);
+    },
   );
   await step(
     "Use the typical build",
     () => card.getByRole("button", { name: "Use the typical build" }).click(),
     async () => {
       expect(((await ui.state()).target as { build?: unknown[] }).build).toBeUndefined();
-      expect(await later.count()).toBeGreaterThan(0);
+      expect(await names()).toEqual([null, null, null]);
+      expect(await offered()).toEqual(OPTIONS);
+    },
+  );
+  await step(
+    "level +5: boots and four items, none defensive at 16 either; a full build of them at 18 offers them all still",
+    async () => {
+      await level.focus();
+      await level.press("End");
+    },
+    async () => {
+      expect(await names()).toEqual([null, null, null, null, null]);
+      expect(await offered()).toEqual(OPTIONS);
+      for (const o of await options.all()) await expect(o).toBeEnabled();
+      for (let i = 0; i < 5; i++) await level.press("ArrowLeft");
     },
   );
   await step(
@@ -142,7 +193,7 @@ test("presets and their builds", async ({ ui }) => {
     () => mode("Squishy").click(),
     async () => {
       await expect(card.getByRole("button", { name: "Remove Thornmail" })).toHaveCount(0);
-      expect(await later.count()).toBeGreaterThan(0);
+      expect(await names()).toEqual([null, null, null]);
     },
   );
   let total = 0;
@@ -174,6 +225,100 @@ test("presets and their builds", async ({ ui }) => {
       expect((await ui.state()).target.damageReduction).toBe(0.2);
       expect(await ui.total()).toBeLessThan(total);
     },
+  );
+});
+
+test("a build's items, in the order bought: the ones it buys later a click each, one dragged to another place or moved with the arrow keys", async ({ ui }) => {
+  const { page, step } = ui;
+  const { card, items, later, options, names } = parts(ui);
+  const build = async () => ((await ui.state()).target as { build?: (number | null)[] }).build;
+  const [steelcaps, trinity, sky, maw] = [3047, 3078, 6610, 3156];
+
+  await step(
+    "load against a fighter: boots and two items at 11, the three it buys later faded, no others offered",
+    () => ui.open({ target: { mode: "fighter" } }),
+    async () => {
+      expect(await names()).toEqual(["Plated Steelcaps", "Trinity Force", "Sundered Sky"]);
+      expect(await attrs(later, "aria-label")).toEqual([
+        "Add Sterak's Gage, bought around level 14",
+        "Add Death's Dance, bought around level 16",
+        "Add Maw of Malmortius, bought around level 18",
+      ]);
+      await expect(options).toHaveCount(0);
+      await expect(card).toContainText("Typical build for lvl 11. The faded items come at lvl 14, 16 and 18.");
+      expect(await build()).toBeUndefined();
+    },
+  );
+  await step(
+    "click the last faded one: bought now, its latest, the build yours",
+    () => later.last().click(),
+    async () => {
+      expect(await build()).toEqual([steelcaps, trinity, sky, maw]);
+      await expect(later).toHaveCount(0);
+      await expect(card).toContainText("Your build, in the order it's bought.");
+    },
+  );
+  await step(
+    "Maw of Malmortius dragged onto the boots: held there, the others make way; let go, it's first, and not removed by the press",
+    () =>
+      ui.drag(items.nth(3), items.nth(0), async () => {
+        await expect(items.nth(3)).toHaveClass(/dragging/);
+        expect(await build()).toEqual([steelcaps, trinity, sky, maw]);
+      }),
+    async () => {
+      expect(await names()).toEqual(["Maw of Malmortius", "Plated Steelcaps", "Trinity Force", "Sundered Sky"]);
+      expect(await build()).toEqual([maw, steelcaps, trinity, sky]);
+      await expect(card.locator(".target-item.dragging")).toHaveCount(0);
+    },
+  );
+  await step(
+    "Trinity Force dragged a little, Escape: back where it was",
+    async () => {
+      const b = (await items.nth(2).boundingBox())!;
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x - b.width, b.y + b.height / 2, { steps: 8 });
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+    },
+    async () => expect(await build()).toEqual([maw, steelcaps, trinity, sky]),
+  );
+  await step(
+    "the first focused, ArrowRight twice: third, the focus with it; ArrowLeft: second",
+    async () => {
+      await items.nth(0).focus();
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+      await expect(items.nth(2)).toBeFocused();
+      await page.keyboard.press("ArrowLeft");
+    },
+    async () => {
+      await expect(items.nth(1)).toBeFocused();
+      expect(await build()).toEqual([steelcaps, maw, trinity, sky]);
+    },
+  );
+  await step(
+    "ArrowRight on the last: it stays",
+    async () => {
+      await items.nth(3).focus();
+      await page.keyboard.press("ArrowRight");
+    },
+    async () => expect(await build()).toEqual([steelcaps, maw, trinity, sky]),
+  );
+  await step(
+    "a reload: the order as it was, from the address",
+    () => page.reload(),
+    async () => expect(await names()).toEqual(["Plated Steelcaps", "Maw of Malmortius", "Trinity Force", "Sundered Sky"]),
+  );
+  await step(
+    "a champion's items too: Jinx's second item dragged before her first",
+    async () => {
+      await ui.open({ target: { mode: "champion", champion: "Jinx", items: [3031, 3006, 3094] } });
+      // Below the champion's picker, past the window's end.
+      await items.nth(1).scrollIntoViewIfNeeded();
+      await ui.drag(items.nth(1), items.nth(0));
+    },
+    async () => expect(((await ui.state()).target as { items?: number[] }).items).toEqual([3006, 3031, 3094]),
   );
 });
 
