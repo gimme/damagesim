@@ -97,6 +97,11 @@ The page is made of cards:
 | **Item value** | Live ranking of the items, or sets of items, that add the most damage or DPS, as a list or a gold-vs-damage map |
 | **Settings** | What the duration counts to, whether DoTs are cut short and executes kill, tier 3 boots, and components and actives in Item value |
 
+The Champion card's parameters (stacks, your health, the distance to the target and the like) start
+at their defaults. One you've changed has a reset button beside it, which puts the default back in
+one click, and the section's heading counts those changed, so a setup you were sent shows what's
+been altered before you open it.
+
 Builds open as tabs in the top bar. Each tab has its own items and runes and shares the level, target
 and settings with the others. The combo is shared too, unless you give each build its own.
 

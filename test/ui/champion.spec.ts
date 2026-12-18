@@ -361,6 +361,124 @@ test("ability cards and parameters", async ({ ui }) => {
   );
 });
 
+test("a parameter off its default: its reset beside it, counted in the section's summary; a click, or the default set by hand, puts the default back", async ({
+  ui,
+}) => {
+  const { page, step } = ui;
+  const { card } = parts(ui);
+  const params = card.locator("details");
+  const summary = params.locator("summary");
+  const resets = params.getByRole("button", { name: /^Reset / });
+  const reset = (label: string) => params.getByRole("button", { name: `Reset ${label}`, exact: true });
+  const doom = params.getByRole("checkbox", { name: "Doom ready at start" });
+  const distance = params.getByRole("spinbutton", { name: "Distance to target (units)" });
+  /** Where each field is, left to right. */
+  const places = () => params.locator("input").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+  let at: number[] = [];
+
+  await step(
+    "Vex, the parameters opened: none changed, no reset",
+    async () => {
+      await ui.open({ champion: "Vex", combo: "Q" });
+      await summary.click();
+    },
+    async () => {
+      await expect(resets).toHaveCount(0);
+      await expect(summary).not.toContainText("changed");
+      await expect(doom).toBeChecked();
+      await expect(distance).toHaveValue("550");
+      at = await places();
+    },
+  );
+  await step(
+    "uncheck Doom ready at start: its reset, saying what it resets to; the fields where they were",
+    () => doom.click(),
+    async () => {
+      await expect(resets).toHaveCount(1);
+      await expect(reset("Doom ready at start")).toHaveAttribute("title", "Changed. Reset to the default: on");
+      await expect(summary).toContainText("1 changed");
+      expect(await places()).toEqual(at);
+    },
+  );
+  await step(
+    "distance 300: a reset of its own, to her range; two changed",
+    () => distance.fill("300"),
+    async () => {
+      await expect(resets).toHaveCount(2);
+      await expect(reset("Distance to target (units)")).toHaveAttribute("title", "Changed. Reset to the default: 550");
+      await expect(summary).toContainText("2 changed");
+      expect((await ui.state()).options).toEqual({ doom: 0, distance: 300 });
+    },
+  );
+  await step(
+    "click Doom's reset: ready again, the reset gone, the parameter out of the address; the distance's stays",
+    () => reset("Doom ready at start").click(),
+    async () => {
+      await expect(doom).toBeChecked();
+      await expect(doom).not.toBeFocused();
+      await expect(resets).toHaveCount(1);
+      await expect(summary).toContainText("1 changed");
+      expect((await ui.state()).options).toEqual({ distance: 300 });
+    },
+  );
+  await step(
+    "distance 550 typed, her range: the default again, no reset, nothing kept",
+    () => distance.fill("550"),
+    async () => {
+      await expect(resets).toHaveCount(0);
+      await expect(summary).not.toContainText("changed");
+      expect((await ui.state()).options).toEqual({});
+    },
+  );
+  await step(
+    "distance 300, then its reset with the keyboard: 550, the focus on its field",
+    async () => {
+      await distance.fill("300");
+      await distance.focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(reset("Distance to target (units)")).toBeFocused();
+      await page.keyboard.press("Enter");
+    },
+    async () => {
+      await expect(distance).toHaveValue("550");
+      await expect(distance).toBeFocused();
+      await expect(resets).toHaveCount(0);
+      expect((await ui.state()).options).toEqual({});
+    },
+  );
+  await step(
+    "a link to Zed placed at 500: the summary says one changed before it's opened; opened, its reset is to his range",
+    () => ui.open({ champion: "Zed", combo: "Q", options: { distance: 500 } }),
+    async () => {
+      await expect(params).not.toHaveAttribute("open");
+      await expect(summary).toContainText("1 changed");
+      await summary.click();
+      await expect(resets).toHaveCount(1);
+      await expect(reset("Distance to target (units)")).toHaveAttribute("title", "Changed. Reset to the default: 125");
+    },
+  );
+  await step(
+    "its reset: 125",
+    () => reset("Distance to target (units)").click(),
+    async () => {
+      await expect(distance).toHaveValue("125");
+      await expect(summary).not.toContainText("changed");
+      expect((await ui.state()).options).toEqual({});
+    },
+  );
+  await step(
+    "a link with parameters set to what they are anyway: none changed",
+    async () => {
+      await ui.open({ champion: "Vex", combo: "Q", options: { doom: 1, distance: 550 } });
+      await summary.click();
+    },
+    async () => {
+      await expect(resets).toHaveCount(0);
+      await expect(summary).not.toContainText("changed");
+    },
+  );
+});
+
 test("the champion on screen picked: their fresh page, one build with no items or runes, the rest as it is; Back returning", async ({ ui }) => {
   const { step } = ui;
   const { search } = parts(ui);

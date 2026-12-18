@@ -397,6 +397,8 @@ export class Sim {
   readonly level: number;
   readonly ranks: Record<Slot, number>;
   readonly opt: Record<string, number>;
+  /** What each option is unless the scenario sets it: its own default, and for the distance your attack range. */
+  readonly optDefault: Record<string, number>;
   readonly settings: Required<SimSettings>;
   /**
    * The build's items by id, whatever their slots: their effects are created, and their stats added
@@ -531,6 +533,7 @@ export class Sim {
     this.effects.push(...createRuneEffects(this.runes, setup, this));
     this.effects.push(createSummonerEffect("ignite", setup));
     for (const e of this.effects) for (const o of e.options ?? []) if (!(o.key in this.opt)) this.opt[o.key] = o.default;
+    this.optDefault = { ...this.opt };
     for (const [k, v] of Object.entries(scenario.options ?? {})) this.opt[k] = typeof v === "boolean" ? (v ? 1 : 0) : v;
 
     // Static stats.
@@ -555,7 +558,8 @@ export class Sim {
     this.target = resolveTarget(data, scenario.target ?? {}, this.level);
     // Unless placed, the target stands at your attack range as the combo starts: range gained later
     // doesn't move it.
-    if (scenario.options?.[DISTANCE.key] === undefined) this.opt[DISTANCE.key] = this.stats.range;
+    this.optDefault[DISTANCE.key] = this.stats.range;
+    if (scenario.options?.[DISTANCE.key] === undefined) this.opt[DISTANCE.key] = this.optDefault[DISTANCE.key];
   }
 
   // ---------------------------------------------------------------------------

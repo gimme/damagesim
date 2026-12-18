@@ -587,7 +587,50 @@ a.picker-option {
   font-size: 8px;
 }
 
-/* A parameter's row: what it is, the champion, items and runes that read it, and its field. */
+/* A field's reset, there while it's off its default: the accent says that it is. */
+button.reset {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent-wash);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+button.reset:hover {
+  background: var(--accent);
+  color: white;
+}
+button.reset svg {
+  width: 12px;
+  height: 12px;
+}
+/* Under a finger it's pressed from a little around it too */
+@media (pointer: coarse) {
+  button.reset {
+    position: relative;
+  }
+  button.reset::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
+
+/* How many parameters are off their defaults, in their section's summary: seen while it's folded. */
+.opt-changed {
+  color: var(--accent-text);
+}
+/* A parameter's row: what it is, the champion, items and runes that read it, its reset (its place
+   kept, so the fields stay in line), and its field. */
+.opt-reset {
+  display: flex;
+  width: 20px;
+}
 .opt-sources {
   display: inline-flex;
   gap: 3px;

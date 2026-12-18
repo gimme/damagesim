@@ -1,11 +1,11 @@
 // The Champion card: who attacks, at what level and ranks, and the champion, item and rune parameters.
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { DATA, castIcon, championIcon, itemIcon } from "../data.ts";
 import { Icon, sourceMark } from "./icons.tsx";
 import { ChampionPicker } from "./pickers.tsx";
 import { ItemTip, Markup, RuneTip, useHoverCard } from "./hover.tsx";
-import { Card, fmt } from "./common.tsx";
+import { Card, ResetButton, fmt } from "./common.tsx";
 import type { Set, UIState } from "../state.ts";
 import { maxRanks, resolveRanks, type Sim } from "../../engine/sim.ts";
 import { renderTooltip } from "../../engine/tooltip.ts";
@@ -205,46 +205,79 @@ function OptionsEditor({ state, set, sim }: { state: UIState; set: Set; sim: Sim
       </div>
     );
   };
-  const setOpt = (key: string, v: number) => set((s) => ({ ...s, options: { ...s.options, [key]: v } }));
+  // What a parameter is unless set (the distance: your attack range), and so what one set to it is
+  // again: not kept, so the distance follows your range once more.
+  const rows = [...opts.values()].map((x) => {
+    const dflt = sim?.optDefault[x.o.key] ?? x.o.default;
+    return { ...x, dflt, v: state.options[x.o.key] ?? dflt };
+  });
+  const changed = rows.filter((x) => x.v !== x.dflt).length;
+  const setOpt = (key: string, v: number, dflt: number) =>
+    set((s) => {
+      if (v !== dflt) return { ...s, options: { ...s.options, [key]: v } };
+      const { [key]: _, ...rest } = s.options;
+      return { ...s, options: rest };
+    });
   return (
     <details>
-      <summary>Champion, item & rune parameters ({opts.size})</summary>
+      <summary>
+        Champion, item & rune parameters ({opts.size}
+        {changed > 0 && <span className="opt-changed">, {changed} changed</span>})
+      </summary>
       <div className="stack" style={{ marginTop: 8 }}>
-        {[...opts.values()].map(({ o, sources }) => {
-          const v = state.options[o.key] ?? sim?.opt[o.key] ?? o.default;
-          const isToggle = o.toggle || (o.max === 1 && (o.min ?? 0) === 0 && o.step === 1);
-          return (
-            <div key={o.key} className="row" style={{ flexWrap: "nowrap" }}>
-              <span className="small" style={{ flex: 1 }} title={o.description}>
-                {o.label}
-              </span>
-              <span className="opt-sources">
-                {sources.map((s) => (
-                  <span key={s.id} tabIndex={0} role="img" aria-label={s.name} {...hover.bind(card(s))}>
-                    <Icon src={s.icon} label={s.name} size="xs" />
-                  </span>
-                ))}
-              </span>
-              <span className="opt-control">
-                {isToggle ? (
-                  <input type="checkbox" aria-label={o.label} checked={!!v} onChange={(e) => setOpt(o.key, e.target.checked ? 1 : 0)} />
-                ) : (
-                  <input
-                    type="number"
-                    aria-label={o.label}
-                    value={v}
-                    min={o.min}
-                    max={o.max}
-                    step={o.step ?? 1}
-                    onChange={(e) => setOpt(o.key, Number(e.target.value))}
-                  />
-                )}
-              </span>
-            </div>
-          );
-        })}
+        {rows.map(({ o, sources, dflt, v }) => (
+          <div key={o.key} className="row" style={{ flexWrap: "nowrap" }}>
+            <span className="small" style={{ flex: 1 }} title={o.description}>
+              {o.label}
+            </span>
+            <span className="opt-sources">
+              {sources.map((s) => (
+                <span key={s.id} tabIndex={0} role="img" aria-label={s.name} {...hover.bind(card(s))}>
+                  <Icon src={s.icon} label={s.name} size="xs" />
+                </span>
+              ))}
+            </span>
+            <OptionField o={o} value={v} dflt={dflt} onChange={(x) => setOpt(o.key, x, dflt)} />
+          </div>
+        ))}
       </div>
       {hover.node}
     </details>
+  );
+}
+
+/** A parameter's field, a checkbox or a number, and before it its reset while it's off its default. */
+function OptionField({ o, value, dflt, onChange }: { o: KitOption; value: number; dflt: number; onChange: (v: number) => void }) {
+  const field = useRef<HTMLInputElement>(null);
+  const isToggle = o.toggle || (o.max === 1 && (o.min ?? 0) === 0 && o.step === 1);
+  return (
+    <>
+      <span className="opt-reset">
+        {value !== dflt && (
+          <ResetButton
+            label={o.label}
+            to={isToggle ? (dflt ? "on" : "off") : String(Math.round(dflt * 100) / 100)}
+            onReset={() => onChange(dflt)}
+            field={field}
+          />
+        )}
+      </span>
+      <span className="opt-control">
+        {isToggle ? (
+          <input ref={field} type="checkbox" aria-label={o.label} checked={!!value} onChange={(e) => onChange(e.target.checked ? 1 : 0)} />
+        ) : (
+          <input
+            ref={field}
+            type="number"
+            aria-label={o.label}
+            value={value}
+            min={o.min}
+            max={o.max}
+            step={o.step ?? 1}
+            onChange={(e) => onChange(Number(e.target.value))}
+          />
+        )}
+      </span>
+    </>
   );
 }

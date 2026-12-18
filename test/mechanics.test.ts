@@ -2243,6 +2243,18 @@ test("The target stands at your attack range unless the distance option places i
   assert.equal(flight("R AA", "Nidalee"), 0);
 });
 
+test("What each option is unless set (Sim.optDefault): the kit's and the effects' own defaults and, for the distance, your attack range, whatever the scenario sets", () => {
+  const vex = (options = {}) => new Sim(data, { champion: "Vex", level: 11, items: ["Malignance"], combo: [], options, target: dummy });
+  const plain = vex();
+  assert.deepEqual(plain.optDefault, { doom: 1, "malignance.stay": 1.5, distance: 550 });
+  assert.deepEqual(plain.opt, plain.optDefault);
+  const set = vex({ doom: 0, "malignance.stay": 3, distance: 300 });
+  assert.deepEqual(set.opt, { doom: 0, "malignance.stay": 3, distance: 300 });
+  assert.deepEqual(set.optDefault, plain.optDefault);
+  // The range is the champion's own: Zed's, placed at Vex's.
+  assert.equal(new Sim(data, { champion: "Zed", level: 11, combo: [], options: { distance: 550 }, target: dummy }).optDefault.distance, 125);
+});
+
 test("Kalista: Rend counts the spears that land during its cast; those still flying when it goes off are ripped out as they land", () => {
   const rend = (combo: string, distance?: number) =>
     bySource(simulate(data, { champion: "Kalista", level: 11, combo, ...(distance ? { options: { distance } } : {}), target: dummy }), "E");

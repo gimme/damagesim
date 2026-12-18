@@ -1,7 +1,7 @@
 // What every card shares: its frame, a number field, number formatting, prop merging, undo and a
 // chevron. Icons, pickers, hover cards and drag and drop have their own files.
 
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 
 export function Card({ title, right, children }: { title: ReactNode; right?: ReactNode; children: ReactNode }) {
   return (
@@ -27,6 +27,26 @@ export const Chevron = () => (
   <svg className="chevron" viewBox="0 0 10 10" aria-hidden>
     <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
+);
+
+/**
+ * Beside a field that's off its default, and only then, so it says that it is: a click puts the
+ * default back, `to` in its tooltip. With the keyboard the focus goes on to `field`, as the button goes.
+ */
+export const ResetButton = ({ label, to, onReset, field }: { label: string; to: string; onReset: () => void; field?: RefObject<HTMLElement | null> }) => (
+  <button
+    className="reset"
+    aria-label={`Reset ${label}`}
+    title={`Changed. Reset to the default: ${to}`}
+    onClick={(e) => {
+      if (e.currentTarget.matches(":focus-visible")) field?.current?.focus();
+      onReset();
+    }}
+  >
+    <svg viewBox="0 0 16 16" aria-hidden>
+      <path d="M3.2 8a4.8 4.8 0 1 0 1.5-3.5M3 2.4v2.9h2.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  </button>
 );
 
 export function NumberField({
