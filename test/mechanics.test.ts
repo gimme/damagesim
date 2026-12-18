@@ -3185,6 +3185,23 @@ test("Senna's Absolution takes its share of the health the hit that consumes the
   for (const step of ["AA", "Q", "W", "R"]) assert.ok(!senna(step).events.some((e) => e.label === "Absolution"), step);
 });
 
+test("Kraken Slayer's Bring It Down goes by the health missing before the hit that fires it, an attack's or an ability's that applies on-hit effects (practice tool: Senna's third attack 387 at 53 Mist, Piercing Darkness as the third hit 427 at 51)", () => {
+  const third = (combo: string, mist: number) => {
+    const r = senna(combo, ["Kraken Slayer"], mist);
+    const kraken = r.events.find((e) => e.label === "Bring It Down")!;
+    const hit = r.events.filter((e) => e.castId === kraken.castId);
+    return { kraken, found: hit[0].targetHpBefore!, shows: hit.reduce((sum, e) => sum + e.final!, 0) };
+  };
+  // Taken after the hit's damage they'd be 404 and 449.
+  const attack = third("AA? AA? AA?", 53);
+  const q = third("AA? AA? Q", 51);
+  shown([attack.shows], [387]);
+  shown([q.shows], [427]);
+  // 160 at 18 for a ranged champion, and up to 75% more by the health missing as the hit lands.
+  const more = data.items[6672].dataValues.MaxAmpNumber - 1;
+  for (const { kraken, found } of [attack, q]) assert.ok(near(kraken.raw, 160 * (1 + more * (1 - found / 1000))), `${kraken.raw} at ${found}`);
+});
+
 test("Senna's mark lasts 4s, and its target can't be marked for 4s (at 18) once it's consumed: of 8 attacks the 2nd and the 7th (practice tool: 169 and 122)", () => {
   const hits = sennaHits(senna("AA*8", [], 5));
   shown(hits, [77.5, 169.5, 77.5, 77.5, 77.5, 77.5, 122, 77.5]);

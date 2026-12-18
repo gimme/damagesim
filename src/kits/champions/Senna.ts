@@ -36,8 +36,9 @@ const kit: ChampionKit = {
     };
   },
   attack: {
-    // 80% of the base 200%, and three quarters of Infinity Edge's 30%: her tooltip says 183% with it, and
-    // the dummy shows a crit of 248 at 135.8 AD (practice tool, 16.24), where 80% of the 230% would be 184% and 250.
+    // 80% of the base 200%, and three quarters of Infinity Edge's 30%: her tooltip says 160% without it and
+    // 183% with it, and the dummy shows a crit of 248 at 135.8 AD (practice tool, 16.24), where 80% of the
+    // 230% would be 184% and 250.
     critMultiplier: "2 * P.dv.CritDamageMod + 0.75 * (critDamage - 2)",
     // An on-hit effect, Piercing Darkness's too (149 from a Q of 136 at 61 AD); with Black Cleaver an attack leaves two stacks.
     onHit: [{ id: "relic", label: "Relic Cannon", type: "physical", amount: "P.calc.BonusOnHitDamage", proc: true, carve: true }],

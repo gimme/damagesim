@@ -377,8 +377,8 @@ Madness works exactly like Suffering:
 #### Kraken Slayer (6672), H/M
 - **Stacks:** each attack gives a stack (`BuffDuration` 4 s), up to 2. The next attack, every third (`AttackCount` 3), consumes them.
 - **Damage:** on-hit physical = `DamageAmount` (150 at level 1, +5 per level from level 9, so 200 at 18) × (ranged `RangedDamageMultiplier` 0.8) × (1 + (`MaxAmpNumber` 1.75 − 1) × the target's missing-HP fraction), up to `MaximumDamage` = 1.75×.
-  - I treat the missing-health scaling as linear; the wiki shows it in 5% steps, so the granularity is L.
-  - It is also not documented whether missing health is measured before or after the attack's own damage (L).
+  - I treat the missing-health scaling as linear; the wiki shows it in 5% steps. The two readings below fit linear scaling (386.5 and 426.7); steps rounded down would give 383 and 423 (M).
+  - Missing health is taken before the damage of the hit that fires it, an attack's or an ability's that applies on-hit effects. Practice tool, 16.24, Senna at 18 with Kraken Slayer only on a 1000 health dummy: her third attack shows 387 at 53 Mist (404 if taken after the attack's damage), and Piercing Darkness as the third hit 427 at 51 Mist (449 if after).
 - **Melee vs ranged:** melee users stack and consume on-hit. Ranged users stack and consume on-attack, and the damage lands on-hit.
 - **On-hit abilities:** abilities that don't trigger on-attack always stack and consume on-hit.
 - **Interactions:** Guinsoo's Phantom Hit is special-cased to add a stack, but it does not double the empowered hit. Runaan's bolts do not interact.
