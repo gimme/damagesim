@@ -16,8 +16,12 @@ import {
   pickChampion,
   resetState,
   scenarioKey,
+  targetAdd,
   targetBuy,
+  targetPlace,
+  targetSlots,
   toScenario,
+  typicalSlots,
   type UIState,
 } from "../src/web/state.ts";
 import { addTab, renameTab, selectTab, single, track, withBuild } from "../src/web/tabs.ts";
@@ -257,8 +261,12 @@ test("the target: what its mode takes, and nothing of the other modes'", () => {
   const target = (t: UIState["target"]) => roundTrip({ ...RESET_STATE, target: t })?.target;
   const squishy = { mode: "squishy" as const, levelDiff: -2, hpPercent: 50, damageReduction: 0.1 };
   assert.deepEqual(target(squishy), squishy);
-  assert.deepEqual(target({ ...squishy, build: [3089, null] }), { ...squishy, build: [3089, null] });
-  assert.deepEqual(target({ ...squishy, build: [] }), { ...squishy, build: [] });
+  // A build's six slots, its boots' and its five items', as they are.
+  assert.deepEqual(target({ ...squishy, build: [3111, 3089, null, null, 3026, null] }), { ...squishy, build: [3111, 3089, null, null, 3026, null] });
+  assert.deepEqual(target({ ...squishy, build: [null, null, null, null, null, 3157] }), { ...squishy, build: [null, null, null, null, null, 3157] });
+  // One of another shape is read as six (targetSlots).
+  assert.deepEqual((target({ ...squishy, build: [3089, null] }) as { build?: unknown }).build, [null, 3089, null, null, null, null]);
+  assert.deepEqual((target({ ...squishy, build: [] }) as { build?: unknown }).build, [null, null, null, null, null, null]);
   const champion = { mode: "champion" as const, levelDiff: 1, champion: "Malphite", items: [3075, 3143], hpPercent: 100, damageReduction: 0 };
   assert.deepEqual(target(champion), champion);
   assert.deepEqual(target({ ...champion, items: [] }), { ...champion, items: [] });
@@ -272,38 +280,81 @@ test("the target: what its mode takes, and nothing of the other modes'", () => {
   assert.deepEqual(target(custom), custom);
 });
 
-test("the target's items in its scenario: as they are, in the order it buys them, a preset's slots without health or resists among them", () => {
+test("the target's items in its scenario: as they are, in the order it buys them, a preset's slots without health or resists among them; it has those its level buys", () => {
   const items = (t: UIState["target"]) => toScenario(data, { ...RESET_STATE, target: t }).target?.items;
   const common = { levelDiff: 0, hpPercent: 100, damageReduction: 0 };
-  assert.deepEqual(items({ mode: "squishy", ...common, build: [null, 3157, null, 3026] }), [null, 3157, null, 3026]);
+  const [zhonya, angel] = [3157, 3026];
+  assert.deepEqual(items({ mode: "squishy", ...common, build: [null, zhonya, null, angel, null, null] }), [null, zhonya, null, angel, null, null]);
   assert.equal(items({ mode: "squishy", ...common }), undefined);
   assert.deepEqual(items({ mode: "champion", champion: "Malphite", ...common, items: [3143, 3075] }), [3143, 3075]);
-  // A slot without health or resists adds nothing: the same target as without it.
-  const target = (t: UIState["target"]) => {
-    const { label: _, ...stats } = simulate(data, toScenario(data, { ...RESET_STATE, target: t })).target;
+  // At level 11 a build has its boots and two items: Guardian Angel as its second counts, as its
+  // third, bought at 14, not yet; from 14 on it does.
+  const target = (build: (number | null)[], level = 11) => {
+    const { label: _, ...stats } = simulate(data, toScenario(data, { ...RESET_STATE, level, target: { mode: "squishy", ...common, build } })).target;
     return stats;
   };
-  assert.deepEqual(target({ mode: "squishy", ...common, build: [null, 3157, null, 3026] }), target({ mode: "squishy", ...common, build: [3026, 3157] }));
+  assert.equal(RESET_STATE.level, 11);
+  const armor = (id: number) => data.items[id].stats.armor;
+  assert.equal(target([null, zhonya, angel, null, null, null]).bonusArmor, armor(zhonya) + armor(angel));
+  assert.equal(target([null, zhonya, null, angel, null, null]).bonusArmor, armor(zhonya));
+  assert.deepEqual(target([null, zhonya, null, angel, null, null]), target([null, zhonya, null, null, null, null]));
+  assert.equal(target([null, zhonya, null, angel, null, null], 14).bonusArmor, armor(zhonya) + armor(angel));
+  // The typical build's slots, as a build of its own: the same target at every level.
+  for (const preset of ["squishy", "fighter", "tank"] as const)
+    for (const level of [6, 7, 9, 11, 14, 16, 18]) {
+      const of = (t: UIState["target"]) => simulate(data, toScenario(data, { ...RESET_STATE, level, target: t })).target;
+      assert.deepEqual(of({ mode: preset, ...common, build: typicalSlots(data, preset) }), of({ mode: preset, ...common }), `${preset} at ${level}`);
+    }
 });
 
-test("an item bought for a target's build: in place of one without health or resists, as its latest; boots in place of its boots", () => {
-  const [steelcaps, mercs, zhonya, angel, thornmail] = [3047, 3111, 3157, 3026, 3075];
-  const buy = (slots: (number | null)[], ...ids: number[]) => ids.reduce((xs, id) => targetBuy(data, xs, id), slots);
-  // The latest it has bought, the last one without gone: as long as it was, and in the order added.
-  assert.deepEqual(buy([null, null, null], zhonya), [null, null, zhonya]);
-  assert.deepEqual(buy([null, null, null], zhonya, angel), [null, zhonya, angel]);
-  assert.deepEqual(buy([null, zhonya, null, null], angel), [null, zhonya, null, angel]);
-  // Boots where its boots are: its first item where that's one without, or the pair it has.
-  assert.deepEqual(buy([null, null, null], mercs), [mercs, null, null]);
-  assert.deepEqual(buy([null, zhonya, steelcaps], mercs), [null, zhonya, mercs]);
-  assert.deepEqual(buy([zhonya, null], mercs), [zhonya, mercs]);
-  // None to give way: one more.
-  assert.deepEqual(buy([], zhonya), [zhonya]);
-  assert.deepEqual(buy([steelcaps, zhonya], thornmail), [steelcaps, zhonya, thornmail]);
-  assert.deepEqual(buy([zhonya], mercs), [zhonya, mercs]);
-  // A full build with one without is full still; with none, the seventh is the caller's to refuse.
-  assert.equal(buy([null, null, null, null, null, null], zhonya, angel, mercs).length, 6);
-  assert.equal(buy([steelcaps, zhonya, angel, thornmail, 3065, 3083], 3143).length, 7);
+test("a preset's build is six slots, its boots' then its five items': one of another shape read as that", () => {
+  const [steelcaps, mercs, zhonya, angel, maw, trinity, sky] = [3047, 3111, 3157, 3026, 3156, 3078, 6610];
+  const six = (xs: (number | null)[]) => targetSlots(data, xs);
+  assert.deepEqual(six([steelcaps, zhonya, null, angel, null, null]), [steelcaps, zhonya, null, angel, null, null]);
+  // Shorter: filled up with ones without health or resists; longer: cut.
+  assert.deepEqual(six([]), [null, null, null, null, null, null]);
+  assert.deepEqual(six([null, null, zhonya]), [null, null, zhonya, null, null, null]);
+  assert.deepEqual(six([steelcaps, zhonya, angel, maw, trinity, sky, 3075]), [steelcaps, zhonya, angel, maw, trinity, sky]);
+  // Its boots first, from wherever they were; no boots where the first is another item, which is its first item then.
+  assert.deepEqual(six([maw, steelcaps, trinity, sky]), [steelcaps, maw, trinity, sky, null, null]);
+  assert.deepEqual(six([null, zhonya, mercs]), [mercs, zhonya, null, null, null, null]);
+  assert.deepEqual(six([zhonya, angel]), [null, zhonya, angel, null, null, null]);
+  // One pair of boots.
+  assert.deepEqual(six([steelcaps, zhonya, mercs, angel]), [steelcaps, zhonya, angel, null, null, null]);
+});
+
+test("an item for a preset's build: in the slot it's bought for, boots in the boots'; one added, in the first slot without health or resists", () => {
+  const [steelcaps, mercs, zhonya, angel, banshee, maw, thornmail] = [3047, 3111, 3157, 3026, 3102, 3156, 3075];
+  const plain = [null, null, null, null, null, null];
+  // Bought for a slot: there, in place of what it held.
+  assert.deepEqual(targetPlace(data, plain, 3, zhonya), [null, null, null, zhonya, null, null]);
+  assert.deepEqual(targetPlace(data, [null, angel, null, zhonya, null, null], 3, thornmail), [null, angel, null, thornmail, null, null]);
+  // One the build has in another slot: the two change places.
+  assert.deepEqual(targetPlace(data, [null, angel, null, zhonya, null, null], 1, zhonya), [null, zhonya, null, angel, null, null]);
+  assert.deepEqual(targetPlace(data, [null, angel, null, null, null, null], 4, angel), [null, null, null, null, angel, null]);
+  // Boots in the boots' slot, whichever they're bought for; nothing else there.
+  assert.deepEqual(targetPlace(data, plain, 0, mercs), [mercs, null, null, null, null, null]);
+  assert.deepEqual(targetPlace(data, [steelcaps, zhonya, null, null, null, null], 4, mercs), [mercs, zhonya, null, null, null, null]);
+  assert.equal(targetPlace(data, plain, 0, zhonya), null);
+  // Added (a defensive item it's offered): the first slot of its five without health or resists, the
+  // others where they were; boots in place of its boots.
+  const add = (slots: (number | null)[], ...ids: number[]) => ids.reduce((xs, id) => targetAdd(data, xs, id)!, slots);
+  assert.deepEqual(add(plain, zhonya), [null, zhonya, null, null, null, null]);
+  assert.deepEqual(add(plain, zhonya, angel, mercs), [mercs, zhonya, angel, null, null, null]);
+  assert.deepEqual(add([null, null, null, zhonya, null, null], angel), [null, angel, null, zhonya, null, null]);
+  assert.deepEqual(add([steelcaps, zhonya, angel, null, null, null], mercs, maw), [mercs, zhonya, angel, maw, null, null]);
+  // None free: not added. Boots still are, in place of its boots.
+  const full = [steelcaps, zhonya, angel, banshee, maw, thornmail];
+  assert.equal(targetAdd(data, full, 3065), null);
+  assert.deepEqual(targetAdd(data, full, mercs), [mercs, zhonya, angel, banshee, maw, thornmail]);
+});
+
+test("an item bought for a champion target: its latest, a pair of boots in place of the pair it has", () => {
+  const [steelcaps, mercs, zhonya, thornmail] = [3047, 3111, 3157, 3075];
+  assert.deepEqual(targetBuy(data, [], zhonya), [zhonya]);
+  assert.deepEqual(targetBuy(data, [steelcaps, zhonya], thornmail), [steelcaps, zhonya, thornmail]);
+  assert.deepEqual(targetBuy(data, [zhonya, steelcaps], mercs), [zhonya, mercs]);
+  assert.deepEqual(targetBuy(data, [zhonya], mercs), [zhonya, mercs]);
 });
 
 test("a champion's path: its name in lowercase, words joined by hyphens; read in any case, by name or key", () => {

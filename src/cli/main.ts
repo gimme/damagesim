@@ -52,8 +52,9 @@ Scenario options (simulate / compare / rank-items / optimize / combo-order / swe
   -i, --items <a,b,c>           -r, --runes <a,b,c>         -o, --options key=value,...
   --combo "<steps>"             combo shorthand: Q W E R P, AA, AA*3, AA!/Q! (crit), AA?/Q? (no crit), Q:variant, ignite, item:<name>, E{0.5s}, R{3}, wait{1.5s}
   --target hp=2000,armor=80,mr=50[,bonusHp=..,bonusArmor=..,bonusMr=..,hpPercent=50,dr=0.1]
-  --target squishy|fighter|tank[,hpPercent=..]   archetype whose stats follow its level (typical build)
-  --target-champion <name>      --target-items <a,b>  the champion's items, or a preset's in place of its typical build, in the order bought
+  --target squishy|fighter|tank[,hpPercent=..]   archetype whose stats follow its level: what it has bought of its build by then (boots at 7, an item at 9, 11, 14, 16, 18)
+  --target-champion <name>      --target-items <a,b>  the champion's items; or a preset's build in place of its typical one, in the order bought:
+                                its boots, then five items, "_" for one without health or resists ("_,_,Zhonya's Hourglass": the Hourglass from level 11)
   --target-level-diff <n>       target level relative to yours (default 0)   --target-level <n> absolute
   --scenario <file.json|->      load a full scenario (JSON) instead; flags above override it
   --events                      print every damage instance
@@ -135,7 +136,7 @@ function buildScenario(): Scenario {
   if (o.target || o["target-champion"] || o["target-items"] || o["target-level"] || o["target-level-diff"]) {
     const t: TargetSpec = { ...(sc.target ?? {}) };
     if (o["target-champion"]) t.champion = o["target-champion"];
-    if (o["target-items"] !== undefined) t.items = list(o["target-items"]);
+    if (o["target-items"] !== undefined) t.items = list(o["target-items"]).map((x) => (x === "_" ? null : x));
     const preset = (o.target ?? "")
       .split(",")
       .map((x) => x.trim().toLowerCase())

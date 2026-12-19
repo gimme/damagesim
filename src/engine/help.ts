@@ -14,12 +14,15 @@ export const SCENARIO_HELP = `Scenario JSON (all fields except champion and comb
   "combo": "E Q W R AA ignite",       // or an array of steps (below)
   "target": {                         // either a preset…
     "preset": "tank", "levelDiff": 0, "hpPercent": 100
-    // squishy | fighter | tank: class-average base stats + a typical build for the target's level
-    // (boots ~lvl 7, first item ~9, 6 items at 18; "items" replaces it) + health shards. The squishy's
-    // typical build has no health or resists: its defensive items are those you give it.
-    // levelDiff: target level minus yours. Only the items' stats count, not their passives.
-    // "items" are in the order the target buys them (null: one without health or resists): the order to
-    // buy an item set in (rank-items --size) has as many of them as it has bought by each level.
+    // squishy | fighter | tank: class-average base stats + what it has bought of its build by the
+    // target's level (its boots from lvl 7, then an item more from 9, 11, 14, 16 and 18) + health
+    // shards. The squishy's typical build has no health or resists: its defensive items are those you
+    // give it. levelDiff: target level minus yours. Only the items' stats count, not their passives.
+    // "items" is a build in place of the typical one, in the order bought: its boots, then five items
+    // (null: one without health or resists). It follows the level as the typical one does: of
+    // [null, null, "Zhonya's Hourglass"] the target has the Hourglass from level 11. A champion's
+    // "items" are all its own at the scenario's level; the order to buy an item set in
+    // (rank-items --size) has as many of them as it has bought by each level.
     // …or a champion: "champion": "Jinx", "levelDiff": -1, "items": ["Infinity Edge"]  ("level" = absolute)
     // …or raw stats: "maxHp": 2000, "armor": 80, "bonusArmor": 30, "mr": 50, "bonusMr": 10, "bonusHp": 600,
     //   "damageReduction": 0. Totals (maxHp, armor, mr) include the bonus parts; raw numbers are all base

@@ -5,7 +5,7 @@
 
 import type { GameData } from "../engine/gamedata.ts";
 import type { Scenario, SimSettings, TargetSpec } from "../engine/sim.ts";
-import type { TargetPreset } from "../engine/presets.ts";
+import { typicalBuild, type TargetPreset } from "../engine/presets.ts";
 import { pageRunes, settledPage, type RunePage } from "../engine/rune-page.ts";
 import { fitCombo, formatCombo, parseCombo } from "../engine/combo.ts";
 import { defaultCandidates, upgradeRoom, type GainMetric } from "../engine/analysis.ts";
@@ -36,8 +36,9 @@ export type TargetState =
       /** Target level minus your level. */
       levelDiff: number;
       /**
-       * Items in place of the typical build for the target's level (absent: the typical build).
-       * null = an item without health or resists, kept so the slots read as a build.
+       * A build of your own in place of the typical one (absent: the typical build), its six slots
+       * in the order bought: its boots, then its five items (TARGET_SLOTS). null = one without
+       * health or resists. It has as many of them as its level buys, as of the typical build.
        */
       build?: (number | null)[];
     } & TargetCommon)
@@ -142,27 +143,60 @@ export function scenarioKey(sc: Scenario): string {
   return JSON.stringify({ ...sc, combo });
 }
 
+/** A preset's build has six slots: its boots', then five items', each bought at a level of its own (BUILD_LEVELS). */
+export const TARGET_SLOTS = 6;
+
+/** A preset's typical build as the page's six slots: its boots, then its five items; null = one without health or resists. */
+export const typicalSlots = (data: GameData, preset: TargetPreset): (number | null)[] => typicalBuild(data, preset).map((x) => x?.id ?? null);
+
 /**
- * A target's build with an item bought, as long as it was where an item without health or resists
- * gives way: boots in place of its boots, or of its first item where that's one without (a typical
- * build's boots); anything else as its latest, the last one without gone. One more item where none
- * gives way, which is the caller's to keep to six.
+ * A build as a preset's six slots, whatever it was given as: a pair of boots in the first slot and
+ * nowhere else (the first pair it has, moved there where the first slot holds none; a second pair
+ * is left out), the others in their order in the five after it, the first slot's own among them
+ * where that's no boots'; cut to five, or filled up with ones without health or resists.
  */
-export function targetBuy(data: GameData, slots: (number | null)[], id: number): (number | null)[] {
-  const boots = (x: number | null) => x != null && !!data.items[x]?.tags.includes("Boots");
-  if (boots(id)) {
-    const own = slots.findIndex(boots);
-    const at = own >= 0 ? own : slots[0] === null ? 0 : -1;
-    if (at >= 0) return slots.map((x, i) => (i === at ? id : x));
-  }
-  const plain = slots.lastIndexOf(null);
-  return [...(plain >= 0 ? slots.filter((_, i) => i !== plain) : slots), id];
+export function targetSlots(data: GameData, xs: (number | null)[]): (number | null)[] {
+  const boots = (x: number | null): x is number => x != null && isBoots(data, x);
+  const first = xs[0] ?? null;
+  const pair = boots(first) ? first : (xs.find(boots) ?? null);
+  const items = (first === null || boots(first) ? xs.slice(1) : xs).filter((x) => !boots(x));
+  return [pair, ...items, ...Array<null>(TARGET_SLOTS).fill(null)].slice(0, TARGET_SLOTS);
+}
+
+/**
+ * A preset's build with item `id` bought for slot `i`, in place of what's there; where the build has
+ * it in another slot already, the two change places. A pair of boots goes in the boots' slot, the
+ * first, whichever slot it's bought for, as the shop puts boots where the build's are; nothing else
+ * goes there: null for another item bought for it.
+ */
+export function targetPlace(data: GameData, slots: (number | null)[], i: number, id: number): (number | null)[] | null {
+  const at = isBoots(data, id) ? 0 : i;
+  if ((at <= 0 && !isBoots(data, id)) || at >= slots.length) return null;
+  const was = slots.indexOf(id);
+  return slots.map((x, j) => (j === at ? id : j === was ? slots[at] : x));
+}
+
+/**
+ * A preset's build with an item added to it (one of the defensive items it's offered): a pair of
+ * boots in place of its boots, anything else in its first slot without health or resists, the
+ * earliest it buys, so it has the item from the lowest level it can and the others stay where they
+ * are. null where no slot is free for it.
+ */
+export function targetAdd(data: GameData, slots: (number | null)[], id: number): (number | null)[] | null {
+  const at = isBoots(data, id) ? 0 : slots.findIndex((x, i) => i > 0 && x === null);
+  return at < 0 ? null : targetPlace(data, slots, at, id);
+}
+
+/** A champion target's items with one more, its latest; a pair of boots in place of the pair it has. */
+export function targetBuy(data: GameData, items: number[], id: number): number[] {
+  const own = isBoots(data, id) ? items.findIndex((x) => isBoots(data, x)) : -1;
+  return own >= 0 ? items.map((x, i) => (i === own ? id : x)) : [...items, id];
 }
 
 export function toTargetSpec(t: TargetState): TargetSpec {
   const hp = { hpPercent: t.hpPercent, damageReduction: t.damageReduction };
   // The target's items as they are, in the order it buys them, a preset's slots without health or
-  // resists among them: an item set's order has as many as it has bought by each level.
+  // resists among them: a preset has as many as its level buys, at any level a scenario is taken to.
   if (t.mode === "champion") return { champion: t.champion, levelDiff: t.levelDiff, items: t.items, ...hp };
   if (t.mode === "custom")
     return {
@@ -536,7 +570,7 @@ const target: Codec<TargetState> = (() => {
       const hp = { hpPercent: t.hpPercent, damageReduction: t.damageReduction };
       if (t.mode === "custom") return { mode: t.mode, base: t.base ?? zero, bonus: t.bonus ?? zero, ...hp };
       if (t.mode === "champion") return { mode: t.mode, levelDiff: t.levelDiff ?? 0, champion: t.champion ?? "Jinx", items: t.items ?? [], ...hp };
-      return { mode: t.mode, levelDiff: t.levelDiff ?? 0, ...(t.build ? { build: t.build } : {}), ...hp };
+      return { mode: t.mode, levelDiff: t.levelDiff ?? 0, ...(t.build ? { build: targetSlots(i.data, t.build) } : {}), ...hp };
     },
   };
 })();

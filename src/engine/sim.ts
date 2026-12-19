@@ -66,9 +66,12 @@ export interface TargetSpec {
   /** Target level relative to the attacker's (used when `level` is not given). Default 0. */
   levelDiff?: number;
   /**
-   * The champion's items, or a preset's in place of its typical build, in the order it buys them: an
-   * item set's order has as many of them as it has bought by each level (analysis.ts, targetBuildAt).
-   * null = an item without health or resists, one of the build all the same. Only their stats count.
+   * The champion's items, or a preset's build in place of its typical one, in the order bought.
+   * A preset's is its boots, then five items (null = one without health or resists, one of the
+   * build all the same), and it has as many of them as its level buys, as of its typical build:
+   * the boots from 7, an item more from 9, 11, 14, 16 and 18 (presets.ts). A champion has them all
+   * at the scenario's level; an item set's order has as many as it has bought by each level
+   * (analysis.ts, targetBuildAt). Only their stats count.
    */
   items?: (number | string | null)[];
   label?: string;
@@ -3735,16 +3738,17 @@ function resolveTarget(data: GameData, spec: TargetSpec, attackerLevel: number):
   let level: number | undefined;
   const hasBase = !!(spec.champion || spec.preset);
   if (hasBase) {
-    const items = spec.items?.filter((q): q is number | string => q !== null).map((q) => findItem(data, q));
     let st: Stats;
     if (spec.champion) {
+      const items = spec.items?.filter((q): q is number | string => q !== null).map((q) => findItem(data, q));
       const c = findChampion(data, spec.champion);
       const mods = emptyMods();
       for (const it of items ?? []) mergeMods(mods, itemStatsToMods(it.stats));
       st = computeStats({ base: c.stats, level: lvl, adaptiveDefault: c.adaptive, ranged: c.attackType === "ranged", mana: usesMana(c) }, mods);
       label ??= `${c.name} lvl ${lvl}${items?.length ? ` (${items.map((i) => i.name).join(", ")})` : ""}`;
     } else {
-      const p = resolvePreset(data, spec.preset!, lvl, items);
+      const build = spec.items?.map((q) => (q === null ? null : findItem(data, q)));
+      const p = resolvePreset(data, spec.preset!, lvl, build);
       const mods = emptyMods();
       for (const it of p.items) mergeMods(mods, itemStatsToMods(it.stats));
       mods.hp += p.shardHp;

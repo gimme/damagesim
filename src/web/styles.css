@@ -2513,6 +2513,109 @@ table.data th.r {
   align-self: start;
   padding-top: 5px;
 }
+/* A preset's build: six slots in a row that are always there, its boots' and then its five items',
+   each over the level it's bought at. One it has is edged solid; one its level hasn't reached yet
+   is dashed and faded, as what isn't in the build is (the defensive items offered below). */
+.target-build {
+  --slot: 30px;
+  display: grid;
+  gap: 1px;
+  justify-content: start;
+}
+.target-slots,
+.target-levels {
+  display: flex;
+  gap: 4px;
+}
+/* The boots a little apart from the five items, which change places among themselves */
+.target-slots > :first-child,
+.target-levels > :first-child {
+  margin-right: 6px;
+}
+.btn.target-slot {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--slot);
+  height: var(--slot);
+  padding: 0;
+  /* An item is dragged to another level; a finger's drag on it doesn't scroll the page, or open
+     the icon's menu on a long press. */
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* One without health or resists: a mark in place of an icon */
+.btn.target-slot.plain {
+  color: var(--text-muted);
+}
+.target-slot .plain-glyph,
+.target-slot .boots-glyph {
+  width: 14px;
+  height: 14px;
+}
+.btn.target-slot.later {
+  border-style: dashed;
+  background: transparent;
+}
+.btn.target-slot.later > * {
+  opacity: 0.4;
+}
+.btn.target-slot.later:hover > * {
+  opacity: 0.8;
+}
+.btn.target-slot.picking {
+  border-color: var(--accent);
+  border-style: solid;
+}
+/* What a click does, in the corner while it's pointed at or focused: takes the item out, or picks one */
+.btn.target-slot::after {
+  content: "✕";
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 8px;
+  line-height: 1;
+}
+.btn.target-slot.plain::after {
+  content: "+";
+  font-size: 11px;
+}
+.btn.target-slot:hover::after,
+.btn.target-slot:focus-visible::after {
+  display: grid;
+}
+.btn.target-slot.dragging::after {
+  display: none;
+}
+.target-levels > span {
+  flex: none;
+  width: var(--slot);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.target-levels > span.muted,
+.target-levels .muted {
+  color: var(--text-muted);
+}
+/* The defensive items a preset commonly buys, on a line of their own under its build */
+.target-options {
+  align-items: center;
+}
 .btn.target-item {
   position: relative;
   display: inline-flex;
@@ -2520,15 +2623,16 @@ table.data th.r {
   align-items: center;
   padding: 2px;
 }
-/* An item of the build is dragged to where it's bought among the others, which make way; a finger's
-   drag on it doesn't scroll the page, or open the icon's menu on a long press. */
+/* An item of a champion's is dragged to where it's bought among the others, which make way; a
+   finger's drag on it doesn't scroll the page, or open the icon's menu on a long press. */
 .btn.target-item:not(.offered) {
   touch-action: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
-.btn.target-item.dragging {
+.btn.target-item.dragging,
+.btn.target-slot.dragging {
   z-index: 2;
   cursor: grabbing;
   border-color: var(--accent);
@@ -2536,19 +2640,11 @@ table.data th.r {
   opacity: 0.9;
   will-change: transform;
 }
-/* Last, while the build's items are laid out by order too */
-.target-items > .offered,
-.target-items > .target-break,
+/* Last, while the items are laid out by order too */
 .target-items > .target-add {
   order: 1000;
 }
-/* Ends the line of what the target has, before the items it commonly adds */
-.target-break {
-  flex-basis: 100%;
-  height: 0;
-  margin-top: -4px;
-}
-/* What a click adds to the build: an item it buys later, a defensive item it commonly buys */
+/* What a click adds to the build: a defensive item it commonly buys */
 .btn.target-item.offered {
   border-style: dashed;
   background: transparent;
@@ -2561,11 +2657,6 @@ table.data th.r {
 }
 .btn.target-item:disabled {
   cursor: default;
-}
-.plain-slot {
-  border: 1px dashed var(--border-strong);
-  background: transparent;
-  color: var(--text-muted);
 }
 .btn.inline {
   padding: 0;

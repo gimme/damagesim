@@ -1,7 +1,9 @@
 // The Target card: its five modes, a preset's build, a champion with items, and the editable table of
-// custom numbers. A build's items are in the order bought: one is dragged, or moved with the arrow
-// keys, to another place. The squishy's typical build has no defensive items: the ones it commonly
-// buys are faded beside it, a click adding one in place of an item without health or resists.
+// custom numbers. A preset's build is six slots that are always there, its boots' and its five
+// items', each over the level it's bought at: the target has the ones its level has reached, the rest
+// faded, for the typical build and one of your own alike. An item is taken out with a click, picked
+// for a slot in the shop, and dragged, or moved with the arrow keys, to another level. The squishy's
+// typical build has no defensive items: the ones it commonly buys are on a line below, a click each.
 
 import { test, expect, attrs, num, placesIn, type UI } from "./ui.ts";
 
@@ -13,15 +15,17 @@ const parts = (ui: UI) => {
     mode: (m: string) => card.getByRole("group", { name: "Target" }).getByRole("button", { name: m }),
     level: card.getByRole("slider", { name: "Target level relative to yours" }),
     levelText: card.locator(".target-field strong.num"),
+    /** A champion's items. */
     items: card.locator(".target-item:not(.offered)"),
-    later: card.locator(".target-item.later"),
+    /** A preset's six slots, its boots' first. */
+    slots: card.locator(".target-slot"),
     options: card.locator(".target-item.option"),
-    /** The build's items by name, in order; null for one without health or resists. */
-    names: async () =>
-      (await attrs(card.locator(".target-item:not(.offered)"), "aria-label")).map((l) => {
-        const name = /^Remove (.*)$/.exec(l!)![1];
-        return name === "item without health or resists" ? null : name;
-      }),
+    /** A preset's build by name, slot by slot; null for one without health or resists. */
+    names: async () => (await attrs(card.locator(".target-slot"), "aria-label")).map((l) => /^Remove (.*)$/.exec(l!)?.[1] ?? null),
+    /** Which of a preset's slots it hasn't bought yet at its level, faded. */
+    later: async () => (await attrs(card.locator(".target-slot"), "class")).map((c) => /\blater\b/.test(c!)),
+    /** The level under each slot. */
+    levels: async () => (await card.locator(".target-levels > span").allInnerTexts()).map(num),
     shop: card.locator(".item-picker"),
     /** A stat's base, bonus and total, shown or typed. */
     stat: async (label: string) => {
@@ -35,10 +39,16 @@ const parts = (ui: UI) => {
 
 test("presets and their builds", async ({ ui }) => {
   const { step } = ui;
-  const { card, mode, level, levelText, items, later, options, names, shop, stat } = parts(ui);
+  const { card, mode, level, levelText, slots, later, levels, options, names, shop, stat } = parts(ui);
   const OPTIONS = ["Plated Steelcaps", "Mercury's Treads", "Zhonya's Hourglass", "Banshee's Veil", "Guardian Angel", "Maw of Malmortius"];
   const offered = async () => (await attrs(options, "aria-label")).map((l) => /^Add (.*)$/.exec(l!)![1]);
+  const build = async () => ((await ui.state()).target as { build?: (number | null)[] }).build;
+  const places = () => placesIn(card, slots);
+  const usual = card.getByRole("button", { name: "Use the typical build" });
+  /** Which slots are faded with boots and `n` items bought. */
+  const after = (n: number) => [0, 1, 2, 3, 4, 5].map((i) => i > n);
   let squishy = { health: 0, total: 0 };
+  let at: number[][] = [];
 
   await step(
     "load: a squishy, its health as base + bonus",
@@ -82,26 +92,42 @@ test("presets and their builds", async ({ ui }) => {
     () => expect(levelText).toHaveText("+2 (lvl 13)"),
   );
   await step(
-    "Home: −5",
+    "Home: −5, level 6: its six slots, none bought yet",
     () => level.press("Home"),
-    () => expect(levelText).toHaveText("−5 (lvl 6)"),
+    async () => {
+      await expect(levelText).toHaveText("−5 (lvl 6)");
+      await expect(slots).toHaveCount(6);
+      expect(await later()).toEqual([true, true, true, true, true, true]);
+      await expect(card).toContainText("Typical build: no items yet at lvl 6.");
+    },
   );
   await step(
-    "End: +5",
+    "End: +5, level 16: its boots and four items, the last still to come",
     () => level.press("End"),
-    () => expect(levelText).toHaveText("+5 (lvl 16)"),
+    async () => {
+      await expect(levelText).toHaveText("+5 (lvl 16)");
+      expect(await later()).toEqual(after(4));
+      await expect(card).toContainText("Typical build: its boots and 4 items at lvl 16, none defensive.");
+    },
   );
   await step(
-    "the same level: its typical build now, boots and two items without health or resists; faded beside them, the defensive items it commonly buys",
+    "the same level: six slots, each over the level it's bought at; its boots and two items now, three to come, none defensive; below, the defensive items it commonly buys",
     async () => {
       for (let i = 0; i < 5; i++) await level.press("ArrowLeft");
     },
     async () => {
       await expect(levelText).toHaveText("same (lvl 11)");
-      expect(await names()).toEqual([null, null, null]);
-      await expect(later).toHaveCount(0);
+      expect(await names()).toEqual([null, null, null, null, null, null]);
+      expect(await levels()).toEqual([7, 9, 11, 14, 16, 18]);
+      expect(await later()).toEqual(after(2));
       expect(await offered()).toEqual(OPTIONS);
-      await expect(card).toContainText("Typical build for lvl 11: no defensive items.");
+      await expect(card).toContainText("Typical build: its boots and 2 items at lvl 11, none defensive.");
+      // Each slot over its level, the options on a line of their own, and no key to add a seventh.
+      at = await places();
+      const under = await placesIn(card, card.locator(".target-levels > span"));
+      at.forEach(([x, y, w, h], i) => expect([under[i][0], under[i][2], under[i][1] >= y + h], `slot ${i}`).toEqual([x, w, true]));
+      for (const [, y] of await placesIn(card, options)) expect(y).toBeGreaterThan(under[0][1]);
+      await expect(card.getByRole("button", { name: "+ item" })).toHaveCount(0);
       expect((await stat("Armor"))[1]).toBe(0);
       expect((await stat("Magic resist"))[1]).toBe(0);
     },
@@ -112,88 +138,209 @@ test("presets and their builds", async ({ ui }) => {
     async () => expect(ui.hovercard).toContainText(OPTIONS.at(-1)!),
   );
   await step(
-    "click Zhonya's Hourglass: its latest item, in place of one without, the build yours; its armor in the bonus",
+    "click Zhonya's Hourglass: its first item, bought at 9, the build yours and of six still, no slot moved; its armor in the bonus",
     () => options.nth(2).click(),
     async () => {
-      expect(await names()).toEqual([null, null, "Zhonya's Hourglass"]);
+      expect(await names()).toEqual([null, "Zhonya's Hourglass", null, null, null, null]);
       expect(await offered()).toEqual(OPTIONS.filter((n) => n !== "Zhonya's Hourglass"));
-      await expect(card.getByRole("button", { name: "Use the typical build" })).toBeVisible();
-      expect(((await ui.state()).target as { build?: unknown[] }).build).toEqual([null, null, 3157]);
+      await expect(usual).toBeVisible();
+      await expect(card).toContainText("Your build: its boots and 2 items at lvl 11.");
+      expect(await build()).toEqual([null, 3157, null, null, null, null]);
+      expect(await places()).toEqual(at);
       expect((await stat("Armor"))[1]).toBe(50);
     },
   );
   await step(
-    "Mercury's Treads: where its boots are, first; Guardian Angel: its latest, after Zhonya's Hourglass",
+    "Mercury's Treads: its boots; Guardian Angel: the next slot free, its second item",
     async () => {
       await card.getByRole("button", { name: "Add Mercury's Treads" }).click();
       await card.getByRole("button", { name: "Add Guardian Angel" }).click();
     },
     async () => {
-      expect(await names()).toEqual(["Mercury's Treads", "Zhonya's Hourglass", "Guardian Angel"]);
+      expect(await names()).toEqual(["Mercury's Treads", "Zhonya's Hourglass", "Guardian Angel", null, null, null]);
       expect(await offered()).toEqual(["Plated Steelcaps", "Banshee's Veil", "Maw of Malmortius"]);
+      expect((await stat("Magic resist"))[1]).toBe(20);
     },
   );
   await step(
-    "Plated Steelcaps: in place of its boots; Maw of Malmortius: one more, none without health or resists left",
+    "Plated Steelcaps: in place of its boots, which are offered again; Maw of Malmortius: its third item, bought at 14, not yet at 11: faded, its magic resist not in the bonus",
     async () => {
       await card.getByRole("button", { name: "Add Plated Steelcaps" }).click();
       await card.getByRole("button", { name: "Add Maw of Malmortius" }).click();
     },
     async () => {
-      expect(await names()).toEqual(["Plated Steelcaps", "Zhonya's Hourglass", "Guardian Angel", "Maw of Malmortius"]);
+      expect(await names()).toEqual(["Plated Steelcaps", "Zhonya's Hourglass", "Guardian Angel", "Maw of Malmortius", null, null]);
       expect(await offered()).toEqual(["Mercury's Treads", "Banshee's Veil"]);
+      expect(await later()).toEqual(after(2));
+      expect((await stat("Magic resist"))[1]).toBe(0);
+      expect(await places()).toEqual(at);
     },
   );
   await step(
-    "click an item: removed, and offered again",
-    () => items.nth(1).click(),
+    "hover it: bought at 14, not yet",
+    () => slots.nth(3).hover(),
     async () => {
-      expect(await names()).toEqual(["Plated Steelcaps", "Guardian Angel", "Maw of Malmortius"]);
+      await expect(ui.hovercard).toContainText("Maw of Malmortius");
+      await expect(ui.hovercard).toContainText("Bought at lvl 14: not yet, at lvl 11.");
+    },
+  );
+  await step(
+    "level +3, 14: a build of your own follows the level too, Maw of Malmortius bought, its magic resist in the bonus",
+    async () => {
+      await level.focus();
+      for (let i = 0; i < 3; i++) await level.press("ArrowRight");
+    },
+    async () => {
+      await expect(levelText).toHaveText("+3 (lvl 14)");
+      expect(await names()).toEqual(["Plated Steelcaps", "Zhonya's Hourglass", "Guardian Angel", "Maw of Malmortius", null, null]);
+      expect(await later()).toEqual(after(3));
+      await expect(card).toContainText("Your build: its boots and 3 items at lvl 14.");
+      expect((await stat("Magic resist"))[1]).toBe(40);
+    },
+  );
+  await step(
+    "level −2, 9: its boots and Zhonya's Hourglass alone, Guardian Angel's armor gone with its level",
+    async () => {
+      for (let i = 0; i < 5; i++) await level.press("ArrowLeft");
+    },
+    async () => {
+      await expect(levelText).toHaveText("−2 (lvl 9)");
+      expect(await later()).toEqual(after(1));
+      expect((await stat("Armor"))[1]).toBe(25 + 50);
+      await level.press("ArrowRight");
+      await level.press("ArrowRight");
+    },
+  );
+  await step(
+    "click an item: taken out, its slot there still, one without health or resists; offered again",
+    () => slots.nth(1).click(),
+    async () => {
+      expect(await names()).toEqual(["Plated Steelcaps", null, "Guardian Angel", "Maw of Malmortius", null, null]);
       expect(await offered()).toEqual(["Mercury's Treads", "Zhonya's Hourglass", "Banshee's Veil"]);
+      expect(await places()).toEqual(at);
+      await expect(shop).toHaveCount(0);
+    },
+  );
+  await step(
+    "click the slot it left: the shop, for that slot; banshee, Enter: Banshee's Veil there",
+    async () => {
+      await slots.nth(1).click();
+      await expect(slots.nth(1)).toHaveAttribute("aria-expanded", "true");
+      await shop.getByRole("searchbox", { name: "Search items" }).fill("banshee");
+      await shop.getByRole("searchbox", { name: "Search items" }).press("Enter");
+    },
+    async () => {
+      await expect(shop).toHaveCount(0);
+      expect(await names()).toEqual(["Plated Steelcaps", "Banshee's Veil", "Guardian Angel", "Maw of Malmortius", null, null]);
+    },
+  );
+  await step(
+    "the last slot's shop, guardian, Enter: an item the build has changes places with what the slot held",
+    async () => {
+      await slots.nth(5).click();
+      await shop.getByRole("searchbox", { name: "Search items" }).fill("guardian angel");
+      await shop.getByRole("searchbox", { name: "Search items" }).press("Enter");
+    },
+    async () => expect(await names()).toEqual(["Plated Steelcaps", "Banshee's Veil", null, "Maw of Malmortius", null, "Guardian Angel"]),
+  );
+  await step(
+    "an item slot's shop, mercury, Enter: boots go to the boots' slot, the slot as it was",
+    async () => {
+      await slots.nth(2).click();
+      await shop.getByRole("searchbox", { name: "Search items" }).fill("mercury");
+      await shop.getByRole("searchbox", { name: "Search items" }).press("Enter");
+    },
+    async () => expect(await names()).toEqual(["Mercury's Treads", "Banshee's Veil", null, "Maw of Malmortius", null, "Guardian Angel"]),
+  );
+  await step(
+    "click the boots: boots without resists; click again: the shop with boots alone, no categories",
+    async () => {
+      await slots.nth(0).click();
+      expect((await names())[0]).toBeNull();
+      await slots.nth(0).click();
+    },
+    async () => {
+      await expect(shop).toBeVisible();
+      await expect(shop.getByRole("group", { name: "Categories" })).toHaveCount(0);
+      await expect(shop.locator(".item-option").filter({ hasText: "Plated Steelcaps" })).toBeVisible();
+      await expect(shop.locator(".item-option").filter({ hasText: "Thornmail" })).toHaveCount(0);
+    },
+  );
+  await step(
+    "Escape: closed, the build as it was",
+    () => shop.getByRole("searchbox", { name: "Search items" }).press("Escape"),
+    async () => {
+      await expect(shop).toHaveCount(0);
+      expect(await build()).toEqual([null, 3102, null, 3156, null, 3026]);
     },
   );
   await step(
     "Use the typical build",
-    () => card.getByRole("button", { name: "Use the typical build" }).click(),
+    () => usual.click(),
     async () => {
-      expect(((await ui.state()).target as { build?: unknown[] }).build).toBeUndefined();
-      expect(await names()).toEqual([null, null, null]);
+      expect(await build()).toBeUndefined();
+      expect(await names()).toEqual([null, null, null, null, null, null]);
       expect(await offered()).toEqual(OPTIONS);
     },
   );
   await step(
-    "level +5: boots and four items, none defensive at 16 either; a full build of them at 18 offers them all still",
+    "an item added and taken out again: the typical build, not one of your own",
     async () => {
-      await level.focus();
-      await level.press("End");
+      await card.getByRole("button", { name: "Add Banshee's Veil" }).click();
+      await expect(usual).toBeVisible();
+      await card.getByRole("button", { name: "Remove Banshee's Veil" }).click();
     },
     async () => {
-      expect(await names()).toEqual([null, null, null, null, null]);
-      expect(await offered()).toEqual(OPTIONS);
-      for (const o of await options.all()) await expect(o).toBeEnabled();
-      for (let i = 0; i < 5; i++) await level.press("ArrowLeft");
+      expect(await build()).toBeUndefined();
+      await expect(usual).toHaveCount(0);
+    },
+  );
+  const buy = async (slot: number, search: string) => {
+    await slots.nth(slot).click();
+    await shop.getByRole("searchbox", { name: "Search items" }).fill(search);
+    await shop.getByRole("searchbox", { name: "Search items" }).press("Enter");
+  };
+  await step(
+    "the four items it's offered added, each in the next slot free, and Thornmail bought for the fifth",
+    async () => {
+      for (const name of OPTIONS.slice(2)) await card.getByRole("button", { name: `Add ${name}` }).click();
+      await buy(5, "thornmail");
+    },
+    async () => {
+      expect(await names()).toEqual([null, "Zhonya's Hourglass", "Banshee's Veil", "Guardian Angel", "Maw of Malmortius", "Thornmail"]);
+      expect(await offered()).toEqual(["Plated Steelcaps", "Mercury's Treads"]);
     },
   );
   await step(
-    "+ item, thornmail, Enter: in its build",
+    "Zhonya's Hourglass taken out, Frozen Heart bought for its slot: no slot free, so it isn't to add again; boots are",
     async () => {
-      await card.getByRole("button", { name: "+ item" }).click();
-      await shop.getByRole("searchbox", { name: "Search items" }).fill("thornmail");
-      await shop.getByRole("searchbox", { name: "Search items" }).press("Enter");
+      await card.getByRole("button", { name: "Remove Zhonya's Hourglass" }).click();
+      await buy(1, "frozen heart");
     },
-    () => expect(card.getByRole("button", { name: "Remove Thornmail" })).toBeVisible(),
+    async () => {
+      expect(await names()).toEqual([null, "Frozen Heart", "Banshee's Veil", "Guardian Angel", "Maw of Malmortius", "Thornmail"]);
+      expect(await offered()).toEqual(["Plated Steelcaps", "Mercury's Treads", "Zhonya's Hourglass"]);
+      await expect(card.getByRole("button", { name: "Add Zhonya's Hourglass" })).toBeDisabled();
+      await expect(card.getByRole("button", { name: "Add Plated Steelcaps" })).toBeEnabled();
+      await expect(slots).toHaveCount(6);
+    },
   );
   await step(
-    "the tank's build is its own",
+    "the tank's build is its own: its typical six",
     () => mode("Tank").click(),
-    () => expect(card.getByRole("button", { name: "Remove Thornmail" })).toHaveCount(0),
+    async () => {
+      expect(await names()).toEqual(["Plated Steelcaps", "Sunfire Aegis", "Kaenic Rookern", "Thornmail", "Jak'Sho, The Protean", "Warmog's Armor"]);
+      expect(await later()).toEqual(after(2));
+      await expect(options).toHaveCount(0);
+      await expect(card).toContainText("Typical build: its boots and 2 items at lvl 11.");
+    },
   );
   await step(
     "Squishy again: its typical build, the one you made gone with the switch",
     () => mode("Squishy").click(),
     async () => {
-      await expect(card.getByRole("button", { name: "Remove Thornmail" })).toHaveCount(0);
-      expect(await names()).toEqual([null, null, null]);
+      expect(await build()).toBeUndefined();
+      expect(await names()).toEqual([null, null, null, null, null, null]);
     },
   );
   let total = 0;
@@ -228,97 +375,128 @@ test("presets and their builds", async ({ ui }) => {
   );
 });
 
-test("a build's items, in the order bought: the ones it buys later a click each, one dragged to another place or moved with the arrow keys", async ({ ui }) => {
+test("a build's items, each at the level it's bought: one dragged, or moved with the arrow keys, to another level, the boots first always", async ({ ui }) => {
   const { page, step } = ui;
-  const { card, items, later, options, names } = parts(ui);
+  const { card, items, slots, later, options, names, stat } = parts(ui);
   const build = async () => ((await ui.state()).target as { build?: (number | null)[] }).build;
-  const [steelcaps, trinity, sky, maw] = [3047, 3078, 6610, 3156];
+  const [steelcaps, trinity, sky, sterak, dance, maw] = [3047, 3078, 6610, 3053, 6333, 3156];
+  const NAMES = ["Plated Steelcaps", "Trinity Force", "Sundered Sky", "Sterak's Gage", "Death's Dance", "Maw of Malmortius"];
+  const soon = [false, false, false, true, true, true];
 
   await step(
-    "load against a fighter: boots and two items at 11, the three it buys later faded, no others offered",
+    "load against a fighter: all six of its build, its boots and two items bought at 11, the three it buys later faded; no others offered",
     () => ui.open({ target: { mode: "fighter" } }),
     async () => {
-      expect(await names()).toEqual(["Plated Steelcaps", "Trinity Force", "Sundered Sky"]);
-      expect(await attrs(later, "aria-label")).toEqual([
-        "Add Sterak's Gage, bought around level 14",
-        "Add Death's Dance, bought around level 16",
-        "Add Maw of Malmortius, bought around level 18",
-      ]);
+      expect(await names()).toEqual(NAMES);
+      expect(await later()).toEqual(soon);
       await expect(options).toHaveCount(0);
-      await expect(card).toContainText("Typical build for lvl 11. The faded items come at lvl 14, 16 and 18.");
+      await expect(card).toContainText("Typical build: its boots and 2 items at lvl 11.");
       expect(await build()).toBeUndefined();
+      expect((await stat("Magic resist"))[1]).toBe(0);
     },
   );
   await step(
-    "click the last faded one: bought now, its latest, the build yours",
-    () => later.last().click(),
-    async () => {
-      expect(await build()).toEqual([steelcaps, trinity, sky, maw]);
-      await expect(later).toHaveCount(0);
-      await expect(card).toContainText("Your build, in the order it's bought.");
-    },
-  );
-  await step(
-    "Maw of Malmortius dragged onto the boots: held there, the others make way; let go, it's first, and not removed by the press",
+    "Maw of Malmortius, bought at 18, dragged onto its first item's place: held there, the others make way, not removed by the press; let go, it's bought at 9, the build yours, its magic resist in the bonus",
     () =>
-      ui.drag(items.nth(3), items.nth(0), async () => {
-        await expect(items.nth(3)).toHaveClass(/dragging/);
-        expect(await build()).toEqual([steelcaps, trinity, sky, maw]);
+      ui.drag(slots.nth(5), slots.nth(1), async () => {
+        await expect(slots.nth(5)).toHaveClass(/dragging/);
+        // As it would be there: bought.
+        await expect(slots.nth(5)).not.toHaveClass(/later/);
+        expect(await build()).toBeUndefined();
       }),
     async () => {
-      expect(await names()).toEqual(["Maw of Malmortius", "Plated Steelcaps", "Trinity Force", "Sundered Sky"]);
-      expect(await build()).toEqual([maw, steelcaps, trinity, sky]);
-      await expect(card.locator(".target-item.dragging")).toHaveCount(0);
+      expect(await names()).toEqual(["Plated Steelcaps", "Maw of Malmortius", "Trinity Force", "Sundered Sky", "Sterak's Gage", "Death's Dance"]);
+      expect(await build()).toEqual([steelcaps, maw, trinity, sky, sterak, dance]);
+      expect(await later()).toEqual(soon);
+      await expect(card.locator(".target-slot.dragging")).toHaveCount(0);
+      await expect(card).toContainText("Your build: its boots and 2 items at lvl 11.");
+      expect((await stat("Magic resist"))[1]).toBe(40);
     },
   );
   await step(
-    "Trinity Force dragged a little, Escape: back where it was",
+    "Trinity Force dragged onto the boots: no further than the first item's place, the boots first still",
+    () => ui.drag(slots.nth(2), slots.nth(0)),
+    async () => expect(await build()).toEqual([steelcaps, trinity, maw, sky, sterak, dance]),
+  );
+  await step(
+    "the boots dragged: they stay, and aren't taken off by a press that moved",
+    () => ui.drag(slots.nth(0), slots.nth(3)),
+    async () => expect(await build()).toEqual([steelcaps, trinity, maw, sky, sterak, dance]),
+  );
+  await step(
+    "Maw of Malmortius dragged a little, Escape: back where it was",
     async () => {
-      const b = (await items.nth(2).boundingBox())!;
+      const b = (await slots.nth(2).boundingBox())!;
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await page.mouse.down();
-      await page.mouse.move(b.x - b.width, b.y + b.height / 2, { steps: 8 });
+      await page.mouse.move(b.x + b.width * 2.5, b.y + b.height / 2, { steps: 8 });
       await page.keyboard.press("Escape");
       await page.mouse.up();
     },
-    async () => expect(await build()).toEqual([maw, steelcaps, trinity, sky]),
+    async () => expect(await build()).toEqual([steelcaps, trinity, maw, sky, sterak, dance]),
   );
   await step(
-    "the first focused, ArrowRight twice: third, the focus with it; ArrowLeft: second",
+    "the first item focused, ArrowRight twice: its third, the focus with it; ArrowLeft: its second",
     async () => {
-      await items.nth(0).focus();
+      await slots.nth(1).focus();
       await page.keyboard.press("ArrowRight");
       await page.keyboard.press("ArrowRight");
-      await expect(items.nth(2)).toBeFocused();
+      await expect(slots.nth(3)).toBeFocused();
       await page.keyboard.press("ArrowLeft");
     },
     async () => {
-      await expect(items.nth(1)).toBeFocused();
-      expect(await build()).toEqual([steelcaps, maw, trinity, sky]);
+      await expect(slots.nth(2)).toBeFocused();
+      expect(await build()).toEqual([steelcaps, maw, trinity, sky, sterak, dance]);
     },
   );
   await step(
-    "ArrowRight on the last: it stays",
+    "ArrowLeft on the first item, ArrowRight on the last and on the boots: each stays",
     async () => {
-      await items.nth(3).focus();
+      await slots.nth(1).focus();
+      await page.keyboard.press("ArrowLeft");
+      await slots.nth(5).focus();
+      await page.keyboard.press("ArrowRight");
+      await slots.nth(0).focus();
       await page.keyboard.press("ArrowRight");
     },
-    async () => expect(await build()).toEqual([steelcaps, maw, trinity, sky]),
+    async () => expect(await build()).toEqual([steelcaps, maw, trinity, sky, sterak, dance]),
   );
   await step(
-    "a reload: the order as it was, from the address",
+    "Trinity Force taken out, the slot it left dragged to the last place: the items after it each a level sooner",
+    async () => {
+      await card.getByRole("button", { name: "Remove Trinity Force" }).click();
+      await ui.drag(slots.nth(2), slots.nth(5));
+    },
+    async () => {
+      expect(await build()).toEqual([steelcaps, maw, sky, sterak, dance, null]);
+      expect(await later()).toEqual(soon);
+    },
+  );
+  await step(
+    "a reload: the build as it was, from the address",
     () => page.reload(),
-    async () => expect(await names()).toEqual(["Plated Steelcaps", "Maw of Malmortius", "Trinity Force", "Sundered Sky"]),
+    async () => expect(await names()).toEqual(["Plated Steelcaps", "Maw of Malmortius", "Sundered Sky", "Sterak's Gage", "Death's Dance", null]),
   );
   await step(
-    "a champion's items too: Jinx's second item dragged before her first",
+    "a link with a build of another shape, four items and the boots second: six slots, the boots first",
+    () => ui.open({ target: { mode: "fighter", build: [maw, steelcaps, trinity, sky] } }),
+    async () => {
+      expect(await names()).toEqual(["Plated Steelcaps", "Maw of Malmortius", "Trinity Force", "Sundered Sky", null, null]);
+      expect(await later()).toEqual(soon);
+    },
+  );
+  await step(
+    "a champion's items too, the ones you pick, all its own: Jinx's second item dragged before her first",
     async () => {
       await ui.open({ target: { mode: "champion", champion: "Jinx", items: [3031, 3006, 3094] } });
       // Below the champion's picker, past the window's end.
       await items.nth(1).scrollIntoViewIfNeeded();
       await ui.drag(items.nth(1), items.nth(0));
     },
-    async () => expect(((await ui.state()).target as { items?: number[] }).items).toEqual([3006, 3031, 3094]),
+    async () => {
+      expect(((await ui.state()).target as { items?: number[] }).items).toEqual([3006, 3031, 3094]);
+      await expect(card.getByRole("button", { name: "+ item" })).toBeVisible();
+    },
   );
 });
 

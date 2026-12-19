@@ -1,11 +1,14 @@
 // Target archetypes ("squishy", "fighter", "tank") whose stats follow the target's level.
 //
 // A preset = the average base stats of its champion class (game data, Riot's primary class tag)
-// at the target level + the items of a typical build for that level (real items from the game
-// data, bought in order, or the items the scenario gives instead) + health rune shards. Only the
-// items' stats count: the target never fights back, so their passives and actives don't apply.
-// The squishy's typical build is of damage items alone: the defensive item it buys in some games
-// isn't one it has in most, so those are options to give it (the Target card's, a click each).
+// at the target level + what it has bought of its build by that level + health rune shards. Its
+// build is a pair of boots, then five items, in the order bought (real items from the game data):
+// the typical one, or the one the scenario gives instead. It has the boots from level 7 and an
+// item more from 9, 11, 14, 16 and 18 (ITEMS_BY_LEVEL), whichever build it is: the boots have a
+// level of their own and take none of the items'. Only the items' stats count: the target never
+// fights back, so their passives and actives don't apply. The squishy's typical build is of damage
+// items alone: the defensive item it buys in some games isn't one it has in most, so those are
+// options to give it (the Target card's, a click each).
 
 import type { ChampionBaseStats, ItemData } from "./data-types.ts";
 import { findItem, type GameData } from "./gamedata.ts";
@@ -17,7 +20,7 @@ export interface PresetDef {
   label: string;
   /** Primary class tags whose base stats are averaged. */
   classes: string[];
-  /** Six items in purchase order; null = an item without health or resists (damage items, boots without resists). */
+  /** Its boots, then five items in purchase order; null = one without health or resists (damage items, boots without resists). */
   build: (string | null)[];
   /** Defensive items it buys in some games, none of them in its typical build: the Target card offers them, to add with a click. */
   options?: string[];
@@ -84,9 +87,12 @@ export function isTargetPreset(s: unknown): s is TargetPreset {
   return typeof s === "string" && s in TARGET_PRESETS;
 }
 
-/** The preset's typical items at a level, in purchase order; null = an item without health or resists. */
-export function typicalBuild(data: GameData, preset: TargetPreset, level: number): (ItemData | null)[] {
-  return TARGET_PRESETS[preset].build.slice(0, itemsAtLevel(level)).map((x) => (x === null ? null : findItem(data, x)));
+/** The levels a build's six are bought at: its boots at 7, then its five items at 9, 11, 14, 16 and 18. */
+export const BUILD_LEVELS: readonly number[] = [1, 2, 3, 4, 5, 6].map((n) => levelForItems(n)!);
+
+/** The preset's typical build, all six: its boots, then five items in purchase order; null = one without health or resists. */
+export function typicalBuild(data: GameData, preset: TargetPreset): (ItemData | null)[] {
+  return TARGET_PRESETS[preset].build.map((x) => (x === null ? null : findItem(data, x)));
 }
 
 const classCache = new WeakMap<GameData, Map<string, ChampionBaseStats>>();
@@ -124,25 +130,28 @@ export interface ResolvedPreset {
   preset: TargetPreset;
   level: number;
   base: ChampionBaseStats;
-  /** Items whose stats count: the given ones, else the typical build's items with health or resists. */
+  /** The ones whose stats count: those of its build it has bought at its level that have health or resists. */
   items: ItemData[];
   /** Bonus health from rune shards. */
   shardHp: number;
   label: string;
 }
 
-/** A preset at a level, with `items` in place of its typical build when given. */
-export function resolvePreset(data: GameData, preset: TargetPreset, level: number, items?: ItemData[]): ResolvedPreset {
+/**
+ * A preset at a level, with what it has bought by then of its build: the typical one, or `build` in
+ * its place when given, in the order bought (its boots first; null = one without health or resists).
+ * Either way as many as its level buys (itemsAtLevel), so a build of its own follows its level too.
+ */
+export function resolvePreset(data: GameData, preset: TargetPreset, level: number, build?: (ItemData | null)[]): ResolvedPreset {
   const def = TARGET_PRESETS[preset];
-  const typical = items ? undefined : typicalBuild(data, preset, level);
-  const owned = items ?? typical!.filter((x): x is ItemData => x !== null);
-  const count = typical ? `, ${typical.length} item${typical.length === 1 ? "" : "s"}` : "";
+  const bought = (build ?? typicalBuild(data, preset)).slice(0, itemsAtLevel(level));
+  const owned = bought.filter((x): x is ItemData => x !== null);
   return {
     preset,
     level,
     base: classAverageStats(data, def.classes),
     items: owned,
     shardHp: presetShardHp(data, preset, level),
-    label: `${def.label} lvl ${level}${count}${owned.length ? ` (${owned.map((i) => i.name).join(", ")})` : ""}`,
+    label: `${def.label} lvl ${level}, ${bought.length} item${bought.length === 1 ? "" : "s"}${owned.length ? ` (${owned.map((i) => i.name).join(", ")})` : ""}`,
   };
 }

@@ -2,13 +2,27 @@
 
 import { useRef, useState } from "react";
 import { DATA } from "../data.ts";
-import { ItemIcon } from "./icons.tsx";
+import { BootsGlyph, ItemIcon } from "./icons.tsx";
 import { ChampionPicker, ItemPicker } from "./pickers.tsx";
 import { ItemTip, useHoverCard } from "./hover.tsx";
 import { Card, Field, NumberField, ResetButton, fmt, mergeProps } from "./common.tsx";
 import { landInLines, movedTo, useDragOrder } from "./drag.tsx";
-import { TARGET_MODES, TARGET_PLAIN, isQuestBoots, targetBuy, type Set, type TargetMode, type TargetState, type TargetStats, type UIState } from "../state.ts";
-import { ITEMS_BY_LEVEL_RULE, TARGET_PRESETS, itemsAtLevel, levelForItems, presetShardHp, type TargetPreset } from "../../engine/presets.ts";
+import {
+  TARGET_MODES,
+  TARGET_PLAIN,
+  isQuestBoots,
+  targetAdd,
+  targetBuy,
+  targetPlace,
+  typicalSlots,
+  type Set,
+  type TargetMode,
+  type TargetState,
+  type TargetStats,
+  type UIState,
+} from "../state.ts";
+import { isBoots } from "../slots.ts";
+import { BUILD_LEVELS, ITEMS_BY_LEVEL_RULE, TARGET_PRESETS, itemsAtLevel, presetShardHp, type TargetPreset } from "../../engine/presets.ts";
 import type { SimResult } from "../../engine/sim.ts";
 import { findItem } from "../../engine/gamedata.ts";
 
@@ -49,11 +63,12 @@ function targetIn(t: TargetState, mode: TargetMode, resolved?: SimResult["target
   return { mode, levelDiff, ...hp };
 }
 
-/** A preset target with `build` in place of its typical one, or with the typical one for undefined. */
+/** A preset target with `build` in place of its typical one, or with the typical one: for undefined, and for a build that is it. */
 function withPresetBuild(t: TargetState, build: (number | null)[] | undefined): TargetState {
   if (t.mode === "champion" || t.mode === "custom") return t;
   const { build: _, ...rest } = t;
-  return build ? { ...rest, build } : rest;
+  const typical = typicalSlots(DATA, t.mode);
+  return build && !(build.length === typical.length && build.every((x, i) => x === typical[i])) ? { ...rest, build } : rest;
 }
 
 export function TargetPanel({ state, set, resolved }: { state: UIState; set: Set; resolved?: SimResult["target"] }) {
@@ -115,11 +130,7 @@ export function TargetPanel({ state, set, resolved }: { state: UIState; set: Set
         {t.mode === "champion" && (
           <div className="target-field">
             <span className="small secondary">Items</span>
-            <TargetItems
-              slots={t.items}
-              questBoots={state.settings.questBoots}
-              onChange={(items) => upd({ items: items.filter((x): x is number => x !== null) })}
-            />
+            <TargetItems items={t.items} questBoots={state.settings.questBoots} onChange={(items) => upd({ items })} />
           </div>
         )}
         {stats && (
@@ -161,11 +172,31 @@ export function TargetPanel({ state, set, resolved }: { state: UIState; set: Set
   );
 }
 
+/** What the order of a target's items is for. */
+const ORDER_TIP = "Item value orders a set's items against what the target has bought by each level.";
+
+/** What of its build a target has at a level that buys `n` of its six: "its boots and 2 items". */
+const boughtText = (n: number) => (n === 0 ? "no items yet" : n === 1 ? "its boots" : `its boots and ${n === 6 ? "all 5" : n - 1} item${n === 2 ? "" : "s"}`);
+
+/** An item slot that holds no health or resists: a damage item. */
+const PlainSlot = () => (
+  <svg className="plain-glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M7 9.5V3.2L8 1.8l1 1.4v6.3M5 10h6M8 10v4" />
+  </svg>
+);
+
 /**
- * A preset's items: its typical build for the target's level, with the items it buys later shown
- * faded, or the build you made from it. Removing, adding or moving an item makes it yours. Where the
- * typical build has no defensive items (the squishy's), the ones it commonly buys are faded beside
- * it, each added with a click.
+ * A preset's build: six slots that are always there, its boots' and then its five items', each over
+ * the level it's bought at (BUILD_LEVELS: 7, then 9, 11, 14, 16 and 18). The target has the ones its
+ * level has reached; the rest are faded, and come as its level rises. That's so for the typical
+ * build and for one of your own alike: a change to a slot changes what it buys at that level, not
+ * how many it has. A slot holds an item, or one without health or resists (a damage item, boots
+ * without resists), which is what a click on an item leaves; a click on one of those opens the shop
+ * for that slot, the boots' slot's with boots alone, and a pair of boots bought for another goes to
+ * the boots' slot (targetPlace). An item is dragged, or with it focused moved by the arrow keys, to
+ * another of the five items' levels, the others making way; the boots stay first. Where the preset
+ * has defensive items it commonly buys (the squishy's), they're on a line below, each added with a
+ * click: boots in the boots' slot, another in the first slot free (targetAdd).
  */
 function PresetItems({
   preset,
@@ -181,42 +212,139 @@ function PresetItems({
   onChange: (b: (number | null)[] | undefined) => void;
 }) {
   const def = TARGET_PRESETS[preset];
-  const full = def.build.map((x) => (x === null ? null : findItem(DATA, x).id));
-  const typical = full.slice(0, itemsAtLevel(level));
-  const slots = build ?? typical;
-  // What it buys later, where that has health or resists: an item without says nothing, faded.
-  const later = build ? [] : full.flatMap((id, i) => (i >= typical.length && id !== null ? [{ id, level: levelForItems(i + 1)! }] : []));
+  const slots = build ?? typicalSlots(DATA, preset);
+  const n = slots.length;
+  const has = itemsAtLevel(level);
   const options = (def.options ?? []).map((x) => findItem(DATA, x).id).filter((id) => !slots.includes(id));
-  const bare = typical.every((x) => x === null);
+  /** The slot the shop is open for. */
+  const [picking, setPicking] = useState<number | null>(null);
+  const hover = useHoverCard();
+  const change = (b: (number | null)[] | null) => {
+    hover.hide();
+    if (b) onChange(b);
+  };
+  const order = useDragOrder<HTMLDivElement>({
+    count: n,
+    arrange: (from, to) => movedTo(n, from, to),
+    landAt: landInLines,
+    move: (from, to) => {
+      setPicking(null);
+      change(movedTo(n, from, to).map((j) => slots[j]));
+    },
+    along: "x",
+    // The boots' slot stays first; the five after it change places, one without health or resists too.
+    movable: (i) => i > 0,
+    canMove: (_, to) => to > 0,
+    onPick: hover.hide,
+  });
+  // Where each slot is while one is dragged: it shows as what it would be there, bought or not yet.
+  const placed = order.drag ? movedTo(n, order.drag.from, order.drag.to) : null;
+  const when = (at: number) => (at < has ? `Bought at lvl ${BUILD_LEVELS[at]}.` : `Bought at lvl ${BUILD_LEVELS[at]}: not yet, at lvl ${level}.`);
+  const tip = (id: number | null, i: number, at: number) =>
+    id === null ? (
+      <div className="item-tip">
+        <div>{i === 0 ? "Boots without armor or magic resist." : "A damage item: no health, armor or magic resist."}</div>
+        <div className="it-foot muted">
+          {when(at)} Click to pick {i === 0 ? "a pair of boots" : "an item"} for it.
+        </div>
+      </div>
+    ) : (
+      <ItemTip id={id} foot={`Only its stats count on a target. ${when(at)} Click to remove it${i === 0 ? "" : ", drag it to another level"}.`} />
+    );
   return (
     <div className="target-field">
       <span className="small secondary">Items</span>
       <div className="stack" style={{ gap: 4 }}>
-        <TargetItems slots={slots} later={later} options={options} questBoots={questBoots} onChange={onChange} />
+        <div className="stack picker-host" style={{ gap: 4 }}>
+          <div className="target-build">
+            <div ref={order.box} className="target-slots">
+              {slots.map((id, i) => {
+                const at = placed ? placed.indexOf(i) : i;
+                return (
+                  <button
+                    key={i}
+                    className={`btn target-slot${id === null ? " plain" : ""}${at < has ? "" : " later"}${order.drag?.from === i ? " dragging" : ""}${picking === i ? " picking" : ""}`}
+                    aria-label={id === null ? `Pick ${i === 0 ? "boots" : "an item"} for level ${BUILD_LEVELS[i]}` : `Remove ${DATA.items[id]?.name}`}
+                    aria-expanded={id === null ? picking === i : undefined}
+                    aria-keyshortcuts={i > 0 ? "ArrowLeft ArrowRight" : undefined}
+                    {...mergeProps(order.item(i), hover.bind(tip(id, i, at)), {
+                      onClick: () => {
+                        hover.hide();
+                        if (id === null) return setPicking((p) => (p === i ? null : i));
+                        setPicking(null);
+                        onChange(slots.map((x, j) => (j === i ? null : x)));
+                      },
+                    })}
+                  >
+                    {id !== null ? <ItemIcon id={id} size="sm" /> : i === 0 ? <BootsGlyph /> : <PlainSlot />}
+                  </button>
+                );
+              })}
+            </div>
+            {/* The level each slot is bought at, under it: the slots change places over them. */}
+            <div className="target-levels small" aria-hidden>
+              {BUILD_LEVELS.map((l, i) => (
+                <span key={l} className={i < has ? "" : "muted"}>
+                  {i === 0 && <span className="muted">lvl </span>}
+                  {l}
+                </span>
+              ))}
+            </div>
+          </div>
+          {options.length > 0 && (
+            <div className="row target-options" style={{ gap: 4 }}>
+              <span className="small muted">Defensive options:</span>
+              {/* Together on a line: under their label where the card is narrow. */}
+              <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+                {options.map((id) => (
+                  <button
+                    key={id}
+                    className="btn small target-item offered option"
+                    aria-label={`Add ${DATA.items[id]?.name}`}
+                    disabled={!targetAdd(DATA, slots, id)}
+                    onClick={() => {
+                      setPicking(null);
+                      change(targetAdd(DATA, slots, id));
+                    }}
+                    {...hover.bind(
+                      <ItemTip
+                        id={id}
+                        foot={`Only its stats count on a target. Click to add it: ${isBoots(id) ? "as its boots" : "in its first slot without health or resists"}.`}
+                      />,
+                    )}
+                  >
+                    <ItemIcon id={id} size="sm" />
+                  </button>
+                ))}
+              </span>
+            </div>
+          )}
+          {picking !== null && (
+            <ItemPicker
+              onPick={(id) => {
+                change(targetPlace(DATA, slots, picking, id));
+                setPicking(null);
+              }}
+              onClose={() => setPicking(null)}
+              bootsOnly={picking === 0}
+              // Both tiers with the setting: the quest is yours, the enemy may not have done it.
+              offers={(id) => questBoots || !isQuestBoots(DATA, id)}
+            />
+          )}
+        </div>
+        {hover.node}
         <div className="small muted">
-          {build ? (
+          <span title={`Items by level: ${ITEMS_BY_LEVEL_RULE}. ${ORDER_TIP}`}>
+            {build ? "Your build" : "Typical build"}: {boughtText(has)} at lvl {level}
+            {!build && has > 0 && slots.slice(0, has).every((x) => x === null) ? ", none defensive" : ""}.
+          </span>
+          {build && (
             <>
-              <span title={`${ORDER_TIP} Items by level: ${ITEMS_BY_LEVEL_RULE}.`}>Your build, in the order it's bought.</span>{" "}
+              {" "}
               <button className="btn ghost small inline" onClick={() => onChange(undefined)}>
                 Use the typical build
               </button>
             </>
-          ) : (
-            <span title={`Items by level: ${ITEMS_BY_LEVEL_RULE}.`}>
-              Typical build for lvl {level}
-              {later.length
-                ? `. The faded items come at lvl ${listJoin(
-                    later
-                      .map((x) => x.level)
-                      .filter((x, i, a) => a.indexOf(x) === i)
-                      .map(String),
-                  )}.`
-                : bare && options.length
-                  ? ": no defensive items. Click a faded one to add it."
-                  : typical.length === 6
-                    ? ": all six items."
-                    : "."}
-            </span>
           )}
         </div>
       </div>
@@ -224,114 +352,43 @@ function PresetItems({
   );
 }
 
-/** "a, b and c". */
-const listJoin = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs.join(""));
-
-const NO_DEFENSE_TIP = "Boots or a damage item: no health, armor or magic resist.";
-/** What the order of a target's items is for. */
-const ORDER_TIP = "Item value orders a set's items against what the target has bought by each level.";
-
-/** An item slot that holds no health or resists. */
-const PlainSlot = () => (
-  <span className="icon sm plain-slot" aria-hidden>
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7 9.5V3.2L8 1.8l1 1.4v6.3M5 10h6M8 10v4" />
-    </svg>
-  </span>
-);
-
 /**
- * A target's items, in the order it buys them: click one to remove it; drag it, or with it focused
- * press an arrow key, to move it among the others. Faded beside them, what a click adds: `later`,
- * items of its typical build it would buy at a higher level, and `options`, defensive items it
- * commonly buys. An item added takes the place of one without health or resists where the build has
- * one, boots that of its boots (targetBuy).
+ * A champion target's items, the ones you pick, in the order it buys them: click one to remove it;
+ * drag it, or with it focused press an arrow key, to move it among the others. + item, after them,
+ * opens the shop for one more, up to six; a pair of boots takes the place of the pair it has
+ * (targetBuy).
  */
-function TargetItems({
-  slots,
-  later = [],
-  options = [],
-  questBoots,
-  onChange,
-}: {
-  slots: (number | null)[];
-  later?: { id: number; level: number }[];
-  options?: number[];
-  questBoots: boolean;
-  onChange: (s: (number | null)[]) => void;
-}) {
+function TargetItems({ items, questBoots, onChange }: { items: number[]; questBoots: boolean; onChange: (s: number[]) => void }) {
   const [open, setOpen] = useState(false);
   const hover = useHoverCard();
   const order = useDragOrder<HTMLDivElement>({
-    count: slots.length,
-    arrange: (from, to) => movedTo(slots.length, from, to),
+    count: items.length,
+    arrange: (from, to) => movedTo(items.length, from, to),
     landAt: landInLines,
-    move: (from, to) => onChange(movedTo(slots.length, from, to).map((j) => slots[j])),
+    move: (from, to) => onChange(movedTo(items.length, from, to).map((j) => items[j])),
     onPick: hover.hide,
   });
-  const name = (id: number | null) => (id === null ? "item without health or resists" : DATA.items[id]?.name);
-  const bought = (id: number) => targetBuy(DATA, slots, id);
-  const fits = (id: number) => bought(id).length <= 6;
-  const add = (id: number) => {
-    hover.hide();
-    onChange(bought(id));
-  };
-  const tip = (id: number | null, action: string) =>
-    id === null ? (
-      <div className="item-tip">
-        <div>{NO_DEFENSE_TIP}</div>
-        <div className="it-foot muted">{action}</div>
-      </div>
-    ) : (
-      <ItemTip id={id} foot={`Only its stats count on a target. ${action}`} />
-    );
   return (
     <div className="picker-host">
       <div ref={order.box} className="row target-items" style={{ gap: 4 }}>
-        {slots.map((id, i) => (
+        {items.map((id, i) => (
           <button
             key={i}
             className={`btn small target-item${order.drag?.from === i ? " dragging" : ""}`}
-            aria-label={`Remove ${name(id)}`}
+            aria-label={`Remove ${DATA.items[id]?.name}`}
             aria-keyshortcuts="ArrowLeft ArrowRight"
-            {...mergeProps(order.item(i), hover.bind(tip(id, "Click to remove it, drag it to reorder.")), {
+            {...mergeProps(order.item(i), hover.bind(<ItemTip id={id} foot="Only its stats count on a target. Click to remove it, drag it to reorder." />), {
               onClick: () => {
                 hover.hide();
-                onChange(slots.filter((_, j) => j !== i));
+                onChange(items.filter((_, j) => j !== i));
               },
             })}
           >
-            {id === null ? <PlainSlot /> : <ItemIcon id={id} size="sm" />}
+            <ItemIcon id={id} size="sm" />
             <span className="muted">✕</span>
           </button>
         ))}
-        {later.map((x) => (
-          <button
-            key={`later-${x.id}`}
-            className="btn small target-item offered later"
-            aria-label={`Add ${name(x.id)}, bought around level ${x.level}`}
-            disabled={!fits(x.id)}
-            onClick={() => add(x.id)}
-            {...hover.bind(tip(x.id, `Bought around lvl ${x.level}; click to add it now.`))}
-          >
-            <ItemIcon id={x.id} size="sm" />
-          </button>
-        ))}
-        {/* The options on a line of their own, after what the target has. */}
-        {options.length > 0 && slots.length + later.length > 0 && <span className="target-break" aria-hidden />}
-        {options.map((id) => (
-          <button
-            key={`option-${id}`}
-            className="btn small target-item offered option"
-            aria-label={`Add ${name(id)}`}
-            disabled={!fits(id)}
-            onClick={() => add(id)}
-            {...hover.bind(tip(id, "A common defensive item; click to add it."))}
-          >
-            <ItemIcon id={id} size="sm" />
-          </button>
-        ))}
-        {(slots.length < 6 || slots.includes(null)) && (
+        {items.length < 6 && (
           <button className="btn small target-add" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             + item
           </button>
@@ -341,7 +398,8 @@ function TargetItems({
       {open && (
         <ItemPicker
           onPick={(id) => {
-            onChange(bought(id));
+            const next = targetBuy(DATA, items, id);
+            if (next.length <= 6) onChange(next);
             setOpen(false);
           }}
           onClose={() => setOpen(false)}

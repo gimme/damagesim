@@ -9,7 +9,7 @@ import type { DamageInstance } from "../src/engine/effects.ts";
 import { findItem, findRune } from "../src/engine/gamedata.ts";
 import { clampCombo, fitCombo, formatCombo, parseCombo } from "../src/engine/combo.ts";
 import { rankItems } from "../src/engine/analysis.ts";
-import { levelForLegendary, type TargetPreset } from "../src/engine/presets.ts";
+import { TARGET_PRESETS, levelForLegendary, type TargetPreset } from "../src/engine/presets.ts";
 import { getKit, curatedChampionIds } from "../src/kits/index.ts";
 
 const data = loadGameData();
@@ -1046,8 +1046,9 @@ test("The level the typical build has each item at, its boots aside: 9, 11, 14, 
   assert.deepEqual([6, 7].map(levelForLegendary), [18, 18]);
 });
 
-test("A preset's items replace its typical build; only their stats count", () => {
-  const at = (target: TargetSpec) => simulate(data, { champion: "Ahri", level: 16, combo: "AA", target }).target;
+test("A preset's items replace its typical build, and it has as many of them as its level buys; only their stats count", () => {
+  const on = (level: number) => (target: TargetSpec) => simulate(data, { champion: "Ahri", level, combo: "AA", target }).target;
+  const at = on(16);
   const armor = (item: string) => findItem(data, item).stats.armor;
   const typical = at({ preset: "fighter" });
   assert.equal(typical.bonusArmor, armor("Plated Steelcaps") + armor("Death's Dance"), "its boots, and Death's Dance as the 5th item at 16");
@@ -1062,6 +1063,30 @@ test("A preset's items replace its typical build; only their stats count", () =>
     near2(squishy.bonusHp, 10 + (170 * (level - 1)) / 17);
   }
   assert.equal(at({ preset: "squishy", items: [null, null, "Guardian Angel"] }).bonusArmor, armor("Guardian Angel"));
+  // A build of its own follows its level as the typical one does: its boots from 7, then an item
+  // more from 9, 11, 14, 16 and 18. Zhonya's Hourglass as its second item and Guardian Angel as its
+  // fifth: neither at 9, the first from 11, both from 16; Mercury's Treads from 7, not at 6.
+  const own: TargetSpec = { preset: "squishy", items: ["Mercury's Treads", null, "Zhonya's Hourglass", null, null, "Guardian Angel"] };
+  assert.deepEqual(
+    [6, 7, 9, 10, 11, 14, 16, 17, 18].map((level) => [on(level)(own).bonusArmor, on(level)(own).bonusMr]),
+    [
+      [0, 0],
+      ...[7, 9, 10].map(() => [0, 20]),
+      ...[11, 14, 16, 17].map(() => [armor("Zhonya's Hourglass"), 20]),
+      [armor("Zhonya's Hourglass") + armor("Guardian Angel"), 20],
+    ],
+  );
+  assert.equal(findItem(data, "Mercury's Treads").stats.mr, 20);
+  // By its own level: two ahead of yours, it has at 9 what it buys at 11.
+  assert.equal(on(9)({ ...own, levelDiff: 2 }).bonusArmor, armor("Zhonya's Hourglass"));
+  assert.equal(on(9)({ ...own, level: 18 }).bonusArmor, armor("Zhonya's Hourglass") + armor("Guardian Angel"));
+  // The typical build given as its own is the preset.
+  for (const preset of ["squishy", "fighter", "tank"] as const)
+    for (const level of [6, 8, 11, 13, 18]) {
+      const { label: _, ...given } = on(level)({ preset, items: TARGET_PRESETS[preset].build });
+      const { label: __, ...typical } = on(level)({ preset });
+      assert.deepEqual(given, typical, `${preset} at ${level}`);
+    }
   const none = at({ preset: "tank", items: [] });
   assert.equal(none.bonusArmor, 0);
   assert.ok(none.bonusHp > 0, "health shards stay");

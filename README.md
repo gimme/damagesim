@@ -39,9 +39,11 @@ passives or actives, the rest stats only), as are all live runes and Ignite. See
 - **Full combo simulation.** Abilities, basic attacks, item actives and Ignite play out in order, with
   cast times, attack windups, missile travel, cooldowns, DoTs and stacking effects.
 - **Flexible targets.** Fight a squishy, fighter or tank preset scaled to its level, a real champion
-  with items, or raw health, armor and magic resist. A preset's typical build can be made your own:
-  add or remove items, and drag them into the order the target buys them. The squishy's has no
-  defensive items until you add one of those it commonly buys, a click each.
+  with items, or raw health, armor and magic resist. A preset's build is a pair of boots and five
+  items, each bought at a level of its own (the boots at 7, the items at 9, 11, 14, 16 and 18), and
+  the target has the ones its level has reached. Make it your own, an item picked for a slot or
+  dragged to another level, and it follows the level still. The squishy's has no defensive items
+  until you add one of those it commonly buys, a click each.
 - **Item value ranking.** See which item adds the most damage to your build, or the most DPS, either
   per gold or in total, for your next slot or in place of an item you already own. It can also rank
   sets of several items bought together. A set's items come in the order to buy them, each chosen at
@@ -195,7 +197,7 @@ the complete reference, including every option.
 
 | Form       | Example                                                    | Notes                                                                                  |
 | ---------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Preset     | `{ "preset": "tank", "levelDiff": 0 }`                     | Class-average base stats plus a typical build for the target's level; `items` replaces it |
+| Preset     | `{ "preset": "tank", "levelDiff": 0 }`                     | Class-average base stats plus what it has bought of its typical build by its level; `items` is a build in its place, boots first |
 | Champion   | `{ "champion": "Jinx", "levelDiff": -1, "items": ["Infinity Edge"] }` | A real champion with the given items                                        |
 | Raw stats  | `{ "maxHp": 2000, "armor": 80, "mr": 50 }`                 | All base stats unless you give `bonusHp`, `bonusArmor` or `bonusMr`                    |
 
