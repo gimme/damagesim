@@ -20,10 +20,9 @@ export const SCENARIO_HELP = `Scenario JSON (all fields except champion and comb
     // give it. levelDiff: target level minus yours. Only the items' stats count, not their passives.
     // "items" is a build in place of the typical one, in the order bought: its boots, then five items
     // (null: one without health or resists). It follows the level as the typical one does: of
-    // [null, null, "Zhonya's Hourglass"] the target has the Hourglass from level 11. A champion's
-    // "items" are all its own at the scenario's level; the order to buy an item set in
-    // (rank-items --size) has as many of them as it has bought by each level.
-    // …or a champion: "champion": "Jinx", "levelDiff": -1, "items": ["Infinity Edge"]  ("level" = absolute)
+    // [null, null, "Zhonya's Hourglass"] the target has the Hourglass from level 11.
+    // …or a champion: "champion": "Malphite", "levelDiff": -1, "items": ["Plated Steelcaps", "Thornmail"]
+    //   ("level" = absolute). Its "items" are its build, bought at the same levels as a preset's.
     // …or raw stats: "maxHp": 2000, "armor": 80, "bonusArmor": 30, "mr": 50, "bonusMr": 10, "bonusHp": 600,
     //   "damageReduction": 0. Totals (maxHp, armor, mr) include the bonus parts; raw numbers are all base
     //   unless a bonus is given. On a preset or champion, a total keeps its base and puts the rest in

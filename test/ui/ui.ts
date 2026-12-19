@@ -4,7 +4,7 @@
 
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { loadGameData } from "../../src/node/load.ts";
-import { DEMO_STATE, decodePage, encodePage, encodeState, type TargetState, type UIState } from "../../src/web/state.ts";
+import { DEMO_STATE, TARGET_CHAMPION, decodePage, encodePage, encodeState, type TargetState, type UIState } from "../../src/web/state.ts";
 import { withBuild, type Build } from "../../src/web/tabs.ts";
 
 export { expect };
@@ -80,10 +80,10 @@ export const holdAnswers = (page: Page, ms: number) => page.evaluate((ms) => voi
 /** The game data the page has, for the scenarios' addresses and what a test expects of it. */
 export const DATA = loadGameData();
 
-/** A target with what's left out the demo's, by its mode: Jinx with an Infinity Edge as the champion, the demo's numbers as the custom one. */
+/** A target with what's left out the demo's, by its mode: Jinx with an Infinity Edge as her first item as the champion, the demo's numbers as the custom one. */
 const filledTarget = (t: Record<string, any> = {}): TargetState => {
   const hp = { hpPercent: 100, damageReduction: 0 };
-  if (t.mode === "champion") return { mode: "champion", levelDiff: 0, champion: "Jinx", items: [3031], ...hp, ...t };
+  if (t.mode === "champion") return { mode: "champion", levelDiff: 0, ...TARGET_CHAMPION, ...hp, ...t };
   if (t.mode === "custom") return { mode: "custom", base: { hp: 1600, armor: 60, mr: 40 }, bonus: { hp: 400, armor: 20, mr: 10 }, ...hp, ...t };
   return { ...DEMO_STATE.target, ...t };
 };

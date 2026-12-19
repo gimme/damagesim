@@ -2513,7 +2513,7 @@ table.data th.r {
   align-self: start;
   padding-top: 5px;
 }
-/* A preset's build: six slots in a row that are always there, its boots' and then its five items',
+/* A target's build, a preset's or a champion's: six slots in a row that are always there, its boots' and then its five items',
    each over the level it's bought at. One it has is edged solid; one its level hasn't reached yet
    is dashed and faded, as what isn't in the build is (the defensive items offered below). */
 .target-build {
@@ -2616,22 +2616,6 @@ table.data th.r {
 .target-options {
   align-items: center;
 }
-.btn.target-item {
-  position: relative;
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  padding: 2px;
-}
-/* An item of a champion's is dragged to where it's bought among the others, which make way; a
-   finger's drag on it doesn't scroll the page, or open the icon's menu on a long press. */
-.btn.target-item:not(.offered) {
-  touch-action: none;
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-.btn.target-item.dragging,
 .btn.target-slot.dragging {
   z-index: 2;
   cursor: grabbing;
@@ -2640,19 +2624,20 @@ table.data th.r {
   opacity: 0.9;
   will-change: transform;
 }
-/* Last, while the items are laid out by order too */
-.target-items > .target-add {
-  order: 1000;
-}
-/* What a click adds to the build: a defensive item it commonly buys */
-.btn.target-item.offered {
+/* What a click adds to the build: a defensive item it commonly buys, dashed and faded as what it
+   doesn't have */
+.btn.target-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
   border-style: dashed;
   background: transparent;
 }
-.btn.target-item.offered > * {
+.btn.target-item > * {
   opacity: 0.4;
 }
-.btn.target-item.offered:hover:not(:disabled) > * {
+.btn.target-item:hover:not(:disabled) > * {
   opacity: 0.8;
 }
 .btn.target-item:disabled {

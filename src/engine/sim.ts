@@ -51,10 +51,10 @@ import { copyItemState, createItemEffect, energize, ENERGIZED_ITEMS, goUnseen, g
 import { bonusSkillPoints, createRuneEffects } from "./runes.ts";
 import { runePageProblems } from "./rune-page.ts";
 import { createSummonerEffect } from "./summoners.ts";
-import { resolvePreset, type TargetPreset } from "./presets.ts";
+import { boughtAt, resolvePreset, type TargetPreset } from "./presets.ts";
 
 export interface TargetSpec {
-  /** Derive stats from a champion (level + items). Explicit numbers below override. */
+  /** Derive stats from a champion: its level, and what it has bought by then of its build (`items`). Explicit numbers below override. */
   champion?: string;
   /**
    * Archetype whose stats follow the target's level: class-average base stats + a typical build
@@ -66,12 +66,11 @@ export interface TargetSpec {
   /** Target level relative to the attacker's (used when `level` is not given). Default 0. */
   levelDiff?: number;
   /**
-   * The champion's items, or a preset's build in place of its typical one, in the order bought.
-   * A preset's is its boots, then five items (null = one without health or resists, one of the
-   * build all the same), and it has as many of them as its level buys, as of its typical build:
-   * the boots from 7, an item more from 9, 11, 14, 16 and 18 (presets.ts). A champion has them all
-   * at the scenario's level; an item set's order has as many as it has bought by each level
-   * (analysis.ts, targetBuildAt). Only their stats count.
+   * The champion's build, or a preset's in place of its typical one, in the order bought: its
+   * boots, then five items (null = one without health or resists, one of the build all the same).
+   * The target has as many of them as its level buys, as a preset has of its typical build: the
+   * boots from 7, an item more from 9, 11, 14, 16 and 18 (presets.ts, boughtAt). Only their stats
+   * count.
    */
   items?: (number | string | null)[];
   label?: string;
@@ -3740,12 +3739,15 @@ function resolveTarget(data: GameData, spec: TargetSpec, attackerLevel: number):
   if (hasBase) {
     let st: Stats;
     if (spec.champion) {
-      const items = spec.items?.filter((q): q is number | string => q !== null).map((q) => findItem(data, q));
+      // What it has bought of its build at its level, as a preset has of its own.
+      const items = boughtAt(spec.items ?? [], lvl)
+        .filter((q): q is number | string => q !== null)
+        .map((q) => findItem(data, q));
       const c = findChampion(data, spec.champion);
       const mods = emptyMods();
-      for (const it of items ?? []) mergeMods(mods, itemStatsToMods(it.stats));
+      for (const it of items) mergeMods(mods, itemStatsToMods(it.stats));
       st = computeStats({ base: c.stats, level: lvl, adaptiveDefault: c.adaptive, ranged: c.attackType === "ranged", mana: usesMana(c) }, mods);
-      label ??= `${c.name} lvl ${lvl}${items?.length ? ` (${items.map((i) => i.name).join(", ")})` : ""}`;
+      label ??= `${c.name} lvl ${lvl}${items.length ? ` (${items.map((i) => i.name).join(", ")})` : ""}`;
     } else {
       const build = spec.items?.map((q) => (q === null ? null : findItem(data, q)));
       const p = resolvePreset(data, spec.preset!, lvl, build);

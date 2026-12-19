@@ -5,10 +5,11 @@
 // build is a pair of boots, then five items, in the order bought (real items from the game data):
 // the typical one, or the one the scenario gives instead. It has the boots from level 7 and an
 // item more from 9, 11, 14, 16 and 18 (ITEMS_BY_LEVEL), whichever build it is: the boots have a
-// level of their own and take none of the items'. Only the items' stats count: the target never
-// fights back, so their passives and actives don't apply. The squishy's typical build is of damage
-// items alone: the defensive item it buys in some games isn't one it has in most, so those are
-// options to give it (the Target card's, a click each).
+// level of their own and take none of the items'. A champion target's build, the one it's given,
+// is bought at the same levels (boughtAt). Only the items' stats count: the target never fights
+// back, so their passives and actives don't apply. The squishy's typical build is of damage items
+// alone: the defensive item it buys in some games isn't one it has in most, so those are options
+// to give it (the Target card's, a click each).
 
 import type { ChampionBaseStats, ItemData } from "./data-types.ts";
 import { findItem, type GameData } from "./gamedata.ts";
@@ -90,6 +91,14 @@ export function isTargetPreset(s: unknown): s is TargetPreset {
 /** The levels a build's six are bought at: its boots at 7, then its five items at 9, 11, 14, 16 and 18. */
 export const BUILD_LEVELS: readonly number[] = [1, 2, 3, 4, 5, 6].map((n) => levelForItems(n)!);
 
+/**
+ * What a target has bought of its build at its level, a preset's or a champion's: the first of them,
+ * as many as its level buys (itemsAtLevel), those without health or resists (null) among them.
+ */
+export function boughtAt<T>(build: readonly T[], level: number): T[] {
+  return build.slice(0, itemsAtLevel(level));
+}
+
 /** The preset's typical build, all six: its boots, then five items in purchase order; null = one without health or resists. */
 export function typicalBuild(data: GameData, preset: TargetPreset): (ItemData | null)[] {
   return TARGET_PRESETS[preset].build.map((x) => (x === null ? null : findItem(data, x)));
@@ -144,7 +153,7 @@ export interface ResolvedPreset {
  */
 export function resolvePreset(data: GameData, preset: TargetPreset, level: number, build?: (ItemData | null)[]): ResolvedPreset {
   const def = TARGET_PRESETS[preset];
-  const bought = (build ?? typicalBuild(data, preset)).slice(0, itemsAtLevel(level));
+  const bought = boughtAt(build ?? typicalBuild(data, preset), level);
   const owned = bought.filter((x): x is ItemData => x !== null);
   return {
     preset,

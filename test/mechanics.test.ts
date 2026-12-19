@@ -1046,7 +1046,7 @@ test("The level the typical build has each item at, its boots aside: 9, 11, 14, 
   assert.deepEqual([6, 7].map(levelForLegendary), [18, 18]);
 });
 
-test("A preset's items replace its typical build, and it has as many of them as its level buys; only their stats count", () => {
+test("A preset's items replace its typical build, and a target has as many of its build as its level buys, a champion too; only their stats count", () => {
   const on = (level: number) => (target: TargetSpec) => simulate(data, { champion: "Ahri", level, combo: "AA", target }).target;
   const at = on(16);
   const armor = (item: string) => findItem(data, item).stats.armor;
@@ -1087,6 +1087,13 @@ test("A preset's items replace its typical build, and it has as many of them as 
       const { label: __, ...typical } = on(level)({ preset });
       assert.deepEqual(given, typical, `${preset} at ${level}`);
     }
+  // A champion's build likewise: Malphite's boots from 7, his second item from 11.
+  const malphite: TargetSpec = { champion: "Malphite", items: ["Plated Steelcaps", null, "Thornmail"] };
+  assert.deepEqual(
+    [6, 7, 10, 11, 18].map((level) => on(level)(malphite).bonusArmor),
+    [0, armor("Plated Steelcaps"), armor("Plated Steelcaps"), armor("Plated Steelcaps") + armor("Thornmail"), armor("Plated Steelcaps") + armor("Thornmail")],
+  );
+  assert.equal(on(10)(malphite).label, "Malphite lvl 10 (Plated Steelcaps)");
   const none = at({ preset: "tank", items: [] });
   assert.equal(none.bonusArmor, 0);
   assert.ok(none.bonusHp > 0, "health shards stay");

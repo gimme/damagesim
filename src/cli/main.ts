@@ -53,8 +53,8 @@ Scenario options (simulate / compare / rank-items / optimize / combo-order / swe
   --combo "<steps>"             combo shorthand: Q W E R P, AA, AA*3, AA!/Q! (crit), AA?/Q? (no crit), Q:variant, ignite, item:<name>, E{0.5s}, R{3}, wait{1.5s}
   --target hp=2000,armor=80,mr=50[,bonusHp=..,bonusArmor=..,bonusMr=..,hpPercent=50,dr=0.1]
   --target squishy|fighter|tank[,hpPercent=..]   archetype whose stats follow its level: what it has bought of its build by then (boots at 7, an item at 9, 11, 14, 16, 18)
-  --target-champion <name>      --target-items <a,b>  the champion's items; or a preset's build in place of its typical one, in the order bought:
-                                its boots, then five items, "_" for one without health or resists ("_,_,Zhonya's Hourglass": the Hourglass from level 11)
+  --target-champion <name>      --target-items <a,b>  the champion's build, or a preset's in place of its typical one, in the order bought: its boots,
+                                then five items, "_" for one without health or resists; it has what its level buys ("_,_,Zhonya's Hourglass": the Hourglass from level 11)
   --target-level-diff <n>       target level relative to yours (default 0)   --target-level <n> absolute
   --scenario <file.json|->      load a full scenario (JSON) instead; flags above override it
   --events                      print every damage instance

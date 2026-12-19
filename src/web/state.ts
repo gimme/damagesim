@@ -42,7 +42,8 @@ export type TargetState =
        */
       build?: (number | null)[];
     } & TargetCommon)
-  | ({ mode: "champion"; levelDiff: number; champion: string; items: number[] } & TargetCommon)
+  /** A champion with the build you give it, six slots as a preset's and bought at the same levels. */
+  | ({ mode: "champion"; levelDiff: number; champion: string; build: (number | null)[] } & TargetCommon)
   | ({ mode: "custom"; base: TargetStats; bonus: TargetStats } & TargetCommon);
 
 export interface UIState {
@@ -143,14 +144,17 @@ export function scenarioKey(sc: Scenario): string {
   return JSON.stringify({ ...sc, combo });
 }
 
-/** A preset's build has six slots: its boots', then five items', each bought at a level of its own (BUILD_LEVELS). */
+/** A target's build, a preset's or a champion's, has six slots: its boots', then five items', each bought at a level of its own (BUILD_LEVELS). */
 export const TARGET_SLOTS = 6;
+
+/** The champion the Champion mode starts with, and her build: an Infinity Edge as her first item. */
+export const TARGET_CHAMPION = { champion: "Jinx", build: [null, 3031, null, null, null, null] as (number | null)[] };
 
 /** A preset's typical build as the page's six slots: its boots, then its five items; null = one without health or resists. */
 export const typicalSlots = (data: GameData, preset: TargetPreset): (number | null)[] => typicalBuild(data, preset).map((x) => x?.id ?? null);
 
 /**
- * A build as a preset's six slots, whatever it was given as: a pair of boots in the first slot and
+ * A build as a target's six slots, whatever it was given as: a pair of boots in the first slot and
  * nowhere else (the first pair it has, moved there where the first slot holds none; a second pair
  * is left out), the others in their order in the five after it, the first slot's own among them
  * where that's no boots'; cut to five, or filled up with ones without health or resists.
@@ -164,7 +168,7 @@ export function targetSlots(data: GameData, xs: (number | null)[]): (number | nu
 }
 
 /**
- * A preset's build with item `id` bought for slot `i`, in place of what's there; where the build has
+ * A target's build with item `id` bought for slot `i`, in place of what's there; where the build has
  * it in another slot already, the two change places. A pair of boots goes in the boots' slot, the
  * first, whichever slot it's bought for, as the shop puts boots where the build's are; nothing else
  * goes there: null for another item bought for it.
@@ -177,27 +181,29 @@ export function targetPlace(data: GameData, slots: (number | null)[], i: number,
 }
 
 /**
- * A preset's build with an item added to it (one of the defensive items it's offered): a pair of
- * boots in place of its boots, anything else in its first slot without health or resists, the
- * earliest it buys, so it has the item from the lowest level it can and the others stay where they
- * are. null where no slot is free for it.
+ * The slot an item added to a target's build goes in (one of the defensive items a preset is
+ * offered), the first `has` of its slots being those it has bought at its level: a pair of boots in
+ * the boots'; anything else in place of the latest item it has bought that's without health or
+ * resists, so it has the item now, as its most recent; where it has bought none of those, in the
+ * first such slot it buys later. -1 where no slot is free for it.
  */
-export function targetAdd(data: GameData, slots: (number | null)[], id: number): (number | null)[] | null {
-  const at = isBoots(data, id) ? 0 : slots.findIndex((x, i) => i > 0 && x === null);
-  return at < 0 ? null : targetPlace(data, slots, at, id);
+export function targetAddAt(data: GameData, slots: (number | null)[], id: number, has: number): number {
+  if (isBoots(data, id)) return 0;
+  const free = slots.flatMap((x, i) => (i > 0 && x === null ? [i] : []));
+  return free.findLast((i) => i < has) ?? free[0] ?? -1;
 }
 
-/** A champion target's items with one more, its latest; a pair of boots in place of the pair it has. */
-export function targetBuy(data: GameData, items: number[], id: number): number[] {
-  const own = isBoots(data, id) ? items.findIndex((x) => isBoots(data, x)) : -1;
-  return own >= 0 ? items.map((x, i) => (i === own ? id : x)) : [...items, id];
+/** A target's build with an item added to it, in the slot targetAddAt gives it; null where none is free. */
+export function targetAdd(data: GameData, slots: (number | null)[], id: number, has: number): (number | null)[] | null {
+  const at = targetAddAt(data, slots, id, has);
+  return at < 0 ? null : targetPlace(data, slots, at, id);
 }
 
 export function toTargetSpec(t: TargetState): TargetSpec {
   const hp = { hpPercent: t.hpPercent, damageReduction: t.damageReduction };
-  // The target's items as they are, in the order it buys them, a preset's slots without health or
-  // resists among them: a preset has as many as its level buys, at any level a scenario is taken to.
-  if (t.mode === "champion") return { champion: t.champion, levelDiff: t.levelDiff, items: t.items, ...hp };
+  // The target's build as it is, in the order it buys it, the slots without health or resists among
+  // them: it has as many as its level buys, at any level a scenario is taken to.
+  if (t.mode === "champion") return { champion: t.champion, levelDiff: t.levelDiff, items: t.build, ...hp };
   if (t.mode === "custom")
     return {
       maxHp: t.base.hp + t.bonus.hp,
@@ -539,6 +545,7 @@ type TargetFields = {
   levelDiff?: number;
   build?: (number | null)[];
   champion?: string;
+  /** A champion's items as a link once had them, a list: read as its build (targetSlots), not written. */
   items?: number[];
   base?: TargetStats;
   bonus?: TargetStats;
@@ -564,12 +571,20 @@ const target: Codec<TargetState> = (() => {
   const zero: TargetStats = { hp: 0, armor: 0, mr: 0 };
   return {
     kind: 1,
-    put: (o, t) => f.put(o, t),
+    // A build without the slots after its last item: read, it's filled up to six again (targetSlots).
+    put: (o, t) => f.put(o, "build" in t && t.build ? { ...t, build: t.build.slice(0, t.build.findLastIndex((x) => x !== null) + 1) } : t),
     get: (i) => {
       const t = f.get(i);
       const hp = { hpPercent: t.hpPercent, damageReduction: t.damageReduction };
       if (t.mode === "custom") return { mode: t.mode, base: t.base ?? zero, bonus: t.bonus ?? zero, ...hp };
-      if (t.mode === "champion") return { mode: t.mode, levelDiff: t.levelDiff ?? 0, champion: t.champion ?? "Jinx", items: t.items ?? [], ...hp };
+      if (t.mode === "champion")
+        return {
+          mode: t.mode,
+          levelDiff: t.levelDiff ?? 0,
+          champion: t.champion ?? TARGET_CHAMPION.champion,
+          build: targetSlots(i.data, t.build ?? t.items ?? []),
+          ...hp,
+        };
       return { mode: t.mode, levelDiff: t.levelDiff ?? 0, ...(t.build ? { build: targetSlots(i.data, t.build) } : {}), ...hp };
     },
   };

@@ -39,11 +39,11 @@ passives or actives, the rest stats only), as are all live runes and Ignite. See
 - **Full combo simulation.** Abilities, basic attacks, item actives and Ignite play out in order, with
   cast times, attack windups, missile travel, cooldowns, DoTs and stacking effects.
 - **Flexible targets.** Fight a squishy, fighter or tank preset scaled to its level, a real champion
-  with items, or raw health, armor and magic resist. A preset's build is a pair of boots and five
-  items, each bought at a level of its own (the boots at 7, the items at 9, 11, 14, 16 and 18), and
-  the target has the ones its level has reached. Make it your own, an item picked for a slot or
-  dragged to another level, and it follows the level still. The squishy's has no defensive items
-  until you add one of those it commonly buys, a click each.
+  with a build, or raw health, armor and magic resist. A target's build, a preset's or a champion's,
+  is a pair of boots and five items, each bought at a level of its own (the boots at 7, the items at
+  9, 11, 14, 16 and 18), and the target has the ones its level has reached. Make a preset's your
+  own, an item picked for a slot or dragged to another level, and it follows the level still. The
+  squishy's has no defensive items until you add one of those it commonly buys, a click each.
 - **Item value ranking.** See which item adds the most damage to your build, or the most DPS, either
   per gold or in total, for your next slot or in place of an item you already own. It can also rank
   sets of several items bought together. A set's items come in the order to buy them, each chosen at
@@ -94,7 +94,7 @@ The page is made of cards:
 | **Items**      | Your build, with a shop, undo/redo and tooltips computed for your stats                    |
 | **Runes**      | A rune page laid out as in the client, keeping to the game's rules                         |
 | **Combo**      | The steps to play, edited by clicking or typed as [shorthand](#combo-shorthand)            |
-| **Target**     | A preset, an enemy champion with items, or raw stats                                       |
+| **Target**     | A preset, an enemy champion with a build, or raw stats                                     |
 | **Result**     | Health bar, timeline, breakdown by source and a resist sweep, for one build or all of them |
 | **Item value** | Live ranking of the items, or sets of items, that add the most damage or DPS, as a list or a gold-vs-damage map |
 | **Settings** | What the duration counts to, whether DoTs are cut short and executes kill, tier 3 boots, and components and actives in Item value |
@@ -198,11 +198,13 @@ the complete reference, including every option.
 | Form       | Example                                                    | Notes                                                                                  |
 | ---------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Preset     | `{ "preset": "tank", "levelDiff": 0 }`                     | Class-average base stats plus what it has bought of its typical build by its level; `items` is a build in its place, boots first |
-| Champion   | `{ "champion": "Jinx", "levelDiff": -1, "items": ["Infinity Edge"] }` | A real champion with the given items                                        |
+| Champion   | `{ "champion": "Malphite", "levelDiff": -1, "items": ["Plated Steelcaps", "Sunfire Aegis", "Thornmail"] }` | A real champion with what it has bought by its level of the build given, boots first                                        |
 | Raw stats  | `{ "maxHp": 2000, "armor": 80, "mr": 50 }`                 | All base stats unless you give `bonusHp`, `bonusArmor` or `bonusMr`                    |
 
-`levelDiff` is the target's level minus yours; `level` sets it directly. Only the stats of the
-target's items count, because the target never acts.
+`levelDiff` is the target's level minus yours; `level` sets it directly. `items` is the target's build
+in the order bought, its boots and then five items (`null` for one without health or resists): it has
+the boots from level 7 and an item more from 9, 11, 14, 16 and 18. Only the stats of the target's
+items count, because the target never acts.
 
 #### Combo shorthand
 

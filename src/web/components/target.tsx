@@ -1,4 +1,4 @@
-// The Target card: a preset, a champion with items, or your own numbers, as base + bonus = total.
+// The Target card: a preset, a champion with a build, or your own numbers, as base + bonus = total.
 
 import { useRef, useState } from "react";
 import { DATA } from "../data.ts";
@@ -11,8 +11,9 @@ import {
   TARGET_MODES,
   TARGET_PLAIN,
   isQuestBoots,
+  TARGET_CHAMPION,
   targetAdd,
-  targetBuy,
+  targetAddAt,
   targetPlace,
   typicalSlots,
   type Set,
@@ -21,8 +22,7 @@ import {
   type TargetStats,
   type UIState,
 } from "../state.ts";
-import { isBoots } from "../slots.ts";
-import { BUILD_LEVELS, ITEMS_BY_LEVEL_RULE, TARGET_PRESETS, itemsAtLevel, presetShardHp, type TargetPreset } from "../../engine/presets.ts";
+import { BUILD_LEVELS, ITEMS_BY_LEVEL_RULE, TARGET_PRESETS, itemsAtLevel, presetShardHp } from "../../engine/presets.ts";
 import type { SimResult } from "../../engine/sim.ts";
 import { findItem } from "../../engine/gamedata.ts";
 
@@ -31,7 +31,7 @@ const MODE_TITLE: Record<TargetMode, string> = {
   squishy: TARGET_PRESETS.squishy.description,
   fighter: TARGET_PRESETS.fighter.description,
   tank: TARGET_PRESETS.tank.description,
-  champion: "A champion at a level, with the items you pick",
+  champion: "A champion at a level, with the build you give it",
   custom: "Your own numbers, starting from the target you had",
 };
 
@@ -59,7 +59,7 @@ function targetIn(t: TargetState, mode: TargetMode, resolved?: SimResult["target
   const levelDiff = t.mode === "custom" ? 0 : t.levelDiff;
   if (mode === "custom")
     return { mode, ...(resolved ? splitStats(resolved) : { base: { hp: 1600, armor: 60, mr: 40 }, bonus: { hp: 400, armor: 20, mr: 10 } }), ...hp };
-  if (mode === "champion") return { mode, levelDiff, champion: "Jinx", items: [3031], ...hp };
+  if (mode === "champion") return { mode, levelDiff, champion: TARGET_CHAMPION.champion, build: [...TARGET_CHAMPION.build], ...hp };
   return { mode, levelDiff, ...hp };
 }
 
@@ -119,19 +119,18 @@ export function TargetPanel({ state, set, resolved }: { state: UIState; set: Set
           </div>
         )}
         {asPreset && (
-          <PresetItems
-            preset={asPreset.mode}
+          <TargetBuild
+            slots={asPreset.build ?? typicalSlots(DATA, asPreset.mode)}
             level={targetLevel}
-            build={asPreset.build}
+            typical={!asPreset.build}
+            options={(TARGET_PRESETS[asPreset.mode].options ?? []).map((x) => findItem(DATA, x).id)}
             questBoots={state.settings.questBoots}
             onChange={(b) => set((s) => ({ ...s, target: withPresetBuild(s.target, b) }))}
+            onTypical={() => set((s) => ({ ...s, target: withPresetBuild(s.target, undefined) }))}
           />
         )}
         {t.mode === "champion" && (
-          <div className="target-field">
-            <span className="small secondary">Items</span>
-            <TargetItems items={t.items} questBoots={state.settings.questBoots} onChange={(items) => upd({ items })} />
-          </div>
+          <TargetBuild slots={t.build} level={targetLevel} questBoots={state.settings.questBoots} onChange={(build) => upd({ build })} />
         )}
         {stats && (
           <TargetStatsTable
@@ -186,36 +185,40 @@ const PlainSlot = () => (
 );
 
 /**
- * A preset's build: six slots that are always there, its boots' and then its five items', each over
- * the level it's bought at (BUILD_LEVELS: 7, then 9, 11, 14, 16 and 18). The target has the ones its
- * level has reached; the rest are faded, and come as its level rises. That's so for the typical
- * build and for one of your own alike: a change to a slot changes what it buys at that level, not
- * how many it has. A slot holds an item, or one without health or resists (a damage item, boots
- * without resists), which is what a click on an item leaves; a click on one of those opens the shop
- * for that slot, the boots' slot's with boots alone, and a pair of boots bought for another goes to
- * the boots' slot (targetPlace). An item is dragged, or with it focused moved by the arrow keys, to
- * another of the five items' levels, the others making way; the boots stay first. Where the preset
- * has defensive items it commonly buys (the squishy's), they're on a line below, each added with a
- * click: boots in the boots' slot, another in the first slot free (targetAdd).
+ * A target's build, a preset's or a champion's: six slots that are always there, its boots' and then
+ * its five items', each over the level it's bought at (BUILD_LEVELS: 7, then 9, 11, 14, 16 and 18).
+ * The target has the ones its level has reached; the rest are faded, and come as its level rises.
+ * That's so for a preset's typical build, for one of your own and for a champion's alike: a change
+ * to a slot changes what it buys at that level, not how many it has. A slot holds an item, or one
+ * without health or resists (a damage item, boots without resists), which is what a click on an item
+ * leaves; a click on one of those opens the shop for that slot, the boots' slot's with boots alone,
+ * and a pair of boots bought for another goes to the boots' slot (targetPlace). An item is dragged,
+ * or with it focused moved by the arrow keys, to another of the five items' levels, the others
+ * making way; the boots stay first. `options`, the defensive items a preset commonly buys (the
+ * squishy's), are on a line below, each added with a click: boots in the boots' slot, another in
+ * place of the latest item it has bought without health or resists (targetAdd). `typical`: the
+ * build is a preset's typical one; one that isn't, a preset's, goes back to it with `onTypical`.
  */
-function PresetItems({
-  preset,
+function TargetBuild({
+  slots,
   level,
-  build,
+  typical = false,
+  options: offered = [],
   questBoots,
   onChange,
+  onTypical,
 }: {
-  preset: TargetPreset;
+  slots: (number | null)[];
   level: number;
-  build?: (number | null)[];
+  typical?: boolean;
+  options?: number[];
   questBoots: boolean;
-  onChange: (b: (number | null)[] | undefined) => void;
+  onChange: (b: (number | null)[]) => void;
+  onTypical?: () => void;
 }) {
-  const def = TARGET_PRESETS[preset];
-  const slots = build ?? typicalSlots(DATA, preset);
   const n = slots.length;
   const has = itemsAtLevel(level);
-  const options = (def.options ?? []).map((x) => findItem(DATA, x).id).filter((id) => !slots.includes(id));
+  const options = offered.filter((id) => !slots.includes(id));
   /** The slot the shop is open for. */
   const [picking, setPicking] = useState<number | null>(null);
   const hover = useHoverCard();
@@ -239,6 +242,16 @@ function PresetItems({
   });
   // Where each slot is while one is dragged: it shows as what it would be there, bought or not yet.
   const placed = order.drag ? movedTo(n, order.drag.from, order.drag.to) : null;
+  /** Where a click on a defensive item offered adds it, and what its tip says of that. */
+  const addAt = (id: number) => targetAddAt(DATA, slots, id, has);
+  const addTip = (id: number) => {
+    const at = addAt(id);
+    if (at < 0) return "No slot without health or resists is left for it.";
+    if (at === 0) return "Click to add it as its boots.";
+    return at < has
+      ? `Click to add it as the latest item it has bought, at lvl ${BUILD_LEVELS[at]}.`
+      : `Click to add it as the next item it buys, at lvl ${BUILD_LEVELS[at]}: not yet, at lvl ${level}.`;
+  };
   const when = (at: number) => (at < has ? `Bought at lvl ${BUILD_LEVELS[at]}.` : `Bought at lvl ${BUILD_LEVELS[at]}: not yet, at lvl ${level}.`);
   const tip = (id: number | null, i: number, at: number) =>
     id === null ? (
@@ -299,19 +312,14 @@ function PresetItems({
                 {options.map((id) => (
                   <button
                     key={id}
-                    className="btn small target-item offered option"
+                    className="btn small target-item"
                     aria-label={`Add ${DATA.items[id]?.name}`}
-                    disabled={!targetAdd(DATA, slots, id)}
+                    disabled={addAt(id) < 0}
                     onClick={() => {
                       setPicking(null);
-                      change(targetAdd(DATA, slots, id));
+                      change(targetAdd(DATA, slots, id, has));
                     }}
-                    {...hover.bind(
-                      <ItemTip
-                        id={id}
-                        foot={`Only its stats count on a target. Click to add it: ${isBoots(id) ? "as its boots" : "in its first slot without health or resists"}.`}
-                      />,
-                    )}
+                    {...hover.bind(<ItemTip id={id} foot={`Only its stats count on a target. ${addTip(id)}`} />)}
                   >
                     <ItemIcon id={id} size="sm" />
                   </button>
@@ -335,78 +343,25 @@ function PresetItems({
         {hover.node}
         <div className="small muted">
           <span title={`Items by level: ${ITEMS_BY_LEVEL_RULE}. ${ORDER_TIP}`}>
-            {build ? "Your build" : "Typical build"}: {boughtText(has)} at lvl {level}
-            {!build && has > 0 && slots.slice(0, has).every((x) => x === null) ? ", none defensive" : ""}.
+            {typical ? "Typical build" : "Your build"}: {boughtText(has)} at lvl {level}
+            {typical && has > 0 && slots.slice(0, has).every((x) => x === null) ? ", none defensive" : ""}.
           </span>
-          {build && (
+          {!typical && onTypical && (
             <>
               {" "}
-              <button className="btn ghost small inline" onClick={() => onChange(undefined)}>
+              <button
+                className="btn ghost small inline"
+                onClick={() => {
+                  setPicking(null);
+                  onTypical();
+                }}
+              >
                 Use the typical build
               </button>
             </>
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-/**
- * A champion target's items, the ones you pick, in the order it buys them: click one to remove it;
- * drag it, or with it focused press an arrow key, to move it among the others. + item, after them,
- * opens the shop for one more, up to six; a pair of boots takes the place of the pair it has
- * (targetBuy).
- */
-function TargetItems({ items, questBoots, onChange }: { items: number[]; questBoots: boolean; onChange: (s: number[]) => void }) {
-  const [open, setOpen] = useState(false);
-  const hover = useHoverCard();
-  const order = useDragOrder<HTMLDivElement>({
-    count: items.length,
-    arrange: (from, to) => movedTo(items.length, from, to),
-    landAt: landInLines,
-    move: (from, to) => onChange(movedTo(items.length, from, to).map((j) => items[j])),
-    onPick: hover.hide,
-  });
-  return (
-    <div className="picker-host">
-      <div ref={order.box} className="row target-items" style={{ gap: 4 }}>
-        {items.map((id, i) => (
-          <button
-            key={i}
-            className={`btn small target-item${order.drag?.from === i ? " dragging" : ""}`}
-            aria-label={`Remove ${DATA.items[id]?.name}`}
-            aria-keyshortcuts="ArrowLeft ArrowRight"
-            {...mergeProps(order.item(i), hover.bind(<ItemTip id={id} foot="Only its stats count on a target. Click to remove it, drag it to reorder." />), {
-              onClick: () => {
-                hover.hide();
-                onChange(items.filter((_, j) => j !== i));
-              },
-            })}
-          >
-            <ItemIcon id={id} size="sm" />
-            <span className="muted">✕</span>
-          </button>
-        ))}
-        {items.length < 6 && (
-          <button className="btn small target-add" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            + item
-          </button>
-        )}
-      </div>
-      {hover.node}
-      {open && (
-        <ItemPicker
-          onPick={(id) => {
-            const next = targetBuy(DATA, items, id);
-            if (next.length <= 6) onChange(next);
-            setOpen(false);
-          }}
-          onClose={() => setOpen(false)}
-          // Both tiers with the setting: the quest is yours, the enemy may not have done it.
-          offers={(id) => questBoots || !isQuestBoots(DATA, id)}
-        />
-      )}
     </div>
   );
 }

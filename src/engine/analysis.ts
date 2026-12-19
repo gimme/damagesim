@@ -10,7 +10,7 @@ import type { DamageInstance } from "./effects.ts";
 import { parseCombo, formatCombo, type ComboStep } from "./combo.ts";
 import { groupRivals, itemGroups } from "./items.ts";
 import type { ItemData } from "./data-types.ts";
-import { itemsAtLevel, levelForLegendary } from "./presets.ts";
+import { levelForLegendary } from "./presets.ts";
 
 export type Metric = "damage" | "burst" | "percentHp" | "damagePerGold" | "killTime" | "dps";
 /** What an item's gain is of: the combo's damage, or its damage per second (SimResult.dps). */
@@ -784,11 +784,9 @@ const LIST_SWAPS = 5;
  * Cyclosword at 11, where the second item is bought. A pair of boots takes no legendary's level, nor does any item
  * that isn't one: it's ranked with the items left at each level, bought at the one where it adds the
  * most per gold of them, and the next item is ranked at that level still. The scenario is at a level
- * as its page has it there (atLevel): a preset has what it has bought of its build by that level,
- * as at any; a champion given items has as many of them as it has bought by then (targetBuildAt), at
- * the scenario's own level too, where a set is ranked whole on all of them. A build at the
- * scenario's own level is one the search simulated, mostly, where the target
- * is the same there; those at the other levels are simulated once for all the sets on whose way they
+ * as its page has it there (atLevel), its target with what it has bought of its build by that level,
+ * as the simulator has it at any. A build at the scenario's own level is one the search simulated,
+ * mostly; those at the other levels are simulated once for all the sets on whose way they
  * are, up to some 290 simulations more for 2 to 6 items, at most 7% of the search's.
  *
  * What it misses: a set none of whose smaller sets was kept and that differs from the best ones by
@@ -885,7 +883,7 @@ export function* searchItemSets(
     if (active) placed.set(it.id, active);
   }
   const activesOf = (added: ItemData[]) => added.flatMap((it) => placed.get(it.id) ?? []);
-  /** A set's build simulated, its actives used: in the scenario, or in it as it is where an item is bought (atLevel, targetBuildAt). */
+  /** A set's build simulated, its actives used: in the scenario, or in it as it is where an item is bought (atLevel). */
   const sim = (n: Node, sc: Scenario = base) =>
     simulate(data, {
       ...sc,
@@ -1036,17 +1034,15 @@ export function* searchItemSets(
   // another level is simulated once for all the sets on whose way it is.
   const chosen = best(found, limit);
   const level = baseRes.champion.level;
-  /** The scenario where an item is bought at its own level: itself, unless its target is a champion given more items than it has bought by then. */
-  const own = targetBuildAt(base, level);
   /** What each build simulated at another level than the scenario's is ranked by (value), by the level and its items. */
   const elsewhere = new Map<string, number>();
   let ordering = 0;
   /** What a build is ranked by at a level, simulated once. */
   function* totalAt(n: Node, at: number): Generator<SearchProgress, number> {
-    const [had, key] = at === level && own === base ? [totals, keyOf(n.build)] : [elsewhere, `${at}:${keyOf(n.build)}`];
+    const [had, key] = at === level ? [totals, keyOf(n.build)] : [elsewhere, `${at}:${keyOf(n.build)}`];
     let total = had.get(key);
     if (total === undefined) {
-      had.set(key, (total = value(sim(n, at === level ? own : atLevel(base, at)))));
+      had.set(key, (total = value(sim(n, at === level ? base : atLevel(base, at)))));
       yield (last = { done: done + ++ordering, total: done + Math.max(orderAhead, ordering) });
     }
     return total;
@@ -1098,30 +1094,12 @@ export function* searchItemSets(
 /**
  * A scenario at another level, as its page has it there: with default leveling, the ranks it gives
  * being its own level's. What follows the level does: the champion's stats and runes, the target's
- * level where it's by levelDiff, and with it a champion's or a preset's stats and its build: what a
- * preset has bought of its own by then, as the simulator has it at any level, and of the items a
- * champion is given as many (targetBuildAt), where the page has them all. The numbers a target is
- * given stay.
+ * level where it's by levelDiff, and with it a champion's or a preset's stats and what it has bought
+ * of its build by then, as the simulator has it at any level. The numbers a target is given stay.
  */
 function atLevel(sc: Scenario, level: number): Scenario {
   const { ranks: _, ...rest } = sc;
-  return targetBuildAt({ ...rest, level }, level);
-}
-
-/**
- * A scenario, at `level`, with what its target, a champion, has bought by then of the items it's
- * given: as many as the typical build has at the target's level (itemsAtLevel: boots and one item
- * at 9, six at 18), in the order given, the order it buys them in; all of them once that's no
- * fewer. So six items given a champion aren't what it has at level 9, where a set's first item is
- * bought. The scenario itself where nothing changes: a preset (its build follows its level in the
- * simulator, the typical one or its own), no items given, none fewer bought, or a target at a level
- * of its own, which doesn't follow yours.
- */
-function targetBuildAt(sc: Scenario, level: number): Scenario {
-  const t = sc.target;
-  if (!t?.champion || !t.items || t.level !== undefined) return sc;
-  const bought = itemsAtLevel(level + (t.levelDiff ?? 0));
-  return bought < t.items.length ? { ...sc, target: { ...t, items: t.items.slice(0, bought) } } : sc;
+  return { ...rest, level };
 }
 
 /** The `n` best by damage and the `n` best per gold (or by one of them), by damage. */
