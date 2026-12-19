@@ -187,12 +187,17 @@ export function ItemPicker({
   );
   // Enter buys the top match, marked while there's a search.
   const top = q.trim() ? list[0]?.item.id : undefined;
-  // It drops down over what's below its parent, which holds what opens it; a click outside that,
-  // or Escape, closes it.
+  // It drops down over what's below its parent, which holds what opens it (a build's slots). A press
+  // anywhere else closes it, right above it too, between the slots or beside them: only one in the
+  // shop, or on a key of its parent's (a slot, whose own it is to open the shop for itself, or to
+  // close it), leaves it open. Escape closes it too.
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const close = (e: globalThis.MouseEvent) => {
-      if (!ref.current?.parentElement?.contains(e.target as Node)) onClose();
+      const [shop, at] = [ref.current, e.target];
+      if (!shop || !(at instanceof Element)) return onClose();
+      const key = at.closest("button, [role=button]");
+      if (!shop.contains(at) && !(key && shop.parentElement?.contains(key))) onClose();
     };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);

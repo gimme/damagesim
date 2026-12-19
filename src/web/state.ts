@@ -545,8 +545,6 @@ type TargetFields = {
   levelDiff?: number;
   build?: (number | null)[];
   champion?: string;
-  /** A champion's items as a link once had them, a list: read as its build (targetSlots), not written. */
-  items?: number[];
   base?: TargetStats;
   bonus?: TargetStats;
   hpPercent: number;
@@ -560,7 +558,6 @@ const target: Codec<TargetState> = (() => {
       levelDiff: [2, sint],
       build: [3, slots],
       champion: [4, champion],
-      items: [5, itemIds],
       base: [6, stats],
       bonus: [7, stats],
       hpPercent: [8, num],
@@ -582,7 +579,7 @@ const target: Codec<TargetState> = (() => {
           mode: t.mode,
           levelDiff: t.levelDiff ?? 0,
           champion: t.champion ?? TARGET_CHAMPION.champion,
-          build: targetSlots(i.data, t.build ?? t.items ?? []),
+          build: targetSlots(i.data, t.build ?? []),
           ...hp,
         };
       return { mode: t.mode, levelDiff: t.levelDiff ?? 0, ...(t.build ? { build: targetSlots(i.data, t.build) } : {}), ...hp };

@@ -107,22 +107,23 @@ test("a full build's address: letters and digits, a + between its codes, under 1
   const pinned =
     "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+Bb0jWjMh4X5AqkwJxzJAQlizXjotnS2qNvJhehYcpmJgh1FoSdCRNPH67OeugnhTahsEDE19ug8cf5snhtDqXLea";
   assert.equal(address, pinned);
-  // As it was written while a champion target's items were a list, all its own at any level: the same
-  // page, her items her build's first, her boots and then her two items.
-  const listed =
+  // As it was written while a champion target's items were a list, which is no longer read: the same
+  // page, but for her build, none of it given. So with those written before then, which had that list.
+  const listed = { ...full, target: { ...full.target, build: [null, null, null, null, null, null] } };
+  const withList =
     "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+Bb0jWjMh4X5AqkwJxzJAQlizXjotnS2qNvJhehYcpmgOaXsfnPOW5g2Oi4EQgs2NrPFyPC78OP9Fd7mlfsglwdQu";
-  assert.deepEqual(decodeState(data, listed), full);
+  assert.deepEqual(decodeState(data, withList), listed);
   // As it was written while the reset state had the actives setting on, and before Item value's
   // damage or DPS, a field added since: the same page with the setting on still, as their codes say.
   const withActives = [
     "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+Bb0jWjMh4X5AqkwJxzJAQlizXjotnS2qNvJhehYcpmgOaXsfnPOW5g2Oi4EQgs2NrPFyPC78OP9Fd7mmxoDJJo12",
     "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+gAksO1dXDJZjYHYA1SrhPIbTeSpmjJGEViuYXZoMlcozWXzvGvMb0Znlws6yZQsUToRc5KWiIzH31Z3nmQUsb",
   ];
-  for (const was of withActives) assert.deepEqual(decodeState(data, was), { ...full, settings: { ...full.settings, actives: true } });
+  for (const was of withActives) assert.deepEqual(decodeState(data, was), { ...listed, settings: { ...listed.settings, actives: true } });
   // And before the actives setting too: the same page, the setting the reset's.
   const before =
     "zed/#KUUsr0LyiCwpZ0LGeKm2rp7VznncUS4BNPzIR7x7vlaJPj8ngKaiqbmXgvy7c+2TMoQIhLHSODIhZsmCHCezfCkLC5X5aC2m95hf8nePmOrpZcQUeDM7ZSUjSt7C3rTqvntiu5oZmx7IRV60n";
-  assert.deepEqual(decodeState(data, before), full);
+  assert.deepEqual(decodeState(data, before), listed);
 });
 
 test("a field a code has that the app doesn't know is passed over; one the code hasn't is the reset's", () => {

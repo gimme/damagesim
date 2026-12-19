@@ -268,65 +268,41 @@ function TargetBuild({
     <div className="target-field">
       <span className="small secondary">Items</span>
       <div className="stack" style={{ gap: 4 }}>
-        <div className="stack picker-host" style={{ gap: 4 }}>
-          <div className="target-build">
-            <div ref={order.box} className="target-slots">
-              {slots.map((id, i) => {
-                const at = placed ? placed.indexOf(i) : i;
-                return (
-                  <button
-                    key={i}
-                    className={`btn target-slot${id === null ? " plain" : ""}${at < has ? "" : " later"}${order.drag?.from === i ? " dragging" : ""}${picking === i ? " picking" : ""}`}
-                    aria-label={id === null ? `Pick ${i === 0 ? "boots" : "an item"} for level ${BUILD_LEVELS[i]}` : `Remove ${DATA.items[id]?.name}`}
-                    aria-expanded={id === null ? picking === i : undefined}
-                    aria-keyshortcuts={i > 0 ? "ArrowLeft ArrowRight" : undefined}
-                    {...mergeProps(order.item(i), hover.bind(tip(id, i, at)), {
-                      onClick: () => {
-                        hover.hide();
-                        if (id === null) return setPicking((p) => (p === i ? null : i));
-                        setPicking(null);
-                        onChange(slots.map((x, j) => (j === i ? null : x)));
-                      },
-                    })}
-                  >
-                    {id !== null ? <ItemIcon id={id} size="sm" /> : i === 0 ? <BootsGlyph /> : <PlainSlot />}
-                  </button>
-                );
-              })}
-            </div>
-            {/* The level each slot is bought at, under it: the slots change places over them. */}
-            <div className="target-levels small" aria-hidden>
-              {BUILD_LEVELS.map((l, i) => (
-                <span key={l} className={i < has ? "" : "muted"}>
-                  {i === 0 && <span className="muted">lvl </span>}
-                  {l}
-                </span>
-              ))}
-            </div>
-          </div>
-          {options.length > 0 && (
-            <div className="row target-options" style={{ gap: 4 }}>
-              <span className="small muted">Defensive options:</span>
-              {/* Together on a line: under their label where the card is narrow. */}
-              <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
-                {options.map((id) => (
-                  <button
-                    key={id}
-                    className="btn small target-item"
-                    aria-label={`Add ${DATA.items[id]?.name}`}
-                    disabled={addAt(id) < 0}
-                    onClick={() => {
+        {/* The shop drops down from the build, slots and levels, over what's below it: as far down for a preset with defensive items offered as for one without. */}
+        <div className="target-build picker-host">
+          <div ref={order.box} className="target-slots">
+            {slots.map((id, i) => {
+              const at = placed ? placed.indexOf(i) : i;
+              return (
+                <button
+                  key={i}
+                  className={`btn target-slot${id === null ? " plain" : ""}${at < has ? "" : " later"}${order.drag?.from === i ? " dragging" : ""}${picking === i ? " picking" : ""}`}
+                  aria-label={id === null ? `Pick ${i === 0 ? "boots" : "an item"} for level ${BUILD_LEVELS[i]}` : `Remove ${DATA.items[id]?.name}`}
+                  aria-expanded={id === null ? picking === i : undefined}
+                  aria-keyshortcuts={i > 0 ? "ArrowLeft ArrowRight" : undefined}
+                  {...mergeProps(order.item(i), hover.bind(tip(id, i, at)), {
+                    onClick: () => {
+                      hover.hide();
+                      if (id === null) return setPicking((p) => (p === i ? null : i));
                       setPicking(null);
-                      change(targetAdd(DATA, slots, id, has));
-                    }}
-                    {...hover.bind(<ItemTip id={id} foot={`Only its stats count on a target. ${addTip(id)}`} />)}
-                  >
-                    <ItemIcon id={id} size="sm" />
-                  </button>
-                ))}
+                      onChange(slots.map((x, j) => (j === i ? null : x)));
+                    },
+                  })}
+                >
+                  {id !== null ? <ItemIcon id={id} size="sm" /> : i === 0 ? <BootsGlyph /> : <PlainSlot />}
+                </button>
+              );
+            })}
+          </div>
+          {/* The level each slot is bought at, under it: the slots change places over them. */}
+          <div className="target-levels small" aria-hidden>
+            {BUILD_LEVELS.map((l, i) => (
+              <span key={l} className={i < has ? "" : "muted"}>
+                {i === 0 && <span className="muted">lvl </span>}
+                {l}
               </span>
-            </div>
-          )}
+            ))}
+          </div>
           {picking !== null && (
             <ItemPicker
               onPick={(id) => {
@@ -340,6 +316,29 @@ function TargetBuild({
             />
           )}
         </div>
+        {options.length > 0 && (
+          <div className="row target-options" style={{ gap: 4 }}>
+            <span className="small muted">Defensive options:</span>
+            {/* Together on a line: under their label where the card is narrow. */}
+            <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+              {options.map((id) => (
+                <button
+                  key={id}
+                  className="btn small target-item"
+                  aria-label={`Add ${DATA.items[id]?.name}`}
+                  disabled={addAt(id) < 0}
+                  onClick={() => {
+                    setPicking(null);
+                    change(targetAdd(DATA, slots, id, has));
+                  }}
+                  {...hover.bind(<ItemTip id={id} foot={`Only its stats count on a target. ${addTip(id)}`} />)}
+                >
+                  <ItemIcon id={id} size="sm" />
+                </button>
+              ))}
+            </span>
+          </div>
+        )}
         {hover.node}
         <div className="small muted">
           <span title={`Items by level: ${ITEMS_BY_LEVEL_RULE}. ${ORDER_TIP}`}>

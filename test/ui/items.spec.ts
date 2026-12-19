@@ -235,6 +235,13 @@ test("shop and categories", async ({ ui }) => {
   );
   for (const [how, close] of [
     ["a click outside", () => page.locator("header .badge").click()],
+    [
+      "a click right above it, between two slots,",
+      async () => {
+        const [a, b] = [(await slots.nth(3).boundingBox())!, (await slots.nth(4).boundingBox())!];
+        await page.mouse.click((a.x + a.width + b.x) / 2, a.y + a.height / 2);
+      },
+    ],
     ["a click on its slot", () => slots.nth(4).click()],
     ["its ✕", () => shop.getByRole("button", { name: "Close item picker" }).click()],
   ] as const)

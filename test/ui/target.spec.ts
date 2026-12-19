@@ -528,6 +528,99 @@ test("a build's items, each at the level it's bought: one dragged, or moved with
   );
 });
 
+test("a slot's shop: right under the build, as far down with defensive items offered as without; a click right above it, beside the slots or between them, closes it", async ({
+  ui,
+}) => {
+  const { page, step } = ui;
+  const { card, mode, slots, options, shop } = parts(ui);
+  /** How far under the build, its slots and their levels, the shop opens. */
+  const under = async () => {
+    const [levels, s] = [(await card.locator(".target-levels").boundingBox())!, (await shop.boundingBox())!];
+    return Math.round(s.y - (levels.y + levels.height));
+  };
+  let gap = 0;
+  await step(
+    "load, a squishy; its first item's slot: the shop right under the build, over the defensive items it's offered",
+    async () => {
+      await ui.open();
+      await slots.nth(1).click();
+    },
+    async () => {
+      await expect(shop).toBeVisible();
+      gap = await under();
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(12);
+      const [s, o] = [(await shop.boundingBox())!, (await options.first().boundingBox())!];
+      // It starts where they do, a few pixels under the build, and reaches past them.
+      expect(Math.abs(s.y - o.y)).toBeLessThan(6);
+      expect(s.y + s.height).toBeGreaterThan(o.y + o.height);
+    },
+  );
+  await step(
+    "a click beside the slots, right above the shop: closed",
+    async () => {
+      const b = (await slots.nth(5).boundingBox())!;
+      await page.mouse.click(b.x + b.width + 40, b.y + b.height / 2);
+    },
+    () => expect(shop).toHaveCount(0),
+  );
+  await step(
+    "open again, a click between two slots: closed",
+    async () => {
+      await slots.nth(1).click();
+      await expect(shop).toBeVisible();
+      const [a, b] = [(await slots.nth(2).boundingBox())!, (await slots.nth(3).boundingBox())!];
+      await page.mouse.click((a.x + a.width + b.x) / 2, a.y + a.height / 2);
+    },
+    () => expect(shop).toHaveCount(0),
+  );
+  await step(
+    "open again, a click on a level under a slot: closed",
+    async () => {
+      await slots.nth(1).click();
+      await expect(shop).toBeVisible();
+      await card.locator(".target-levels > span").nth(4).click();
+    },
+    () => expect(shop).toHaveCount(0),
+  );
+  await step(
+    "open again, a click on another slot: the shop is that slot's; on that slot again: closed",
+    async () => {
+      await slots.nth(1).click();
+      await slots.nth(3).click();
+      await expect(shop).toBeVisible();
+      expect(await attrs(slots, "aria-expanded")).toEqual(["false", "false", "false", "true", "false", "false"]);
+      await slots.nth(3).click();
+    },
+    () => expect(shop).toHaveCount(0),
+  );
+  await step(
+    "Fighter, its first item taken out and the slot's shop: as far under its build, which has no items offered below",
+    async () => {
+      await mode("Fighter").click();
+      await slots.nth(1).click();
+      await slots.nth(1).click();
+    },
+    async () => {
+      await expect(options).toHaveCount(0);
+      await expect(shop).toBeVisible();
+      expect(await under()).toBe(gap);
+    },
+  );
+  await step(
+    "Champion, a slot's shop: a click on the mode closes the one open, and this one is as far under her build",
+    async () => {
+      await mode("Champion").click();
+      await expect(shop).toHaveCount(0);
+      await slots.nth(2).click();
+    },
+    async () => {
+      await expect(shop).toBeVisible();
+      expect(await under()).toBe(gap);
+    },
+  );
+});
+
 test("champion and custom numbers", async ({ ui }) => {
   const { page, step } = ui;
   const { card, mode, levelText, slots, later, names, shop, stat, field } = parts(ui);
